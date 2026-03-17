@@ -1,0 +1,9 @@
+---
+# Internal role vars — not user-configurable
+ansible_python_interpreter: /opt/pyenv/bin/python3
+
+# Restart count threshold to flag a pod as flapping
+restart_threshold: 5
+
+# Disk usage warning threshold (percentage)
+disk_warn_pct: 80

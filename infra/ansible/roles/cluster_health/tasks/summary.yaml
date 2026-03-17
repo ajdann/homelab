@@ -1,33 +1,87 @@
 ---
-# Consolidated summary and optional failure gate
+- name: Compute overall health
+  ansible.builtin.set_fact:
+    overall_ok: >-
+      {{ git_repo_ready and kustomization_ready
+         and (problematic_pods | length == 0)
+         and not (any_node_pressure | bool)
+         and (helmrelease_failed | length == 0)
+         and not (disk_warning | bool)
+         and (ts_operator_ready | bool)
+         and (ts_cert_errors | int == 0) }}
 
-- name: Compute health summary facts
-  set_fact:
-    git_repo_ready: >-
-      {{ (git_repo_status.resources | length > 0) and ((git_repo_status.resources[0].status.conditions | default([]) | selectattr('type','equalto','Ready') | selectattr('status','equalto','True') | list | length) > 0) }}
-    kustomization_ready: >-
-      {{ (kustomization_status.resources | length > 0) and ((kustomization_status.resources[0].status.conditions | default([]) | selectattr('type','equalto','Ready') | selectattr('status','equalto','True') | list | length) > 0) }}
-    kustomization_status_message: >-
-      {{ ((kustomization_status.resources[0].status.conditions | default([])) | length > 0) | ternary((kustomization_status.resources[0].status.conditions | last).message | default('n/a'), 'n/a') if (kustomization_status.resources | length > 0) else 'n/a' }}
+- name: Build report lines
+  ansible.builtin.set_fact:
+    report_lines: >-
+      {% set lines = [] -%}
+      {% set _ = lines.append('') -%}
+      {% set _ = lines.append('==== CLUSTER HEALTH REPORT ====') -%}
+      {% set _ = lines.append('') -%}
+      {% set _ = lines.append('Overall: ' + ('HEALTHY' if overall_ok else 'ISSUES DETECTED')) -%}
+      {% set _ = lines.append('') -%}
+      {% set _ = lines.append('--- Flux GitOps ---') -%}
+      {% set _ = lines.append('  GitRepository:  ' + ('OK' if git_repo_ready else 'FAIL')) -%}
+      {% set _ = lines.append('  Kustomization:  ' + ('OK' if kustomization_ready else 'FAIL') + '  ' + kustomization_message | truncate(60, True)) -%}
+      {% set _ = lines.append('') -%}
+      {% set _ = lines.append('--- Helm Releases (' + (helmrelease_ok | string) + '/' + (helmrelease_total | string) + ' healthy) ---') -%}
+      {% for hr in helmrelease_statuses | default([]) | sort(attribute='namespace') -%}
+        {% if hr.ready == 'True' -%}
+          {% set _ = lines.append('  [OK]   ' + hr.namespace + '/' + hr.name) -%}
+        {% else -%}
+          {% set _ = lines.append('  [FAIL] ' + hr.namespace + '/' + hr.name + '  ' + hr.message | truncate(50, True)) -%}
+        {% endif -%}
+      {% endfor -%}
+      {% set _ = lines.append('') -%}
+      {% set _ = lines.append('--- Nodes (' + (node_health | length | string) + ') ---') -%}
+      {% for n in node_health | default([]) -%}
+        {% set ready_str = 'Ready' if n.ready == 'True' else 'NOT READY' -%}
+        {% set cpu_str = n.cpu_pct + '%' if n.cpu_pct != 'n/a' else 'n/a' -%}
+        {% set mem_str = n.mem_pct + '%' if n.mem_pct != 'n/a' else 'n/a' -%}
+        {% set pressure = [] -%}
+        {% if n.disk_pressure == 'True' %}{% set _ = pressure.append('DiskPressure') %}{% endif -%}
+        {% if n.memory_pressure == 'True' %}{% set _ = pressure.append('MemoryPressure') %}{% endif -%}
+        {% if n.pid_pressure == 'True' %}{% set _ = pressure.append('PIDPressure') %}{% endif -%}
+        {% set _ = lines.append('  ' + n.name + '  ' + ready_str + '  cpu=' + cpu_str + '  mem=' + mem_str + (('  PRESSURE: ' + pressure | join(', ')) if pressure else '')) -%}
+      {% endfor -%}
+      {% set _ = lines.append('') -%}
+      {% set _ = lines.append('--- Host Disk ---') -%}
+      {% set _ = lines.append('  ' + (disk_usage_line | default('n/a'))) -%}
+      {% set _ = lines.append('  Status: ' + ('WARNING (>=' + (disk_warn_pct | string) + '%)' if disk_warning | bool else 'OK')) -%}
+      {% set _ = lines.append('') -%}
+      {% set _ = lines.append('--- Tailscale ---') -%}
+      {% set _ = lines.append('  Operator:  ' + ('OK' if ts_operator_ready | bool else 'DOWN')) -%}
+      {% set _ = lines.append('  Proxies:   ' + (ts_proxies_running | string) + '/' + (ts_proxies_total | string) + ' running') -%}
+      {% if ts_cert_errors | int > 0 -%}
+        {% set _ = lines.append('  [WARN] TLS cert errors detected (' + (ts_cert_errors | string) + ' in last 20 log lines)') -%}
+        {% set _ = lines.append('         Fix: kubectl delete secret -n tailscale operator && kubectl delete pod -n tailscale -l app.kubernetes.io/name=operator') -%}
+      {% endif -%}
+      {% for proxy in ts_proxy_statuses | default([]) -%}
+        {% if not proxy.ready -%}
+          {% set _ = lines.append('  [FAIL] ' + proxy.name + '  restarts=' + (proxy.restarts | string)) -%}
+        {% endif -%}
+      {% endfor -%}
+      {% if problematic_pods | length > 0 -%}
+        {% set _ = lines.append('') -%}
+        {% set _ = lines.append('--- Problematic Pods (' + (problematic_pods | length | string) + ') ---') -%}
+        {% for p in pod_issues | default([]) -%}
+          {% set _ = lines.append('  ' + p.namespace + '/' + p.name + '  phase=' + p.phase + '  restarts=' + (p.restarts | string)) -%}
+        {% endfor -%}
+      {% endif -%}
+      {% set _ = lines.append('') -%}
+      {% set _ = lines.append('===============================') -%}
+      {{ lines }}
 
-- name: Decide whether to fail on issues
+- name: Print health report
+  ansible.builtin.debug:
+    msg: '{{ report_lines }}'
+
+- name: Fail if issues detected and fail_on_issues is true
   ansible.builtin.fail:
     msg: >-
-      Health check detected issues.
-      Kustomization Ready={{ kustomization_ready }},
+      Health check failed:
+      Kustomization={{ kustomization_ready }},
+      HelmReleases failed={{ helmrelease_failed | length }},
       Problematic pods={{ problematic_pods | length }},
-      Node DiskPressure present={{ node_disk_pressure | default(false) }}
-  when: fail_on_issues | default(false)
-
-- name: Overall summary
-  debug:
-    msg:
-      - 'Overall OK: {{ (problematic_pods | length == 0) and kustomization_ready and (not (node_disk_pressure | default(false))) }}'
-      - 'Flux GitRepository Ready: {{ git_repo_ready }}'
-      - 'Kustomization Ready: {{ kustomization_ready }}'
-      - 'Kustomization status: {{ kustomization_status_message }}'
-      - 'Problematic pods: {{ problematic_pods | length }}'
-      - 'Node DiskPressure: {{ node_disk_pressure | default(false) }}'
-      - "Node CPU: {{ first_node_metrics_name | default('n/a') }} usage={{ first_node_metrics_cpu | default('n/a') }} (~{{ '%.1f' % first_node_cpu_pct if (first_node_cpu_pct | default('n/a')) != 'n/a' else 'n/a' }}%)"
-      - "Node Mem: {{ first_node_metrics_name | default('n/a') }} usage={{ first_node_metrics_mem | default('n/a') }} (~{{ '%.1f' % first_node_mem_pct if (first_node_mem_pct | default('n/a')) != 'n/a' else 'n/a' }}%)"
-      - "Disk usage root: {{ (df_root.stdout_lines | last | default('')) if df_root is defined else 'n/a' }}"
+      Node pressure={{ any_node_pressure }},
+      Disk warning={{ disk_warning }}
+  when: fail_on_issues | bool and not (overall_ok | bool)

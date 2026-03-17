@@ -1,12 +1,18 @@
 ---
-# Host filesystem usage
-
-- name: Disk usage on host root filesystem
-  ansible.builtin.shell: df -h /
+- name: Get disk usage
+  ansible.builtin.command: df -h /
   register: df_root
   changed_when: false
   become: true
 
-- name: Report disk usage
-  debug:
-    msg: '{{ df_root.stdout_lines | default([]) }}'
+- name: Parse disk usage percentage
+  ansible.builtin.set_fact:
+    disk_use_pct: >-
+      {{ df_root.stdout_lines[1] | default('') | regex_search('(\d+)%') | default('0') | int
+         if df_root.stdout_lines | default([]) | length > 1 else 0 }}
+    disk_usage_line: >-
+      {{ df_root.stdout_lines[1] | default('n/a') if df_root.stdout_lines | default([]) | length > 1 else 'n/a' }}
+
+- name: Set disk warning flag
+  ansible.builtin.set_fact:
+    disk_warning: '{{ disk_use_pct | int >= disk_warn_pct | int }}'

@@ -1,6 +1,4 @@
 ---
-# Node health conditions and resource usage
-
 - name: Get nodes
   kubernetes.core.k8s_info:
     kubeconfig: '{{ remote_kubeconfig_path }}'
@@ -8,79 +6,85 @@
     kind: Node
   register: node_list
   failed_when: false
-  vars:
-    ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
-  no_log: false
 
-- name: Report node conditions
-  debug:
-    msg: >-
-      {{ node_list.resources | default([]) | map(attribute='status') | list | length }} node(s) checked.
-  when: node_list.resources is defined
-
-- name: Per-node condition summary
-  debug:
-    msg: >-
-      Node {{ item.metadata.name }}: Ready={{ (item.status.conditions | selectattr('type','equalto','Ready') | selectattr('status','equalto','True') | list | length) > 0 }},
-      DiskPressure={{ (item.status.conditions | selectattr('type','equalto','DiskPressure') | selectattr('status','equalto','True') | list | length) > 0 }},
-      MemoryPressure={{ (item.status.conditions | selectattr('type','equalto','MemoryPressure') | selectattr('status','equalto','True') | list | length) > 0 }},
-      PIDPressure={{ (item.status.conditions | selectattr('type','equalto','PIDPressure') | selectattr('status','equalto','True') | list | length) > 0 }}
-  loop: '{{ node_list.resources | default([]) }}'
-  loop_control:
-    label: '{{ item.metadata.name }}'
-
-- name: Try NodeMetrics (if metrics-server installed)
+- name: Get NodeMetrics (if metrics-server installed)
   kubernetes.core.k8s_info:
     kubeconfig: '{{ remote_kubeconfig_path }}'
     api_version: metrics.k8s.io/v1beta1
     kind: NodeMetrics
   register: node_metrics
   failed_when: false
-  vars:
-    ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
 
-- name: Report NodeMetrics usage
-  debug:
-    msg: "{{ item.metadata.name }} usage: cpu={{ item.usage.cpu | default('n/a') }}, mem={{ item.usage.memory | default('n/a') }}"
-  loop: '{{ node_metrics.resources | default([]) }}'
-  when: node_metrics.resources is defined
+- name: Build node status list
+  ansible.builtin.set_fact:
+    node_statuses: >-
+      {% set result = [] -%}
+      {% for node in node_list.resources | default([]) -%}
+        {% set conds = node.status.conditions | default([]) -%}
+        {% set ready = (conds | selectattr('type', 'equalto', 'Ready') | list)[0].status | default('Unknown')
+           if conds | selectattr('type', 'equalto', 'Ready') | list | length > 0 else 'Unknown' -%}
+        {% set dp = (conds | selectattr('type', 'equalto', 'DiskPressure') | list)[0].status | default('False')
+           if conds | selectattr('type', 'equalto', 'DiskPressure') | list | length > 0 else 'False' -%}
+        {% set mp = (conds | selectattr('type', 'equalto', 'MemoryPressure') | list)[0].status | default('False')
+           if conds | selectattr('type', 'equalto', 'MemoryPressure') | list | length > 0 else 'False' -%}
+        {% set pp = (conds | selectattr('type', 'equalto', 'PIDPressure') | list)[0].status | default('False')
+           if conds | selectattr('type', 'equalto', 'PIDPressure') | list | length > 0 else 'False' -%}
+        {% set _ = result.append({
+          'name': node.metadata.name,
+          'ready': ready,
+          'disk_pressure': dp,
+          'memory_pressure': mp,
+          'pid_pressure': pp,
+          'cpu_capacity': node.status.capacity.cpu | default('0'),
+          'mem_capacity': node.status.capacity.memory | default('0')
+        }) -%}
+      {% endfor -%}
+      {{ result }}
 
-- name: Compute node health facts
-  set_fact:
-    node_disk_pressure: >-
-      {{ (node_list.resources | default([]) | map(attribute='status.conditions') | sum(start=[]) | selectattr('type','equalto','DiskPressure') | selectattr('status','equalto','True') | list | length) > 0 }}
-    first_node_metrics_obj: >-
-      {{ (node_metrics.resources | default([]) | length > 0) | ternary(node_metrics.resources[0], {}) }}
+- name: Index metrics by node name
+  ansible.builtin.set_fact:
+    metrics_by_node: >-
+      {{ dict(node_metrics.resources | default([]) | map(attribute='metadata.name')
+         | zip(node_metrics.resources | default([]))) }}
 
-- name: Compute node metrics summary fields
-  set_fact:
-    first_node_metrics_name: >-
-      {{ first_node_metrics_obj.get('metadata', {}).get('name', 'n/a') }}
-    first_node_metrics_cpu: >-
-      {{ first_node_metrics_obj.get('usage', {}).get('cpu', 'n/a') }}
-    first_node_metrics_mem: >-
-      {{ first_node_metrics_obj.get('usage', {}).get('memory', 'n/a') }}
+- name: Build per-node summary with metrics
+  ansible.builtin.set_fact:
+    node_health: >-
+      {% set result = [] -%}
+      {% for node in node_statuses -%}
+        {% set m = metrics_by_node.get(node.name, {}) -%}
+        {% set cpu_used = m.get('usage', {}).get('cpu', 'n/a') -%}
+        {% set mem_used = m.get('usage', {}).get('memory', 'n/a') -%}
+        {% set cpu_pct = 'n/a' -%}
+        {% set mem_pct = 'n/a' -%}
+        {% if cpu_used != 'n/a' and 'n' in cpu_used and node.cpu_capacity | float(0) > 0 -%}
+          {% set cpu_pct = '%.1f' % ((cpu_used | regex_replace('n','') | float) / (node.cpu_capacity | float * 1000000000) * 100) -%}
+        {% endif -%}
+        {% if mem_used != 'n/a' and 'Ki' in mem_used and 'Ki' in node.mem_capacity and node.mem_capacity | regex_replace('Ki','') | float(0) > 0 -%}
+          {% set mem_pct = '%.1f' % (mem_used | regex_replace('Ki','') | float / (node.mem_capacity | regex_replace('Ki','') | float) * 100) -%}
+        {% endif -%}
+        {% set _ = result.append({
+          'name': node.name,
+          'ready': node.ready,
+          'disk_pressure': node.disk_pressure,
+          'memory_pressure': node.memory_pressure,
+          'pid_pressure': node.pid_pressure,
+          'cpu_used': cpu_used,
+          'cpu_pct': cpu_pct,
+          'mem_used': mem_used,
+          'mem_pct': mem_pct
+        }) -%}
+      {% endfor -%}
+      {{ result }}
 
-- name: Compute node capacity
-  set_fact:
-    first_node_capacity_cpu: >-
-      {{ (node_list.resources[0].status.capacity.cpu | default('0')) if node_list.resources | default([]) | length > 0 else '0' }}
-    first_node_capacity_mem: >-
-      {{ (node_list.resources[0].status.capacity.memory | default('0')) if node_list.resources | default([]) | length > 0 else '0' }}
-
-- name: Compute node usage percentages
-  set_fact:
-    first_node_cpu_pct: >-
-      {{
-        ((first_node_metrics_cpu | regex_replace('n','') | float) / ((first_node_capacity_cpu | float | default(0)) * 1000000000)) * 100
-        if (first_node_metrics_cpu is string and 'n' in first_node_metrics_cpu and (first_node_capacity_cpu | float | default(0)) > 0)
-        else 'n/a'
-      }}
-    first_node_mem_pct: >-
-      {{
-        (((first_node_metrics_mem | regex_replace('Ki','') | float) * 1024) / ((first_node_capacity_mem | regex_replace('Ki','') | float | default(0)) * 1024)) * 100
-        if (first_node_metrics_mem is string and 'Ki' in first_node_metrics_mem and first_node_capacity_mem is string and 'Ki' in first_node_capacity_mem and (first_node_capacity_mem | regex_replace('Ki','') | float | default(0)) > 0)
-        else 'n/a'
-      }}
+- name: Set node pressure flag
+  ansible.builtin.set_fact:
+    any_node_pressure: >-
+      {{ node_health | default([])
+         | selectattr('disk_pressure', 'equalto', 'True') | list | length > 0
+         or node_health | default([])
+         | selectattr('memory_pressure', 'equalto', 'True') | list | length > 0
+         or node_health | default([])
+         | selectattr('pid_pressure', 'equalto', 'True') | list | length > 0 }}
