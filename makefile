@@ -86,17 +86,23 @@ endif
 provision: sync                                            ## Re-run provisioners — make provision [VM=k3s-master-1]
 	cd $(VAGRANT_CWD) && $(VAGRANT) provision $(or $(VM),k3s-master-1)
 
-# ── Vagrant: Host-Side Ansible ────────────────────────
-# These run Ansible from YOUR machine against the Vagrant VM.
+# ── Vagrant: In-VM Ansible ────────────────────────────
+# These run Ansible inside the VM via vagrant ssh.
 # The VM must already be running (make master-vm first).
 
-.PHONY: tailscale-vagrant healthcheck-vagrant
+.PHONY: tailscale-vagrant healthcheck-vagrant tailscale-diag
 
-tailscale-vagrant:                                         ## Run Tailscale agent playbook against Vagrant VM
-	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_VAGRANT) $(PLAYBOOK_DIR)/tailscale-agent.yaml
+tailscale-vagrant: sync                                    ## Run Tailscale agent playbook against Vagrant VM
+	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
+	  "cd /vagrant && sudo ansible-playbook -i infra/ansible/inventory/vagrant.yaml infra/ansible/playbooks/tailscale-agent.yaml --connection=local"
 
-healthcheck-vagrant:                                       ## Run healthcheck against Vagrant VM
-	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_VAGRANT) $(PLAYBOOK_DIR)/k8s-healthcheck.yaml
+healthcheck-vagrant: sync                                  ## Run healthcheck against Vagrant VM
+	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
+	  "cd /vagrant && sudo ansible-playbook -i infra/ansible/inventory/vagrant.yaml infra/ansible/playbooks/k8s-healthcheck.yaml --connection=local"
+
+tailscale-diag: sync                                       ## Deep Tailscale diagnostic (operator, certs, API, ACLs)
+	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
+	  "cd /vagrant && sudo bash scripts/tailscale-diag.sh"
 
 # ── Cloud VM ──────────────────────────────────────────
 # Target: remote VM defined in inventory/single-node.yaml.
@@ -131,9 +137,10 @@ help:
 	@echo "    make halt [VM=name]        Stop VM(s) \342\200\224 omit VM to stop all"
 	@echo "    make destroy [VM=name]     Destroy VM(s) \342\200\224 omit VM to destroy all"
 	@echo ""
-	@echo "  \033[36mVAGRANT \342\200\224 Ansible from Host\033[0m  (VM must be running)"
-	@echo "    make tailscale-vagrant     Run Tailscale agent playbook"
-	@echo "    make healthcheck-vagrant   Run healthcheck against Vagrant VM"
+	@echo "  \033[36mVAGRANT \342\200\224 In-VM Ansible\033[0m  (VM must be running)"
+	@echo "    make tailscale-vagrant     Run Tailscale agent playbook (in-VM)"
+	@echo "    make healthcheck-vagrant   Run healthcheck (in-VM)"
+	@echo "    make tailscale-diag        Deep Tailscale diagnostic (certs, API, ACLs)"
 	@echo ""
 	@echo "  \033[36mCLOUD VM\033[0m  (requires secrets/ dir)"
 	@echo "    make bootstrap             Bootstrap cloud VM (K3s + Flux)"
