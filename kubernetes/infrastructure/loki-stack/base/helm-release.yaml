@@ -164,16 +164,8 @@ spec:
         dashboards:
           enabled: true
           label: grafana_dashboard
+          # Sidecar chart template already mounts this path; extraVolumeMounts duplicated it and broke Helm upgrades.
           folder: /var/lib/grafana/dashboards/falco
-
-      extraVolumes:
-        - name: falco-dashboards
-          emptyDir: {}
-
-      extraVolumeMounts:
-        - name: falco-dashboards
-          mountPath: /var/lib/grafana/dashboards/falco
-          readOnly: true
 
     # Fluent Bit - optional, disabled by default
     fluent-bit:

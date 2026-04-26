@@ -6,4 +6,5 @@ metadata:
   namespace: kubernetes-dashboard
 spec:
   interval: 1h
-  url: https://kubernetes.github.io/dashboard
+  # kubernetes.github.io/dashboard serves 404 for index.yaml; charts live on gh-pages raw.
+  url: https://raw.githubusercontent.com/kubernetes/dashboard/gh-pages
