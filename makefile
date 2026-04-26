@@ -90,7 +90,7 @@ provision: sync                                            ## Re-run provisioner
 # These run Ansible inside the VM via vagrant ssh.
 # The VM must already be running (make master-vm first).
 
-.PHONY: tailscale-vagrant healthcheck-vagrant tailscale-diag
+.PHONY: tailscale-vagrant healthcheck-vagrant tailscale-diag tailscale-prune-operator-dry tailscale-prune-operator
 
 tailscale-vagrant: sync                                    ## Run Tailscale agent playbook against Vagrant VM
 	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
@@ -103,6 +103,17 @@ healthcheck-vagrant: sync                                  ## Run healthcheck ag
 tailscale-diag: sync                                       ## Deep Tailscale diagnostic (operator, certs, API, ACLs)
 	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
 	  "cd /vagrant && sudo bash scripts/tailscale-diag.sh"
+
+# Prune stale Tailscale *devices* (tailnet admin API) so operator can reclaim hostname tailscale-operator.
+# Requires bash + curl + jq on PATH; OAuth in secrets/.env must allow device removal.
+tailscale-prune-operator-dry: sync                         ## List tailscale-operator* devices (dry-run, runs on host)
+	bash "$(CURDIR)/scripts/tailscale-prune-devices.sh"
+
+tailscale-prune-operator: sync                             ## Delete tailscale-operator* devices (set CONFIRM=1)
+ifndef CONFIRM
+	$(error Set CONFIRM=1 after reviewing dry-run: make tailscale-prune-operator-dry)
+endif
+	bash "$(CURDIR)/scripts/tailscale-prune-devices.sh" --execute --yes
 
 # ── Cloud VM ──────────────────────────────────────────
 # Target: remote VM defined in inventory/single-node.yaml.
@@ -141,6 +152,8 @@ help:
 	@echo "    make tailscale-vagrant     Run Tailscale agent playbook (in-VM)"
 	@echo "    make healthcheck-vagrant   Run healthcheck (in-VM)"
 	@echo "    make tailscale-diag        Deep Tailscale diagnostic (certs, API, ACLs)"
+	@echo "    make tailscale-prune-operator-dry   List operator Tailscale devices (API dry-run)"
+	@echo "    make tailscale-prune-operator CONFIRM=1  Remove them (before make master)"
 	@echo ""
 	@echo "  \033[36mCLOUD VM\033[0m  (requires secrets/ dir)"
 	@echo "    make bootstrap             Bootstrap cloud VM (K3s + Flux)"

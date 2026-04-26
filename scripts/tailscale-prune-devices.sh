@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Remove Tailscale tailnet devices whose hostnames match a regex, freeing MagicDNS
+# names (e.g. tailscale-operator vs tailscale-operator-1) before reprovisioning.
+#
+# Prerequisites: curl, jq
+# Credentials: repo secrets/.env — TAILSCALE_CLIENT_ID, TAILSCALE_CLIENT_SECRET
+#
+# OAuth: the client must be allowed to delete devices. In the admin console OAuth
+# client, add a scope such as "Devices" write/remove (wording varies). The minimal
+# scopes used only for the in-cluster operator secret may be read-only; extend
+# this client or create a separate automation client with device removal.
+#
+# Usage:
+#   ./scripts/tailscale-prune-devices.sh
+#   ./scripts/tailscale-prune-devices.sh --hostname-regex '^homepage(-[0-9]+)?$'
+#   ./scripts/tailscale-prune-devices.sh --execute
+#   ./scripts/tailscale-prune-devices.sh --execute --yes
+#
+# Typical workflow (Vagrant / single-node):
+#   make halt
+#   make tailscale-prune-operator-dry
+#   make tailscale-prune-operator CONFIRM=1
+#   make master
+set -euo pipefail
+
+TS_API="https://api.tailscale.com/api/v2"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+ENV_FILE="${HOMELAB_ENV_FILE:-$REPO_ROOT/secrets/.env}"
+
+HOSTNAME_REGEX='^tailscale-operator(-[0-9]+)?$'
+EXECUTE=0
+SKIP_CONFIRM=0
+
+usage() {
+  cat <<'EOF'
+Remove Tailscale devices whose hostnames match a jq regex (default: tailscale-operator*).
+
+Usage: scripts/tailscale-prune-devices.sh [options]
+
+  --hostname-regex <re>   jq RE2 regex (default: ^tailscale-operator(-[0-9]+)?$)
+  --execute               DELETE each match (otherwise list only)
+  --yes                   non-interactive (use with make CONFIRM=1)
+  -h, --help              this text
+
+Requires secrets/.env OAuth with permission to remove devices from the tailnet.
+EOF
+  exit 0
+}
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --hostname-regex)
+      HOSTNAME_REGEX="$2"
+      shift 2
+      ;;
+    --execute)
+      EXECUTE=1
+      shift
+      ;;
+    --yes)
+      SKIP_CONFIRM=1
+      shift
+      ;;
+    -h | --help)
+      usage
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      usage
+      ;;
+  esac
+done
+
+if [[ ! -f "$ENV_FILE" ]]; then
+  echo "error: env file not found: $ENV_FILE" >&2
+  echo "Set HOMELAB_ENV_FILE or place secrets/.env at $REPO_ROOT/secrets/.env" >&2
+  exit 1
+fi
+
+client_id=$(grep '^TAILSCALE_CLIENT_ID=' "$ENV_FILE" | cut -d= -f2- | tr -d '\r' | sed 's/^ //')
+client_secret=$(grep '^TAILSCALE_CLIENT_SECRET=' "$ENV_FILE" | cut -d= -f2- | tr -d '\r' | sed 's/^ //')
+if [[ -z "$client_id" || -z "$client_secret" ]]; then
+  echo "error: TAILSCALE_CLIENT_ID / TAILSCALE_CLIENT_SECRET missing in $ENV_FILE" >&2
+  exit 1
+fi
+
+response=$(curl -sf -X POST "$TS_API/oauth/token" \
+  -d "client_id=$client_id" \
+  -d "client_secret=$client_secret" \
+  -d "grant_type=client_credentials") || {
+  echo "error: OAuth token exchange failed" >&2
+  exit 1
+}
+
+API_TOKEN=$(echo "$response" | jq -r '.access_token // empty')
+if [[ -z "$API_TOKEN" ]]; then
+  echo "error: OAuth response missing access_token" >&2
+  exit 1
+fi
+
+devices_json=$(curl -sf -H "Authorization: Bearer $API_TOKEN" "$TS_API/tailnet/-/devices") || {
+  echo "error: failed to list tailnet devices" >&2
+  exit 1
+}
+
+matches=$(echo "$devices_json" | jq -c --arg re "$HOSTNAME_REGEX" '
+  .devices[]
+  | select(.hostname | test($re))
+  | {id, hostname, lastSeen}
+')
+
+if [[ -z "$matches" ]]; then
+  echo "No devices match hostname regex: $HOSTNAME_REGEX"
+  exit 0
+fi
+
+echo "Hostname regex: $HOSTNAME_REGEX"
+echo "Matches:"
+echo "$matches" | jq -r '"  " + .hostname + "  id=" + .id + "  lastSeen=" + (.lastSeen // "?")'
+
+if [[ "$EXECUTE" -eq 0 ]]; then
+  echo ""
+  echo "Dry-run only. Re-run with --execute to delete, or use make tailscale-prune-operator CONFIRM=1"
+  exit 0
+fi
+
+if [[ "$SKIP_CONFIRM" -eq 0 ]]; then
+  echo ""
+  read -r -p "Delete these devices from your tailnet? [y/N] " ans
+  if [[ ! "${ans,,}" =~ ^y(es)?$ ]]; then
+    echo "Aborted."
+    exit 1
+  fi
+fi
+
+deleted=0
+errors=0
+while IFS= read -r line; do
+  [[ -z "$line" ]] && continue
+  id=$(echo "$line" | jq -r '.id')
+  hn=$(echo "$line" | jq -r '.hostname')
+  tmp=$(mktemp)
+  code=$(curl -sS -o "$tmp" -w "%{http_code}" -X DELETE \
+    -H "Authorization: Bearer $API_TOKEN" \
+    "$TS_API/device/$id")
+  if [[ "$code" == "200" ]]; then
+    echo "Deleted $hn ($id)"
+    deleted=$((deleted + 1))
+  else
+    echo "Failed DELETE $hn ($id) HTTP $code" >&2
+    [[ -s "$tmp" ]] && cat "$tmp" >&2
+    errors=$((errors + 1))
+  fi
+  rm -f "$tmp"
+done <<< "$(echo "$matches" | jq -c .)"
+
+echo "Done: deleted=$deleted errors=$errors"
+if [[ "$errors" -gt 0 ]]; then
+  echo "If HTTP was 403, add device removal / devices write scope to your OAuth client." >&2
+  exit 1
+fi

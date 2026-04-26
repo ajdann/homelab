@@ -152,6 +152,19 @@ The Vagrant provisioners pass `vagrant_run: true` via `extra_vars`. Ansible role
 - Use local `copy` instead of `synchronize` for Flux manifests (no SSH key needed)
 - Skip host-side secret file lookups
 
+### Tailscale operator hostnames (`tailscale-operator-1`)
+
+Recreating the VM leaves **offline** operator devices on your tailnet; the next operator registers as `tailscale-operator-1`, etc.
+
+**Automatic (Vagrant and cloud):** On the **first** K3s install for that machine (`/etc/rancher/k3s/k3s.yaml` not present yet), the `k3s_server` role calls the Tailscale API from the **Ansible controller** (`delegate_to: localhost`) to remove devices matching `tailscale-operator*`, before K3s is installed. That uses repo `secrets/.env` on the machine where you run `ansible-playbook` / `make bootstrap` — the cloud VM does not need a copy of `.env`. Set `tailscale_prune_enabled: false` in inventory if you need to disable it. OAuth must allow **device removal**; otherwise the playbook logs a message and continues.
+
+**Manual (host or any tailnet):**
+
+1. `make tailscale-prune-operator-dry` — lists matches (needs `bash`, `curl`, `jq`, and `secrets/.env` on the **host**).
+2. `make tailscale-prune-operator CONFIRM=1` — deletes devices matching `tailscale-operator*`.
+
+For other MagicDNS duplicates (for example ingress apps), run `scripts/tailscale-prune-devices.sh --hostname-regex '^yourname(-[0-9]+)?$' --execute` after reviewing a dry run without `--execute`.
+
 ### Known issues
 
 - **Wazuh agent provisioner**: may fail on first run because Flux hasn't finished deploying the Wazuh manager. Re-run `make provision` after waiting for Flux reconciliation.
