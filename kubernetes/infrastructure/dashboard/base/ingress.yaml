@@ -27,7 +27,8 @@ spec:
               service:
                 name: kubernetes-dashboard
                 port:
-                  number: 443
+                  # Must match HelmRelease service.port (insecure UI on 9090 in-cluster).
+                  number: 80
   tls:
     - hosts:
         - kubernetes-dashboard

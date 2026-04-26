@@ -5,7 +5,7 @@ resources:
   # --- Core Infrastructure ---
   - ../../tailscale/overlays/dev
   - ../../reloader/overlays/dev
-  # - ../../dashboard/overlays/dev
+  - ../../dashboard/overlays/dev
   # - ../../kured/overlays/dev
   # - ../../netdata/overlays/dev
   # - ../../nginx-ingress/overlays/dev
