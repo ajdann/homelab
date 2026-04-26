@@ -12,13 +12,18 @@ spec:
     disableWait: true
   chart:
     spec:
+      # >=2025.10: bundled Postgres uses docker.io/library/postgres (not bitnami/*); Redis subchart removed (cache in Postgres).
       chart: authentik
-      version: '2025.6.4'
+      version: '2025.10.3'
       sourceRef:
         kind: HelmRepository
         name: authentik
         namespace: authentik
   values:
+    # Required when overriding Postgres image away from Bitnami defaults (Bitnami chart dependency).
+    global:
+      security:
+        allowInsecureImages: true
     blueprints:
       configMaps:
         - gitea-app
@@ -26,9 +31,11 @@ spec:
         - gitea-groups
         - nextcloud-property-mappings
         - nextcloud-app
+        - headlamp-app
       secrets:
         - gitea-provider
         - nextcloud-provider
+        - headlamp-provider
     authentik:
       secret_key: 'PleaseGenerateASecureKey'
       postgresql:
@@ -61,6 +68,4 @@ spec:
       auth:
         username: authentik
         password: 'LKz0EYm4iv'
-      enabled: true
-    redis:
       enabled: true
