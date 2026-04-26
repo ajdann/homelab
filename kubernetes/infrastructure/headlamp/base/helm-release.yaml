@@ -22,6 +22,11 @@ spec:
       oidc:
         secret:
           create: false
+        # Credentials live in Secret headlamp-oidc (dev overlay); Authentik provider must match client_id/secret.
+        externalSecret:
+          enabled: true
+          name: headlamp-oidc
+        usePKCE: true
     clusterRoleBinding:
       create: true
       # Custom ClusterRole headlamp-server (aggregate-to-view + auth APIs); not cluster-admin.

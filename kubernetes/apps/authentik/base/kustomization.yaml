@@ -8,5 +8,6 @@ resources:
   - ./gitea/application.yaml
   - ./gitea/property-mappings.yaml
   - ./gitea/groups.yaml
+  - ./headlamp/application.yaml
   - ./nextcloud/property-mappings.yaml
   - ./nextcloud/application.yaml
