@@ -1,0 +1,23 @@
+---
+# Least-privilege service account for the Headlamp pod: same read surface as the built-in
+# "view" ClusterRole (via aggregation), plus auth APIs the in-cluster server uses when
+# validating bearer tokens and surfacing effective permissions. Interactive actions (exec,
+# edit, delete) still require the user to sign in with a token that has those rights.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: headlamp-server
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        rbac.authorization.k8s.io/aggregate-to-view: "true"
+rules:
+  - apiGroups: ['authentication.k8s.io']
+    resources: ['tokenreviews']
+    verbs: ['create']
+  - apiGroups: ['authorization.k8s.io']
+    resources:
+      - selfsubjectaccessreviews
+      - selfsubjectrulesreviews
+      - subjectaccessreviews
+    verbs: ['create']

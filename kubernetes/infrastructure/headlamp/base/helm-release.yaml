@@ -1,0 +1,40 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: headlamp
+  namespace: headlamp
+spec:
+  interval: 5m
+  chart:
+    spec:
+      chart: headlamp
+      version: '0.41.0'
+      sourceRef:
+        kind: HelmRepository
+        name: headlamp
+        namespace: headlamp
+      interval: 1m
+  values:
+    fullnameOverride: headlamp
+    config:
+      inCluster: true
+      oidc:
+        secret:
+          create: false
+    clusterRoleBinding:
+      create: true
+      # Custom ClusterRole headlamp-server (aggregate-to-view + auth APIs); not cluster-admin.
+      clusterRoleName: headlamp-server
+    service:
+      type: ClusterIP
+      port: 80
+    ingress:
+      enabled: false
+    resources:
+      limits:
+        cpu: 500m
+        memory: 512Mi
+      requests:
+        cpu: 100m
+        memory: 128Mi

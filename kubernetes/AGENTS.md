@@ -14,7 +14,7 @@ kubernetes/
 │   │   └── kustomization.yaml    # → ../../infrastructure/overlays/dev + ../../apps/overlays/dev
 │   └── production/               # INACTIVE — future production cluster scaffold
 ├── infrastructure/   # Core infra + Security + Monitoring (17 components)
-│   ├── tailscale/, reloader/, dashboard/, ... (9 former core)
+│   ├── tailscale/, reloader/, headlamp/, ... (9 former core)
 │   ├── wazuh/, kyverno/, falco/, ... (7 former security)
 │   ├── loki-stack/ (1 former monitoring)
 │   └── overlays/
@@ -93,7 +93,7 @@ Every Helm component follows this exact structure:
 |-----------|------|---------|--------|
 | **tailscale** | HelmRelease | 1.90.9 | Active |
 | **reloader** | HelmRelease | — | Active |
-| dashboard | HelmRelease | — | Commented |
+| headlamp | HelmRelease + `ClusterRole/headlamp-server` | Tailscale ingress | UI pod SA = aggregate `view` + auth reviews (not `cluster-admin`); use a stronger bearer token in the UI for writes/exec |
 | kured | HelmRelease | — | Commented |
 | netdata | HelmRelease | — | Commented |
 | nginx-ingress | HelmRelease | — | Commented |
