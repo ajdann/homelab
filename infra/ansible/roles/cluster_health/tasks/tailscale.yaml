@@ -1,0 +1,52 @@
+---
+- name: Get Tailscale operator deployment
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ remote_kubeconfig_path }}'
+    api_version: apps/v1
+    kind: Deployment
+    name: operator
+    namespace: tailscale
+  register: ts_operator_deploy
+  failed_when: false
+  become: true
+
+- name: Get Tailscale proxy pods
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ remote_kubeconfig_path }}'
+    api_version: v1
+    kind: Pod
+    namespace: tailscale
+    label_selectors:
+      - "app!=operator"
+  register: ts_proxy_pods
+  failed_when: false
+  become: true
+
+- name: Get Tailscale operator logs (last 20 lines)
+  ansible.builtin.command:
+    cmd: k3s kubectl logs deployment/operator -n tailscale --tail=20
+  register: ts_operator_logs
+  changed_when: false
+  failed_when: false
+  become: true
+
+- name: Compute Tailscale health facts
+  ansible.builtin.set_fact:
+    ts_operator_ready: >-
+      {% set deploy = ts_operator_deploy.resources | default([]) -%}
+      {{ deploy | length > 0 and (deploy[0].status.readyReplicas | default(0)) > 0 }}
+    ts_cert_errors: >-
+      {{ ts_operator_logs.stdout | default('') | regex_findall('TLS handshake error') | length }}
+    ts_proxy_statuses: >-
+      {% set result = [] -%}
+      {% for pod in ts_proxy_pods.resources | default([]) -%}
+        {% set _ = result.append({
+          'name': pod.metadata.name,
+          'ready': pod.status.phase == 'Running',
+          'restarts': pod.status.containerStatuses[0].restartCount | default(0) if pod.status.containerStatuses is defined else 0
+        }) -%}
+      {% endfor -%}
+      {{ result }}
+    ts_proxies_total: '{{ ts_proxy_pods.resources | default([]) | length }}'
+    ts_proxies_running: >-
+      {{ ts_proxy_pods.resources | default([]) | selectattr('status.phase', 'equalto', 'Running') | list | length }}
