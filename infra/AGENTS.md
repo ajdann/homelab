@@ -86,13 +86,13 @@ nessus (standalone, runs on localhost)
 
 | VM | Box | IP | Enabled | Provisioners |
 |----|-----|----|---------|-------------|
-| k3s-master-1 | ubuntu/jammy64 | 192.168.222.10 | **Yes** | k8s-server → k8s-bootstrap → wazuh-agent |
+| k3s-master-1 | ubuntu/jammy64 | 192.168.222.10 | **Yes** | k8s-server → k8s-bootstrap → wazuh-agent (if `wazuh_agent_provision: true` in `vm_resources.rb`) |
 | k3s-worker-{1-3} | ubuntu/jammy64 | .11-.13 | No | — |
 | haproxy-{1,2} | ubuntu/jammy64 | .5, .6 | No | haproxy.yaml |
 | pfsense | ksklareski/pfsense-ce | .1 | No | copies pfsense-config.xml |
 | nessus | ubuntu/jammy64 | .20 | No | nessus.yaml |
 
-Network: `192.168.222.0/24` on VirtualBox intnet `k3s-lan`. Port forward: `6443→6443` on first master.
+Network: `192.168.222.0/24` on VirtualBox intnet `k3s-lan`. Optional NAT forward for the K3s API: set `forward_api_port: true` in `vm_resources.rb` (uses `api_host_port`, default **16443** → guest `6443` on `127.0.0.1`). Default is **no** forward; kubeconfig targets the intnet VIP or `kubeconfig_api_host` (MagicDNS) for Tailscale / routed access.
 
 ## ANTI-PATTERNS
 
@@ -109,6 +109,7 @@ Network: `192.168.222.0/24` on VirtualBox intnet `k3s-lan`. Port forward: `6443�
 - **Terraform state is local** — no remote backend. `.tfstate` is gitignored
 - **`flux.tf` and `ansible_control_node.tf` are commented out** — abandoned in favor of Ansible-only path
 - **`run-tailscale-agent.sh`** exists as a convenience wrapper for running from WSL
+- **Vagrant SSH “hang” / timeout**: If the log shows **`Fixed port collision for 22 => 2222`**, another VM or process already uses host **2222**; Vagrant’s **auto_correct** moves SSH to another port and `vagrant.exe` (especially from WSL) often never connects reliably. This repo **pins NAT SSH** to **`ssh_host_port`** (default **22022** + master index, `id: "ssh"`, `auto_correct: false`). Change **`ssh_host_port`** in `vm_resources.rb` if that port is busy. **`skip_disk_resize: false`** restores **60GB** disk grow (first boot after destroy can still take a long time — use **`VAGRANT_BOOT_GUI=1`** to watch the guest).
 
 ## WSL + VAGRANT WORKFLOW
 
@@ -140,7 +141,7 @@ make destroy         # Destroy all VMs
 
 ### Accessing the cluster
 
-Port forward `6443→6443` is set up by VirtualBox. The kubeconfig server is `https://localhost:6443`.
+With `forward_api_port: false` (default), provisioning writes `https://<kubeconfig server>:6443` into `secrets/kubeconfig`, where the server is the first master intnet IP (`192.168.222.10` by default) or `kubeconfig_api_host` if set (use your node’s MagicDNS name when that is how you reach the API). Reachability from your laptop assumes Tailscale subnet routes and/or the node on the tailnet. Enable `forward_api_port: true` if you want localhost NAT instead.
 
 - **From Windows** (kubectl.exe, FreeLens, etc.): works directly — `localhost` resolves to the VirtualBox host
 - **From WSL**: `localhost` is WSL's own loopback, NOT Windows. Use `kubectl.exe` with a Windows path, or route through the WSL gateway IP (`ip route show default | awk '{print $3}'`)
@@ -167,5 +168,5 @@ For other MagicDNS duplicates (for example ingress apps), run `scripts/tailscale
 
 ### Known issues
 
-- **Wazuh agent provisioner**: may fail on first run because Flux hasn't finished deploying the Wazuh manager. Re-run `make provision` after waiting for Flux reconciliation.
+- **Wazuh agent provisioner**: off by default (`wazuh_agent_provision: false` in `vm_resources.rb`). When enabled, it may fail on first run until Flux deploys Wazuh; re-run `make provision` after reconciliation.
 - **kubernetes.core.k8s module**: reads kubeconfig at Ansible parse time, before `become` escalation. The `k8s_bootstrap` role copies kubeconfig to `{{ bootstrap_kubeconfig_path }}` (default: `/tmp/k3s-kubeconfig.yaml`) with `0644` permissions to work around this.

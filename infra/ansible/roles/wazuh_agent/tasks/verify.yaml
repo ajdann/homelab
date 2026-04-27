@@ -28,7 +28,9 @@
 - name: Wait for agent to establish connection (allow time for startup)
   pause:
     seconds: 10
-  when: agent_service_status.status.ActiveState == "active"
+  when:
+    - agent_service_status.status.ActiveState == "active"
+    - (wazuh_authd_secret_count | default(0) | int) > 0
 
 - name: Check recent agent connection status in logs
   shell: |
@@ -37,6 +39,7 @@
   register: connection_logs
   changed_when: false
   failed_when: false
+  when: (wazuh_authd_secret_count | default(0) | int) > 0
 
 - name: Get current agent connection status from process
   shell: |
@@ -48,6 +51,7 @@
     fi
   register: agent_process_status
   changed_when: false
+  when: (wazuh_authd_secret_count | default(0) | int) > 0
 
 - name: Verify agent connectivity to manager
   assert:
@@ -57,6 +61,7 @@
       - "'Agent process running' in agent_process_status.stdout"
     fail_msg: 'Wazuh agent connectivity issues. Connection logs: {{ connection_logs.stdout }}, Process: {{ agent_process_status.stdout }}'
     success_msg: 'Wazuh agent successfully connected to manager'
+  when: (wazuh_authd_secret_count | default(0) | int) > 0
 
 - name: Check for recent critical errors (version mismatch only)
   shell: |
@@ -90,8 +95,9 @@
       - agent_processes.stdout | int >= 5
     fail_msg: 'Not all Wazuh agent processes are running. Found {{ agent_processes.stdout }} processes'
     success_msg: 'All Wazuh agent processes are running ({{ agent_processes.stdout }} processes)'
+  when: (wazuh_authd_secret_count | default(0) | int) > 0
 
-- name: Verify client keys file exists and is not empty
+- name: Stat client.keys for registration checks and summary
   stat:
     path: /var/ossec/etc/client.keys
   register: client_keys_file
@@ -103,6 +109,7 @@
       - client_keys_file.stat.size > 0
     fail_msg: 'Agent client keys file is missing or empty'
     success_msg: 'Agent is properly registered (client.keys file exists and contains data)'
+  when: (wazuh_authd_secret_count | default(0) | int) > 0
 
 - name: Display final agent status summary
   debug:
@@ -110,7 +117,8 @@
       - '=== Wazuh Agent Status Summary ==='
       - 'Service Status: {{ agent_service_status.status.ActiveState }}/{{ agent_service_status.status.SubState }}'
       - 'Processes Running: {{ agent_processes.stdout }}'
-      - "Registration: {{ 'Registered' if client_keys_file.stat.size > 0 else 'Not Registered' }}"
+      - "Registration: {{ 'Registered' if (client_keys_file.stat.exists and client_keys_file.stat.size | default(0) > 0) else 'Not registered' }}"
+      - "K8s authd secret (wazuh/wazuh-authd-pass): {{ 'present' if ((wazuh_authd_secret_count | default(0) | int) > 0) else 'absent — agent-auth skipped until Wazuh is deployed' }}"
       - 'Manager Connection: {{ wazuh_manager_ip }}:{{ wazuh_manager_port }}'
       - 'Auth Port: {{ wazuh_manager_auth_port }}'
       - 'Agent Name: {{ wazuh_agent_name }}'

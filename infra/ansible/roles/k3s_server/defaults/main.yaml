@@ -2,6 +2,7 @@
 # Kubeconfig configuration
 kubeconfig_dest_path: '{{ playbook_dir }}/../../../secrets/kubeconfig'
 kubeconfig_server_default: 'localhost'
+kubeconfig_port: 6443
 kubeconfig_fetch_timeout: 300
 remote_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
 

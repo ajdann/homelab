@@ -36,18 +36,29 @@
     name: wazuh-authd-pass
     namespace: wazuh
   register: wazuh_secret
-  # no_log: true  # Prevents secret leakage in logs
+  failed_when: false
 
-  # when: wazuh_debug | default(false)
+- name: Record Wazuh authd secret resource count (0 = not deployed yet; avoids Jinja bool string truthiness bugs)
+  ansible.builtin.set_fact:
+    wazuh_authd_secret_count: "{{ wazuh_secret.resources | default([]) | length | int }}"
 
 - name: Decode registration password
   ansible.builtin.set_fact:
     wazuh_registration_password: "{{ wazuh_secret.resources[0].data['authd.pass'] | b64decode }}"
-  # no_log: true
+  when: wazuh_authd_secret_count | int > 0
+  no_log: true
 
 - name: Show decoded password (for debugging)
   ansible.builtin.debug:
     var: wazuh_registration_password
+  when: ((wazuh_authd_secret_count | int) > 0) and (wazuh_debug | default(false) | bool)
+
+- name: Skip Wazuh agent registration until Wazuh is deployed in-cluster
+  ansible.builtin.debug:
+    msg: >-
+      Secret wazuh/wazuh-authd-pass not found. Agent is installed but not registered.
+      Deploy Wazuh in the cluster (e.g. via Flux), then run `make provision` or re-run the wazuh-agent playbook.
+  when: wazuh_authd_secret_count | int == 0
 
 - name: Get system hostname
   command: hostname -s
@@ -77,5 +88,5 @@
     auth_result.rc != 0 and
     'Duplicate agent name' not in auth_result.stderr and
     'already exists' not in auth_result.stderr
-  # when: not agent_keys.stat.exists
-  # no_log: true
+  when: wazuh_authd_secret_count | int > 0
+  no_log: true
