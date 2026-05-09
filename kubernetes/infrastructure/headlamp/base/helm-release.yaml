@@ -19,6 +19,8 @@ spec:
     fullnameOverride: headlamp
     config:
       inCluster: true
+      # OIDC via Authentik (Secret headlamp-oidc). Upstream Headlamp still shows "Use a token" on the login screen;
+      # there is no supported chart flag to hide it as of chart 0.41.0.
       oidc:
         secret:
           create: false

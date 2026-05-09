@@ -1,0 +1,31 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: policy-reporter-app
+  namespace: authentik
+data:
+  policy-reporter-app.yaml: |
+    # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+    version: 1
+    metadata:
+      name: Policy Reporter
+    entries:
+      - model: authentik_core.application
+        state: present
+        identifiers:
+          name: policy-reporter
+        attrs:
+          name: Policy Reporter
+          slug: policy-reporter-app
+          provider: !Find [authentik_providers_oauth2.oauth2provider, [name, policy-reporter]]
+          protocol: oauth2
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          redirect_uris:
+            - url: https://policy-reporter.${DOMAIN}/callback
+              matching_mode: strict
+          meta_launch_url: https://policy-reporter.${DOMAIN}
+          open_in_new_tab: true
+          launch_url: https://policy-reporter.${DOMAIN}
+          meta_icon: https://kyverno.io/img/policy-reporter-logo.png
+          meta_description: Kyverno Policy Reporter UI

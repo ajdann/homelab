@@ -1,0 +1,31 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-app
+  namespace: authentik
+data:
+  grafana-app.yaml: |
+    # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+    version: 1
+    metadata:
+      name: Grafana
+    entries:
+      - model: authentik_core.application
+        state: present
+        identifiers:
+          name: grafana
+        attrs:
+          name: Grafana
+          slug: grafana-app
+          provider: !Find [authentik_providers_oauth2.oauth2provider, [name, grafana]]
+          protocol: oauth2
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          redirect_uris:
+            - url: https://grafana.${DOMAIN}/login/generic_oauth
+              matching_mode: strict
+          meta_launch_url: https://grafana.${DOMAIN}
+          open_in_new_tab: true
+          launch_url: https://grafana.${DOMAIN}
+          meta_icon: https://grafana.com/static/img/menu/grafana2.svg
+          meta_description: Grafana dashboards (Loki stack)

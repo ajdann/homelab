@@ -4,6 +4,8 @@ resources:
   - ../../base
   - gitea-provider.secret.yaml
   - headlamp-provider.secret.yaml
+  - grafana-provider.secret.yaml
+  - policy-reporter-provider.secret.yaml
   - nextcloud-provider.secret.yaml
 # Uncomment to apply value overrides generated from Flux substitutions
 # patchesStrategicMerge:

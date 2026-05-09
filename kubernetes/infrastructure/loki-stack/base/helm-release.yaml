@@ -153,6 +153,34 @@ spec:
         security:
           admin_user: admin
           admin_password: admin
+        users:
+          allow_sign_up: true
+          auto_assign_org: true
+          auto_assign_org_role: Admin
+        auth:
+          disable_login_form: true
+        auth.basic:
+          enabled: false
+        auth.anonymous:
+          enabled: false
+        auth.generic_oauth:
+          enabled: true
+          name: Authentik
+          allow_sign_up: true
+          client_id: grafanaHomelabK8s
+          # Same secret as apps/authentik/overlays/dev/grafana-provider.secret.yaml (dev-only; rotate for prod).
+          client_secret: gW9xK2mL7vQ4nR8tY1pZ5cH3fJ6sD0bN4eA8iU1oX7qM2vW9yR5tH0jL6kP8
+          scopes: openid email profile
+          empty_scopes: false
+          use_pkce: true
+          auth_url: https://authentik.${DOMAIN}/application/o/grafana-app/authorize/
+          token_url: https://authentik.${DOMAIN}/application/o/grafana-app/token/
+          api_url: https://authentik.${DOMAIN}/application/o/grafana-app/userinfo/
+          email_attribute_path: email
+          login_attribute_path: preferred_username
+          name_attribute_path: name
+          role_attribute_path: "'Admin'"
+          skip_org_role_sync: true
         analytics:
           reporting_enabled: false
           check_for_updates: false
