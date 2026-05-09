@@ -39,7 +39,7 @@ spec:
         privileged: false
         capabilities:
           drop:
-            - ALL
+          - ALL
         readOnlyRootFilesystem: true
 
       # Resource limits
@@ -73,7 +73,7 @@ spec:
         privileged: false
         capabilities:
           drop:
-            - ALL
+          - ALL
         readOnlyRootFilesystem: true
 
       # Resource limits
@@ -110,7 +110,7 @@ spec:
         privileged: false
         capabilities:
           drop:
-            - ALL
+          - ALL
         readOnlyRootFilesystem: false # Grafana needs write access for plugins
 
       # Resource limits

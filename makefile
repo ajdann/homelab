@@ -3,7 +3,7 @@
 # ─────────────────────────────────────────────────────────
 #
 #   make              Show all available commands
-#   make master       Start k3s-master-1 with full provisioning
+#   make master       Start k3s-master-1 (sync + Tailscale tailnet prune if VM down + full provisioning)
 #   make up           Start all enabled VMs
 #   make bootstrap    Bootstrap cloud VM (K3s + Flux)
 #
@@ -35,6 +35,16 @@ else
   VAGRANT_CWD := infra
 endif
 
+# Before a cold `vagrant up`, remove stale tag:k8s-operator / tag:k8s devices so MagicDNS names are free.
+# Skipped when the target VM is already running (avoids deleting live operator/proxy devices).
+# Override tags: make master TAILSCALE_PRUNE_TAGS="tag:foo tag:bar"
+TAILSCALE_PRUNE_TAGS ?= tag:k8s-operator tag:k8s
+ifeq ($(OS),Windows_NT)
+  HOMELAB_WSL_ROOT ?= /mnt/d/work/homelab
+else
+  RUN_TAILSCALE_PRUNE = bash "$(CURDIR)/scripts/tailscale-prune-devices.sh" $(foreach t,$(TAILSCALE_PRUNE_TAGS),--all-with-tag $(t) ) --execute --yes || true
+endif
+
 # ── WSL: Sync to Windows filesystem ──────────────────
 
 .PHONY: sync
@@ -48,10 +58,29 @@ endif
 
 # ── Vagrant: Quick Start ──────────────────────────────
 
-.PHONY: master master-vm up
+.PHONY: master master-vm up prune-tailscale-before-master
 
-master: sync                                               ## Start k3s-master-1 (full provisioning: K3s + Flux + Wazuh)
+master: sync prune-tailscale-before-master                 ## Start k3s-master-1 (full provisioning: K3s + Flux + Wazuh)
 	cd $(VAGRANT_CWD) && $(VAGRANT) up k3s-master-1
+
+# Not listed in help — runs automatically from `make master` when the VM is not running.
+ifeq ($(OS),Windows_NT)
+prune-tailscale-before-master:
+	@wsl -e bash -lc 'VM="$(or $(VM),k3s-master-1)"; HOMELAB="$(HOMELAB_WSL_ROOT)"; PRUNE_TAGS="$(TAILSCALE_PRUNE_TAGS)"; \
+	if cd "$$HOMELAB/infra" && vagrant.exe status "$$VM" 2>/dev/null | grep "$$VM" | grep -q running; then echo "Tailscale tailnet prune skipped ($$VM already running)."; exit 0; fi; \
+	echo "Tailscale tailnet prune (stale k8s operator/proxy tags) before bring-up..."; \
+	set --; for t in $$PRUNE_TAGS; do set -- "$$@" --all-with-tag "$$t"; done; \
+	cd "$$HOMELAB" && bash scripts/tailscale-prune-devices.sh "$$@" --execute --yes || true'
+else
+prune-tailscale-before-master:
+	@VM='$(or $(VM),k3s-master-1)'; \
+	if cd $(VAGRANT_CWD) && $(VAGRANT) status "$$VM" 2>/dev/null | grep "$$VM" | grep -q running; then \
+	  echo "Tailscale tailnet prune skipped ($$VM already running)."; \
+	else \
+	  echo "Tailscale tailnet prune (stale k8s operator/proxy tags) before bring-up..."; \
+	  $(RUN_TAILSCALE_PRUNE); \
+	fi
+endif
 
 master-vm: sync                                            ## Start k3s-master-1 (VM only, no provisioning)
 	cd $(VAGRANT_CWD) && $(VAGRANT) up k3s-master-1 --no-provision
@@ -90,7 +119,7 @@ provision: sync                                            ## Re-run provisioner
 # These run Ansible inside the VM via vagrant ssh.
 # The VM must already be running (make master-vm first).
 
-.PHONY: tailscale-vagrant healthcheck-vagrant tailscale-diag tailscale-prune-operator-dry tailscale-prune-operator
+.PHONY: tailscale-vagrant healthcheck-vagrant tailscale-diag
 
 tailscale-vagrant: sync                                    ## Run Tailscale agent playbook against Vagrant VM
 	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
@@ -103,17 +132,6 @@ healthcheck-vagrant: sync                                  ## Run healthcheck ag
 tailscale-diag: sync                                       ## Deep Tailscale diagnostic (operator, certs, API, ACLs)
 	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
 	  "cd /vagrant && sudo bash scripts/tailscale-diag.sh"
-
-# Prune stale Tailscale *devices* (tailnet admin API) so operator can reclaim hostname tailscale-operator.
-# Requires bash + curl + jq on PATH; OAuth in secrets/.env must allow device removal.
-tailscale-prune-operator-dry: sync                         ## List tailscale-operator* devices (dry-run, runs on host)
-	bash "$(CURDIR)/scripts/tailscale-prune-devices.sh"
-
-tailscale-prune-operator: sync                             ## Delete tailscale-operator* devices (set CONFIRM=1)
-ifndef CONFIRM
-	$(error Set CONFIRM=1 after reviewing dry-run: make tailscale-prune-operator-dry)
-endif
-	bash "$(CURDIR)/scripts/tailscale-prune-devices.sh" --execute --yes
 
 # ── Cloud VM ──────────────────────────────────────────
 # Target: remote VM defined in inventory/single-node.yaml.
@@ -137,7 +155,7 @@ help:
 	@echo "  \033[1mHomelab Infrastructure\033[0m"
 	@echo ""
 	@echo "  \033[36mVAGRANT \342\200\224 Quick Start\033[0m"
-	@echo "    make master                Start k3s-master-1 (full provisioning)"
+	@echo "    make master                Start k3s-master-1 (includes Tailscale tailnet prune when VM is down)"
 	@echo "    make master-vm             Start k3s-master-1 (VM only, skip provisioning)"
 	@echo "    make up                    Start all enabled VMs"
 	@echo ""
@@ -152,8 +170,6 @@ help:
 	@echo "    make tailscale-vagrant     Run Tailscale agent playbook (in-VM)"
 	@echo "    make healthcheck-vagrant   Run healthcheck (in-VM)"
 	@echo "    make tailscale-diag        Deep Tailscale diagnostic (certs, API, ACLs)"
-	@echo "    make tailscale-prune-operator-dry   List operator Tailscale devices (API dry-run)"
-	@echo "    make tailscale-prune-operator CONFIRM=1  Remove them (before make master)"
 	@echo ""
 	@echo "  \033[36mCLOUD VM\033[0m  (requires secrets/ dir)"
 	@echo "    make bootstrap             Bootstrap cloud VM (K3s + Flux)"

@@ -2,13 +2,23 @@
 # Remove stale tailnet devices matching the operator hostname so the next operator
 # registration can use tailscale-operator (not tailscale-operator-1).
 #
-# Runs only when:
+# Runs when:
 #   - tailscale_prune_enabled (default true) — set false in inventory to skip
-#   - K3s cluster config is not present yet on this host (first install / new disk)
 #   - secrets/.env exists on the Ansible controller (repo secrets path)
+#   and either:
+#   - K3s cluster config is not present yet (first install / new disk), or
+#   - tailscale_prune_before_operator_apply + vagrant_run (k8s-bootstrap on Vagrant: VM was recreated
+#     but K3s already exists, so stale operator devices must be cleared before applying manifests)
 #
 # OAuth/list/delete run on localhost so cloud SSH targets never need .env or curl.
 # If OAuth lacks device-delete scope, tasks fail softly and K3s install continues.
+- name: Resolve .env path for tailnet prune (works when included from other roles)
+  ansible.builtin.set_fact:
+    tailscale_prune_env_file_effective: >-
+      {{ tailscale_prune_env_file | default(local_env_file_path | default(playbook_dir + '/../../../secrets/.env')) }}
+  delegate_to: localhost
+  run_once: true
+
 - name: Stat K3s kubeconfig path (gate Tailscale prune to first install only)
   ansible.builtin.stat:
     path: '{{ remote_kubeconfig_path }}'
@@ -16,20 +26,20 @@
 
 - name: Stat Tailscale .env on Ansible controller
   ansible.builtin.stat:
-    path: '{{ tailscale_prune_env_file }}'
+    path: '{{ tailscale_prune_env_file_effective }}'
   delegate_to: localhost
   run_once: true
   register: tailscale_prune_env_presence
 
-- name: Prune stale tailscale-operator* devices via Tailscale API (first K3s install only)
+- name: Prune stale tailscale-operator* devices via Tailscale API
   when:
     - tailscale_prune_enabled | default(true) | bool
-    - not k3s_kubeconfig_presence.stat.exists
     - tailscale_prune_env_presence.stat.exists
+    - (not k3s_kubeconfig_presence.stat.exists) or ((tailscale_prune_before_operator_apply | default(false) | bool) and (vagrant_run | default(false) | bool))
   block:
     - name: Read secrets/.env for Tailscale OAuth (controller)
       ansible.builtin.slurp:
-        src: '{{ tailscale_prune_env_file }}'
+        src: '{{ tailscale_prune_env_file_effective }}'
       delegate_to: localhost
       run_once: true
       register: tailscale_prune_env_slurp
@@ -55,6 +65,17 @@
       run_once: true
       no_log: true
 
+    - name: Skip tailnet prune when OAuth client id/secret is missing in .env
+      ansible.builtin.debug:
+        msg: >-
+          Tailscale tailnet prune skipped: missing TAILSCALE_CLIENT_ID/TAILSCALE_CLIENT_SECRET in {{ tailscale_prune_env_file_effective }}.
+          Fix secrets/.env or run scripts/tailscale-prune-devices.sh (see Makefile / make master).
+      delegate_to: localhost
+      run_once: true
+      when:
+        - tailscale_prune_client_id | default('') | length == 0
+          or tailscale_prune_client_secret | default('') | length == 0
+
     - name: Exchange OAuth token (Tailscale API)
       ansible.builtin.uri:
         url: https://api.tailscale.com/api/v2/oauth/token
@@ -71,15 +92,20 @@
       run_once: true
       no_log: true
       failed_when: false
+      when:
+        - tailscale_prune_client_id | default('') | length > 0
+        - tailscale_prune_client_secret | default('') | length > 0
 
     - name: Skip tailnet prune when OAuth fails (wrong secret or missing device scope)
       ansible.builtin.debug:
         msg: >-
           Tailscale tailnet prune skipped: OAuth HTTP {{ tailscale_prune_oauth.status | default('n/a') }}.
-          Extend OAuth client with device removal scope, or run make tailscale-prune-operator-dry.
+          Extend OAuth client with device removal scope, or run scripts/tailscale-prune-devices.sh.
       delegate_to: localhost
       run_once: true
-      when: tailscale_prune_oauth.status | default(0) != 200
+      when: >-
+        (not (tailscale_prune_oauth.skipped | default(false)))
+        and ((tailscale_prune_oauth.status | default(0)) != 200)
 
     - name: List tailnet devices
       ansible.builtin.uri:
@@ -93,7 +119,9 @@
       delegate_to: localhost
       run_once: true
       no_log: true
-      when: tailscale_prune_oauth.status == 200
+      when: >-
+        (not (tailscale_prune_oauth.skipped | default(false)))
+        and ((tailscale_prune_oauth.status | default(0)) == 200)
       failed_when: false
 
     - name: Build device id list matching operator hostname pattern
@@ -102,7 +130,8 @@
       delegate_to: localhost
       run_once: true
       when:
-        - tailscale_prune_oauth.status == 200
+        - not (tailscale_prune_oauth.skipped | default(false))
+        - (tailscale_prune_oauth.status | default(0)) == 200
         - tailscale_prune_devices is defined
         - tailscale_prune_devices.status | default(0) == 200
 
@@ -134,7 +163,8 @@
       run_once: true
       no_log: true
       when:
-        - tailscale_prune_oauth.status == 200
+        - not (tailscale_prune_oauth.skipped | default(false))
+        - (tailscale_prune_oauth.status | default(0)) == 200
         - tailscale_prune_device_ids | length > 0
       register: tailscale_prune_delete_results
       failed_when: false
@@ -143,7 +173,7 @@
       ansible.builtin.debug:
         msg: >-
           One or more Tailscale device DELETEs failed (HTTP != 200). Check OAuth scopes
-          (device removal). Remaining matches: run make tailscale-prune-operator-dry.
+          (device removal). Remaining matches: scripts/tailscale-prune-devices.sh (see Makefile).
       delegate_to: localhost
       run_once: true
       when:

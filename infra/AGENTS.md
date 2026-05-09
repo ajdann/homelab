@@ -157,14 +157,11 @@ The Vagrant provisioners pass `vagrant_run: true` via `extra_vars`. Ansible role
 
 Recreating the VM leaves **offline** operator devices on your tailnet; the next operator registers as `tailscale-operator-1`, etc.
 
-**Automatic (Vagrant and cloud):** On the **first** K3s install for that machine (`/etc/rancher/k3s/k3s.yaml` not present yet), the `k3s_server` role calls the Tailscale API from the **Ansible controller** (`delegate_to: localhost`) to remove devices matching `tailscale-operator*`, before K3s is installed. That uses repo `secrets/.env` on the machine where you run `ansible-playbook` / `make bootstrap` — the cloud VM does not need a copy of `.env`. Set `tailscale_prune_enabled: false` in inventory if you need to disable it. OAuth must allow **device removal**; otherwise the playbook logs a message and continues.
+**Automatic (host):** Before `vagrant up`, **`make master`** runs `scripts/tailscale-prune-devices.sh` with tags `tag:k8s-operator` and `tag:k8s` **only when the target VM is not already running** (so live cluster devices are not deleted). Requires `secrets/.env` with OAuth that can **remove devices**; failures are ignored so bring-up still proceeds. On Windows hosts, the Makefile invokes the script via **WSL** (`/mnt/d/work/homelab`); override tags with `make master TAILSCALE_PRUNE_TAGS="tag:a tag:b"` if needed.
 
-**Manual (host or any tailnet):**
+**Automatic (in-cluster):** The `k3s_server` role runs the Tailscale API prune when **`/etc/rancher/k3s/k3s.yaml` is not present yet** (first K3s install). On **Vagrant**, `k8s_bootstrap` runs the same prune **before** Tailscale manifests when **`vagrant_run`** is true **and** the **`tailscale` namespace does not exist yet** (typical right after VM recreate, while K3s already exists — so the first-install prune did not run). That clears stale `tailscale-operator*` so the operator can reclaim the base hostname. Skips on later `vagrant provision` once the namespace exists so the live operator device is not deleted. Uses `secrets/.env` on the guest (`/vagrant/...` with `delegate_to: localhost`). Set `tailscale_prune_enabled: false` to disable. OAuth must allow **device removal**; otherwise the playbook logs and continues.
 
-1. `make tailscale-prune-operator-dry` — lists matches (needs `bash`, `curl`, `jq`, and `secrets/.env` on the **host**).
-2. `make tailscale-prune-operator CONFIRM=1` — deletes devices matching `tailscale-operator*`.
-
-For other MagicDNS duplicates (for example ingress apps), run `scripts/tailscale-prune-devices.sh --hostname-regex '^yourname(-[0-9]+)?$' --execute` after reviewing a dry run without `--execute`.
+**Manual:** Run `scripts/tailscale-prune-devices.sh` (see `--help`) with `bash`, `curl`, `jq`, and `secrets/.env` if you need a one-off outside `make master`.
 
 ### Known issues
 
