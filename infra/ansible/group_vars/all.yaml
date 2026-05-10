@@ -16,7 +16,7 @@ flux_components_path: '{{ playbook_dir }}/../../../kubernetes/clusters/homelab/f
 # Headlamp sends the Authentik id_token to the API; without these flags you get 401 after OIDC login.
 # When headlamp_oidc_k8s_group is non-empty, apiserver uses oidc-groups-claim=groups; the Group name must
 # appear exactly in the id_token "groups" claim (Authentik group + property mapping / scopes).
-k3s_apiserver_oidc_enable: false
+k3s_apiserver_oidc_enable: true
 k3s_apiserver_oidc_issuer_url: ''
 k3s_apiserver_oidc_client_id: headlampHomelabK8s
 # Kubernetes RBAC Group subject (not the built-in ClusterRole "admin"); default requested name:
