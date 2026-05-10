@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run on k3s node: bash /vagrant/scripts/diag-headlamp-oidc.sh
+# Run on k3s node (Vagrant): bash /vagrant/scripts/debugging/diag-headlamp-oidc.sh
 set -euo pipefail
 K="${KUBECTL:-sudo kubectl --kubeconfig=/etc/rancher/k3s/k3s.yaml}"
 
