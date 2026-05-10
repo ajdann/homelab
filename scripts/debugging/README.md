@@ -18,26 +18,30 @@ Requires `sudo` + K3s kubeconfig (script defaults to `sudo kubectl --kubeconfig=
 
 You almost never need the **signature**; you want the **middle part** of the JWT (payload JSON) or the decoded claims.
 
-### Option A — Browser DevTools (after signing into Headlamp)
+**Important:** Current Headlamp often keeps OIDC tokens in **httpOnly cookies** (server-side session), **not** in `localStorage`. Keys like `cached-current-theme`, `headlamp-userId`, and `settings` are normal UI data — they are **not** the OIDC JWT.
 
-1. Open Headlamp in **Chrome or Edge**.
-2. **F12** → **Application** (Chrome) or **Storage** (Firefox).
-3. Under **Storage**, select your Headlamp origin (e.g. `https://headlamp.<tailnet>`).
-4. Open **Local storage** and **Session storage**; look for keys containing `oidc`, `token`, `auth`, or `id` (Headlamp’s keys can vary by version).
-5. Copy the value that looks like three Base64 chunks separated by **`.`** (a JWT).  
-   - If you only share it for debugging: paste into [jwt.io](https://jwt.io) **locally**, then copy **only the decoded payload** (JSON) and remove anything sensitive if needed.
+### Option A — Network tab (most reliable)
 
-### Option B — Network tab
+1. **F12** → **Network** → enable **Preserve log**.
+2. Use Headlamp until it hits the API (open a cluster view or refresh the workloads page).
+3. Click a failing or successful request to Headlamp’s backend (same host as the UI, paths often under `/clusters/...`).
+4. Open **Headers** → **Request headers** → find **`Authorization: Bearer eyJ...`**.
+5. Copy only the part after `Bearer ` (the JWT). Decode locally (Option D) or in [jwt.io](https://jwt.io) **offline**; share **only the payload JSON** if asking for help.
 
-1. **F12** → **Network**, enable **Preserve log**.
-2. Sign out of Headlamp (if possible), then sign in again with Authentik.
-3. Filter by **Fetch/XHR** or search responses for `id_token` or `access_token`.
-4. Find the token response from Headlamp’s backend or the OIDC callback flow; copy the **`id_token`** string (or decode as above).
+### Option B — Application → Cookies
 
-### Option C — Decode locally (no third-party site)
+1. **F12** → **Application** → **Cookies** → your Headlamp origin.
+2. Look for cookies whose names suggest auth/session (exact names vary by Headlamp version).
+3. **HttpOnly** cookies still show a **Value** in Chrome’s cookie table for debugging; page JavaScript cannot read them, but you can copy the value from DevTools if present.
+
+### Option C — Older / alternate builds (storage)
+
+Some builds may still put a JWT in **Session storage**; check there if cookies + Network show nothing obvious.
+
+### Option D — Decode locally (no third-party site)
 
 ```bash
-# TOKEN = full id_token (three dot-separated parts)
+# TOKEN = full JWT (three dot-separated parts), e.g. from Authorization: Bearer
 echo "$TOKEN" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null | jq .
 ```
 
