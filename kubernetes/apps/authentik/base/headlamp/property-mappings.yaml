@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: headlamp-property-mappings
+  namespace: authentik
+data:
+  property-mappings.yaml: |
+    # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+    version: 1
+    metadata:
+      name: headlamp-property-mappings
+    entries:
+      - model: authentik_providers_oauth2.scopemapping
+        state: present
+        identifiers:
+          name: "Headlamp OIDC groups claim"
+        attrs:
+          name: "Headlamp OIDC groups claim"
+          scope_name: groups
+          description: >-
+            Puts Authentik group names into the id_token "groups" claim for Kubernetes
+            oidc-groups-claim (ClusterRoleBinding Group name must match).
+          expression: |
+            groups = [g.name for g in request.user.ak_groups.all()]
+            if user.is_superuser and "admin" not in groups:
+                groups.append("admin")
+            return {"groups": groups}
