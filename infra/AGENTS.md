@@ -48,7 +48,7 @@ infra/
 |------|---------|----------|-----------|
 | `node_bootstrap` | Base packages, Python venv, kubectl, helm, Flux CLI | — | — |
 | `k3s_server` | Install K3s, fetch kubeconfig | `kubernetes_vip`, `kubernetes_tls_sans` | — |
-| `k8s_bootstrap` | Flux operator + Tailscale OAuth secret + flux-substitutions ConfigMap; optional K3s apiserver OIDC + Headlamp RBAC (`k3s_apiserver_oidc.yaml`) | `flux_components_path`, `secrets/.env` (Tailscale); `operator-overrides.yaml` (`k3s_apiserver_oidc_enable`, `headlamp_oidc_k8s_user_email`, …) | — |
+| `k8s_bootstrap` | Flux operator + Tailscale OAuth secret + flux-substitutions ConfigMap; optional K3s apiserver OIDC + Headlamp RBAC (`k3s_apiserver_oidc.yaml`) | `flux_components_path`, `secrets/.env` (Tailscale); `operator-overrides.yaml` (`k3s_apiserver_oidc_enable`, `headlamp_oidc_k8s_group` and/or `headlamp_oidc_k8s_user_emails`, …) | — |
 | `tailscale_agent` | Install + OAuth-authenticate Tailscale client | `tailscale_tags`, `tailscale_hostname` | — |
 | `cluster_health` | Verify K8s nodes, pods, Flux, disk usage | `fail_on_issues: false` | — |
 | `wazuh_agent` | Install + register Wazuh agent on host | `wazuh_manager_ip`, `wazuh_manager_port` | `wazuh-agent.conf.j2`, `wazuh-agent.service.j2` |

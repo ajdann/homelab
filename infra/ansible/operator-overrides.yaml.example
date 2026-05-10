@@ -13,5 +13,16 @@ k3s_apiserver_oidc_enable: true
 # Must match Headlamp Secret OIDC_CLIENT_ID and JWT aud (change only if you changed the OAuth client in Git).
 # k3s_apiserver_oidc_client_id: headlampHomelabK8s
 
-# RBAC: grant built-in cluster view to this exact email (id_token "email" claim).
-headlamp_oidc_k8s_user_email: you@example.com
+# --- RBAC (pick one or combine) ---
+#
+# A) Preferred for multiple users: one Authentik group; ensure the Headlamp provider / property mappings
+#    put that group into the id_token "groups" claim. Set the string EXACTLY as it appears in the JWT.
+# headlamp_oidc_k8s_group: headlamp-cluster-viewers
+#
+# B) Explicit list of Kubernetes User names (= id_token "email" values); no Authentik groups required.
+# headlamp_oidc_k8s_user_emails:
+#   - alice@example.com
+#   - bob@example.com
+#
+# C) Legacy single email (still supported; merged with list B).
+# headlamp_oidc_k8s_user_email: you@example.com
