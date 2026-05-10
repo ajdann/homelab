@@ -22,6 +22,8 @@ spec:
       # OIDC via Authentik (Secret headlamp-oidc). Upstream Headlamp still shows "Use a token" on the login screen;
       # there is no supported chart flag to hide it as of chart 0.41.0.
       oidc:
+        # Kube-apiserver must trust the same issuer/client_id or API calls stay 401 after OIDC UI succeeds;
+        # enable via secrets/.env + Ansible k8s_bootstrap (see .env.example, k3s_apiserver_oidc.yaml).
         secret:
           create: false
         # Credentials live in Secret headlamp-oidc (dev overlay); Authentik provider must match client_id/secret.

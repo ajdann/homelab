@@ -1,0 +1,83 @@
+---
+# Headlamp sends the Authentik id_token to the Kubernetes API. Without these kube-apiserver
+# flags, the API returns 401 for /clusters/... even after a successful OIDC popup.
+# .env: K3S_APISERVER_OIDC_ENABLE=true, TAILSCALE_DOMAIN=... ; optional HEADLAMP_OIDC_K8S_USER_EMAIL for RBAC view.
+
+- name: Configure K3s kube-apiserver for Authentik OIDC (Headlamp bearer tokens)
+  when: (env_vars.get('K3S_APISERVER_OIDC_ENABLE', '') | lower | trim) in ['true', '1', 'yes']
+  block:
+    - name: Require issuer URL or TAILSCALE_DOMAIN for apiserver OIDC
+      ansible.builtin.assert:
+        that:
+          - >-
+            ((env_vars.get('K3S_APISERVER_OIDC_ISSUER_URL', '') | trim | length) > 0) or
+            ((env_vars.get('TAILSCALE_DOMAIN', '') | default('', true) | trim | length) > 0)
+        fail_msg: >-
+          K3S_APISERVER_OIDC_ENABLE is true but neither K3S_APISERVER_OIDC_ISSUER_URL nor TAILSCALE_DOMAIN is set in secrets/.env.
+
+    - name: Compute OIDC issuer URL for kube-apiserver
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_issuer_effective: >-
+          {{
+            (env_vars.get('K3S_APISERVER_OIDC_ISSUER_URL', '') | trim)
+            if (env_vars.get('K3S_APISERVER_OIDC_ISSUER_URL', '') | trim | length) > 0
+            else ('https://authentik.' ~ env_vars.TAILSCALE_DOMAIN ~ '/application/o/headlamp-app/')
+          }}
+
+    - name: Compute OIDC client id (must match JWT aud / Headlamp OIDC_CLIENT_ID)
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_client_id_effective: '{{ env_vars.get("K3S_APISERVER_OIDC_CLIENT_ID", "headlampHomelabK8s") | trim }}'
+
+    - name: Ensure K3s config directory exists
+      ansible.builtin.file:
+        path: /etc/rancher/k3s
+        state: directory
+        mode: '0755'
+      become: true
+
+    - name: Write kube-apiserver OIDC settings to K3s config
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/config.yaml
+        mode: '0600'
+        backup: true
+        content: |
+          # Managed by Ansible (k8s_bootstrap k3s_apiserver_oidc). Merge other keys here manually if needed.
+          kube-apiserver-arg:
+            - "oidc-issuer-url={{ k3s_apiserver_oidc_issuer_effective }}"
+            - "oidc-client-id={{ k3s_apiserver_oidc_client_id_effective }}"
+            - "oidc-username-claim=email"
+            - "oidc-username-prefix=-"
+      become: true
+      notify: restart k3s
+
+    - name: Apply pending K3s restart for OIDC config
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for API server after K3s restart
+      ansible.builtin.command: k3s kubectl wait --for=condition=Ready nodes --all --timeout=180s
+      register: k3s_oidc_wait
+      changed_when: false
+      failed_when: k3s_oidc_wait.rc != 0
+      become: true
+
+    - name: Grant cluster view to Authentik user email (optional RBAC)
+      when: (env_vars.get('HEADLAMP_OIDC_K8S_USER_EMAIL', '') | default('', true) | trim | length) > 0
+      kubernetes.core.k8s:
+        state: present
+        kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+        definition:
+          apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: headlamp-oidc-view
+            labels:
+              app.kubernetes.io/managed-by: ansible
+          roleRef:
+            apiGroup: rbac.authorization.k8s.io
+            kind: ClusterRole
+            name: view
+          subjects:
+            - kind: User
+              name: '{{ env_vars.HEADLAMP_OIDC_K8S_USER_EMAIL | trim }}'
+      vars:
+        ansible_python_interpreter: /opt/pyenv/bin/python3
