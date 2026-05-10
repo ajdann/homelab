@@ -173,9 +173,10 @@ spec:
           scopes: openid email profile
           empty_scopes: false
           use_pkce: true
-          auth_url: https://authentik.${DOMAIN}/application/o/grafana-app/authorize/
-          token_url: https://authentik.${DOMAIN}/application/o/grafana-app/token/
-          api_url: https://authentik.${DOMAIN}/application/o/grafana-app/userinfo/
+          # Authentik 2024.2+ uses global OAuth paths; client_id selects the provider (slug-prefixed /o/<slug>/authorize/ 404s).
+          auth_url: https://authentik.${DOMAIN}/application/o/authorize/
+          token_url: https://authentik.${DOMAIN}/application/o/token/
+          api_url: https://authentik.${DOMAIN}/application/o/userinfo/
           email_attribute_path: email
           login_attribute_path: preferred_username
           name_attribute_path: name
