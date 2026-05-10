@@ -10,8 +10,6 @@ age.key
 *.log
 kubeconfig
 secrets/
-# Optional Ansible bootstrap toggles (non-secrets); see infra/ansible/operator-overrides.yaml.example
-infra/ansible/operator-overrides.yaml
 terraform/secrets.auto.tfvars
 *.tfstate
 *.tfstate.backup

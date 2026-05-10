@@ -23,7 +23,7 @@ spec:
       # there is no supported chart flag to hide it as of chart 0.41.0.
       oidc:
         # Kube-apiserver must trust the same issuer/client_id or API calls stay 401 after OIDC UI succeeds;
-        # enable via Ansible k8s_bootstrap (infra/ansible/operator-overrides.yaml — see .example file).
+        # enable via Ansible k8s_bootstrap (infra/ansible/group_vars/all.yaml).
         secret:
           create: false
         # Credentials live in Secret headlamp-oidc (dev overlay); Authentik provider must match client_id/secret.

@@ -12,8 +12,7 @@ infra/
 │   ├── playbooks/        # 9 playbooks — entry points for all operations
 │   ├── roles/            # 10 roles (see role map below)
 │   ├── inventory/        # 3 inventories: single-node, vagrant, hosts (Proxmox)
-│   ├── group_vars/       # all.yaml (global), proxmox.yaml
-│   ├── operator-overrides.yaml.example  # copy → operator-overrides.yaml (gitignored): OIDC enable, RBAC email
+│   ├── group_vars/       # all.yaml (global + K3s apiserver OIDC toggles), proxmox.yaml
 │   ├── ansible.cfg       # Default inventory: hosts.yaml, roles_path: ./roles
 │   ├── requirements.yaml # Galaxy collections: community.general, community.proxmox, kubernetes.core
 │   └── requirements.txt  # Python deps for pip install inside VMs
@@ -39,7 +38,7 @@ infra/
 | Change VM resources | `vagrant/config/vm_resources.rb` | Toggle `enabled: true/false`, set CPU/memory/IPs |
 | Add Vagrant VM | `vagrant/vms/<name>.rb` | Define `configure_<name>(config)`, add call in `Vagrantfile` |
 | Change inventory | `ansible/inventory/` | `single-node.yaml` for cloud, `vagrant.yaml` for local |
-| Headlamp / K3s apiserver OIDC toggles | `ansible/operator-overrides.yaml` | Copy `operator-overrides.yaml.example`; gitignored — not secrets |
+| Headlamp / K3s apiserver OIDC toggles | `ansible/group_vars/all.yaml` | `k3s_apiserver_oidc_enable`, `headlamp_oidc_k8s_group`, `headlamp_oidc_k8s_user_emails`, … |
 | Proxmox VMs | `terraform/main.tf` + `terraform.tfvars` | `terraform apply` from `infra/terraform/` |
 
 ## ANSIBLE ROLE MAP
@@ -48,7 +47,7 @@ infra/
 |------|---------|----------|-----------|
 | `node_bootstrap` | Base packages, Python venv, kubectl, helm, Flux CLI | — | — |
 | `k3s_server` | Install K3s, fetch kubeconfig | `kubernetes_vip`, `kubernetes_tls_sans` | — |
-| `k8s_bootstrap` | Flux operator + Tailscale OAuth secret + flux-substitutions ConfigMap; optional K3s apiserver OIDC + Headlamp RBAC (`k3s_apiserver_oidc.yaml`) | `flux_components_path`, `secrets/.env` (Tailscale); `operator-overrides.yaml` (`k3s_apiserver_oidc_enable`, `headlamp_oidc_k8s_group` and/or `headlamp_oidc_k8s_user_emails`, …) | — |
+| `k8s_bootstrap` | Flux operator + Tailscale OAuth secret + flux-substitutions ConfigMap; optional K3s apiserver OIDC + Headlamp RBAC (`k3s_apiserver_oidc.yaml`) | `flux_components_path`, `secrets/.env` (Tailscale); `group_vars/all.yaml` (OIDC + RBAC) | — |
 | `tailscale_agent` | Install + OAuth-authenticate Tailscale client | `tailscale_tags`, `tailscale_hostname` | — |
 | `cluster_health` | Verify K8s nodes, pods, Flux, disk usage | `fail_on_issues: false` | — |
 | `wazuh_agent` | Install + register Wazuh agent on host | `wazuh_manager_ip`, `wazuh_manager_port` | `wazuh-agent.conf.j2`, `wazuh-agent.service.j2` |

@@ -4,17 +4,3 @@ flux_components_path: '{{ playbook_dir }}/../../../kubernetes/clusters/homelab/f
 remote_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
 bootstrap_kubeconfig_path: /tmp/k3s-kubeconfig.yaml
 remote_flux_manifest_dir: /tmp/flux-manifests
-
-# K3s kube-apiserver OIDC (Authentik JWTs for Headlamp). Not secrets — prefer operator-overrides.yaml
-# (copy from operator-overrides.yaml.example). Legacy: same keys in secrets/.env still honored until removed.
-k3s_apiserver_oidc_enable: false
-# If empty, uses https://authentik.<TAILSCALE_DOMAIN>/application/o/headlamp-app/ (TAILSCALE_DOMAIN from secrets/.env)
-k3s_apiserver_oidc_issuer_url: ''
-k3s_apiserver_oidc_client_id: headlampHomelabK8s
-# Optional ClusterRoleBinding to built-in view — use either a Group (best for many users) and/or explicit emails.
-# Group: must match a value in the id_token "groups" claim (configure Authentik + scopes); enables oidc-groups-claim.
-headlamp_oidc_k8s_group: ''
-# List of User names (= id_token email with oidc-username-prefix=-); no IdP groups required.
-headlamp_oidc_k8s_user_emails: []
-# Legacy single email (merged into the list above when set).
-headlamp_oidc_k8s_user_email: ''

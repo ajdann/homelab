@@ -2,20 +2,8 @@
 # Headlamp sends the Authentik id_token to the Kubernetes API. Without kube-apiserver OIDC flags,
 # the API returns 401 for /clusters/... after a successful OIDC popup.
 #
-# Enable and tune via role defaults, optional infra/ansible/operator-overrides.yaml (gitignored),
-# or legacy keys in secrets/.env (K3S_APISERVER_OIDC_ENABLE, etc.) — prefer the YAML file.
-
-- name: Stat optional operator overrides (non-secret bootstrap toggles, controller-side)
-  ansible.builtin.stat:
-    path: '{{ playbook_dir }}/../operator-overrides.yaml'
-  register: k8s_operator_overrides_stat
-  delegate_to: localhost
-  run_once: true
-
-- name: Load operator overrides into play
-  ansible.builtin.include_vars:
-    file: '{{ playbook_dir }}/../operator-overrides.yaml'
-  when: k8s_operator_overrides_stat.stat.exists | default(false)
+# Toggles live in group_vars/all.yaml (k3s_apiserver_oidc_enable, headlamp_oidc_k8s_group, …).
+# Legacy secrets/.env keys (K3S_APISERVER_OIDC_ENABLE, …) still honored until removed.
 
 - name: Resolve whether kube-apiserver OIDC should be configured
   ansible.builtin.set_fact:
