@@ -84,6 +84,8 @@
   when: ts_dns_nameserver_ip is defined
 
 - name: Restart CoreDNS to load coredns-custom
+  environment:
+    KUBECONFIG: '{{ bootstrap_kubeconfig_path }}'
   ansible.builtin.command:
     argv:
       - kubectl
@@ -92,8 +94,6 @@
       - deployment/coredns
       - -n
       - kube-system
-    environment:
-      KUBECONFIG: '{{ bootstrap_kubeconfig_path }}'
   register: coredns_rollout
   changed_when: coredns_rollout.rc == 0
   failed_when: coredns_rollout.rc != 0
