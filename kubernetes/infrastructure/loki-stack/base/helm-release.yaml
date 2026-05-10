@@ -174,9 +174,10 @@ spec:
           empty_scopes: false
           use_pkce: true
           # Authentik 2024.2+ uses global OAuth paths; client_id selects the provider (slug-prefixed /o/<slug>/authorize/ 404s).
+          # Browser must use MagicDNS/public host for authorize; token + userinfo run inside the pod and cannot resolve *.ts.net (use cluster DNS).
           auth_url: https://authentik.${DOMAIN}/application/o/authorize/
-          token_url: https://authentik.${DOMAIN}/application/o/token/
-          api_url: https://authentik.${DOMAIN}/application/o/userinfo/
+          token_url: http://authentik-server.authentik.svc.cluster.local/application/o/token/
+          api_url: http://authentik-server.authentik.svc.cluster.local/application/o/userinfo/
           email_attribute_path: email
           login_attribute_path: preferred_username
           name_attribute_path: name
