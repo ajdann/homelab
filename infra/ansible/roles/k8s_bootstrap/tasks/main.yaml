@@ -39,3 +39,7 @@
 
 - name: Flux bootstrap tasks
   ansible.builtin.import_tasks: flux.yaml
+
+# After Flux applies infrastructure (incl. tailscale DNSConfig), wire CoreDNS stub for *.ts.net MagicDNS.
+- name: CoreDNS stub for in-cluster Tailscale MagicDNS resolution
+  ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
