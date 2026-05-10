@@ -28,6 +28,10 @@ spec:
         externalSecret:
           enabled: true
           name: headlamp-oidc
+        # Chart only emits `-oidc-callback-url=$(OIDC_CALLBACK_URL)` when this is non-empty. The binary
+        # ignores plain OIDC_CALLBACK_URL env (only HEADLAMP_CONFIG_* or flags); without the flag,
+        # redirect_uri is derived from the request Host and can mismatch Authentik / break the popup.
+        callbackURL: https://headlamp.${DOMAIN}/oidc-callback
         usePKCE: true
     clusterRoleBinding:
       create: true
