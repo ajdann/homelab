@@ -1,0 +1,17 @@
+---
+# Optional bootstrap toggles (NOT secrets). Copy to operator-overrides.yaml next to this file
+# and edit; that file is gitignored. Used by k8s_bootstrap (k3s_apiserver_oidc.yaml).
+#
+# Tailscale OAuth and domain stay in secrets/.env — only Headlamp/apiserver OIDC wiring lives here.
+
+# Enable kube-apiserver OIDC flags so Headlamp's Authentik id_token is accepted by the API (fixes 401 after login).
+k3s_apiserver_oidc_enable: true
+
+# Leave empty to default to: https://authentik.<TAILSCALE_DOMAIN>/application/o/headlamp-app/
+# k3s_apiserver_oidc_issuer_url: ''
+
+# Must match Headlamp Secret OIDC_CLIENT_ID and JWT aud (change only if you changed the OAuth client in Git).
+# k3s_apiserver_oidc_client_id: headlampHomelabK8s
+
+# RBAC: grant built-in cluster view to this exact email (id_token "email" claim).
+headlamp_oidc_k8s_user_email: you@example.com

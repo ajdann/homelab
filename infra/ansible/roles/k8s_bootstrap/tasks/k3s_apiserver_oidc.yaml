@@ -1,32 +1,79 @@
 ---
-# Headlamp sends the Authentik id_token to the Kubernetes API. Without these kube-apiserver
-# flags, the API returns 401 for /clusters/... even after a successful OIDC popup.
-# .env: K3S_APISERVER_OIDC_ENABLE=true, TAILSCALE_DOMAIN=... ; optional HEADLAMP_OIDC_K8S_USER_EMAIL for RBAC view.
+# Headlamp sends the Authentik id_token to the Kubernetes API. Without kube-apiserver OIDC flags,
+# the API returns 401 for /clusters/... after a successful OIDC popup.
+#
+# Enable and tune via role defaults, optional infra/ansible/operator-overrides.yaml (gitignored),
+# or legacy keys in secrets/.env (K3S_APISERVER_OIDC_ENABLE, etc.) — prefer the YAML file.
+
+- name: Stat optional operator overrides (non-secret bootstrap toggles, controller-side)
+  ansible.builtin.stat:
+    path: '{{ playbook_dir }}/../operator-overrides.yaml'
+  register: k8s_operator_overrides_stat
+  delegate_to: localhost
+  run_once: true
+
+- name: Load operator overrides into play
+  ansible.builtin.include_vars:
+    file: '{{ playbook_dir }}/../operator-overrides.yaml'
+  when: k8s_operator_overrides_stat.stat.exists | default(false)
+
+- name: Resolve whether kube-apiserver OIDC should be configured
+  ansible.builtin.set_fact:
+    k3s_apiserver_oidc_wanted: >-
+      {{ (k3s_apiserver_oidc_enable | default(false) | bool)
+         or (env_vars.get('K3S_APISERVER_OIDC_ENABLE', '') | lower | trim in ['true', '1', 'yes']) }}
 
 - name: Configure K3s kube-apiserver for Authentik OIDC (Headlamp bearer tokens)
-  when: (env_vars.get('K3S_APISERVER_OIDC_ENABLE', '') | lower | trim) in ['true', '1', 'yes']
+  when: k3s_apiserver_oidc_wanted | bool
   block:
+    - name: Resolve OIDC issuer URL input (Ansible var, legacy .env, or derive from TAILSCALE_DOMAIN)
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_issuer_input: >-
+          {{
+            (k3s_apiserver_oidc_issuer_url | default('', true) | trim)
+            if (k3s_apiserver_oidc_issuer_url | default('', true) | trim | length) > 0
+            else (env_vars.get('K3S_APISERVER_OIDC_ISSUER_URL', '') | trim)
+          }}
+
+    - name: Resolve OIDC client id for kube-apiserver (must match JWT aud / Headlamp OIDC_CLIENT_ID)
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_client_id_effective: >-
+          {{
+            (env_vars.get('K3S_APISERVER_OIDC_CLIENT_ID', '') | trim)
+            if (
+              (env_vars.get('K3S_APISERVER_OIDC_CLIENT_ID', '') | trim | length) > 0
+              and (k3s_apiserver_oidc_client_id | default('headlampHomelabK8s') | trim) == 'headlampHomelabK8s'
+            )
+            else (k3s_apiserver_oidc_client_id | default('headlampHomelabK8s') | trim)
+          }}
+
+    - name: Resolve optional Headlamp RBAC user email (Ansible var or legacy .env)
+      ansible.builtin.set_fact:
+        headlamp_oidc_k8s_user_email_effective: >-
+          {{
+            (headlamp_oidc_k8s_user_email | default('', true) | trim)
+            if (headlamp_oidc_k8s_user_email | default('', true) | trim | length) > 0
+            else (env_vars.get('HEADLAMP_OIDC_K8S_USER_EMAIL', '') | default('', true) | trim)
+          }}
+
     - name: Require issuer URL or TAILSCALE_DOMAIN for apiserver OIDC
       ansible.builtin.assert:
         that:
           - >-
-            ((env_vars.get('K3S_APISERVER_OIDC_ISSUER_URL', '') | trim | length) > 0) or
+            ((k3s_apiserver_oidc_issuer_input | trim | length) > 0) or
             ((env_vars.get('TAILSCALE_DOMAIN', '') | default('', true) | trim | length) > 0)
         fail_msg: >-
-          K3S_APISERVER_OIDC_ENABLE is true but neither K3S_APISERVER_OIDC_ISSUER_URL nor TAILSCALE_DOMAIN is set in secrets/.env.
+          K3s apiserver OIDC is enabled but neither k3s_apiserver_oidc_issuer_url (Ansible),
+          K3S_APISERVER_OIDC_ISSUER_URL (legacy secrets/.env), nor TAILSCALE_DOMAIN is set.
 
     - name: Compute OIDC issuer URL for kube-apiserver
       ansible.builtin.set_fact:
         k3s_apiserver_oidc_issuer_effective: >-
           {{
-            (env_vars.get('K3S_APISERVER_OIDC_ISSUER_URL', '') | trim)
-            if (env_vars.get('K3S_APISERVER_OIDC_ISSUER_URL', '') | trim | length) > 0
+            (k3s_apiserver_oidc_issuer_input | trim)
+            if (k3s_apiserver_oidc_issuer_input | trim | length) > 0
             else ('https://authentik.' ~ env_vars.TAILSCALE_DOMAIN ~ '/application/o/headlamp-app/')
           }}
-
-    - name: Compute OIDC client id (must match JWT aud / Headlamp OIDC_CLIENT_ID)
-      ansible.builtin.set_fact:
-        k3s_apiserver_oidc_client_id_effective: '{{ env_vars.get("K3S_APISERVER_OIDC_CLIENT_ID", "headlampHomelabK8s") | trim }}'
 
     - name: Ensure K3s config directory exists
       ansible.builtin.file:
@@ -61,7 +108,7 @@
       become: true
 
     - name: Grant cluster view to Authentik user email (optional RBAC)
-      when: (env_vars.get('HEADLAMP_OIDC_K8S_USER_EMAIL', '') | default('', true) | trim | length) > 0
+      when: (headlamp_oidc_k8s_user_email_effective | trim | length) > 0
       kubernetes.core.k8s:
         state: present
         kubeconfig: '{{ bootstrap_kubeconfig_path }}'
@@ -78,6 +125,6 @@
             name: view
           subjects:
             - kind: User
-              name: '{{ env_vars.HEADLAMP_OIDC_K8S_USER_EMAIL | trim }}'
+              name: '{{ headlamp_oidc_k8s_user_email_effective | trim }}'
       vars:
         ansible_python_interpreter: /opt/pyenv/bin/python3
