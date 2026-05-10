@@ -26,20 +26,20 @@ spec:
         allowInsecureImages: true
     blueprints:
       configMaps:
-        - gitea-app
-        - gitea-property-mappings
-        - gitea-groups
-        - nextcloud-property-mappings
-        - nextcloud-app
-        - headlamp-app
-        - grafana-app
-        - policy-reporter-app
+      - gitea-app
+      - gitea-property-mappings
+      - gitea-groups
+      - nextcloud-property-mappings
+      - nextcloud-app
+      - headlamp-app
+      - grafana-app
+      - policy-reporter-app
       secrets:
-        - gitea-provider
-        - nextcloud-provider
-        - headlamp-provider
-        - grafana-provider
-        - policy-reporter-provider
+      - gitea-provider
+      - nextcloud-provider
+      - headlamp-provider
+      - grafana-provider
+      - policy-reporter-provider
     authentik:
       secret_key: 'PleaseGenerateASecureKey'
       postgresql:
@@ -64,10 +64,10 @@ spec:
         enabled: true
         https: true
         tls:
-          - hosts:
-              - authentik
-        hosts:
+        - hosts:
           - authentik
+        hosts:
+        - authentik
     postgresql:
       auth:
         username: authentik
