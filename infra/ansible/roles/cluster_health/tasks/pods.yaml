@@ -1,56 +1,67 @@
 ---
-# Pod health checks per namespace
-
-- name: Get namespaces
-  kubernetes.core.k8s_info:
-    kubeconfig: '{{ remote_kubeconfig_path }}'
-    api_version: v1
-    kind: Namespace
-  register: ns_list
-  failed_when: false
-  vars:
-    ansible_python_interpreter: /opt/pyenv/bin/python3
-  become: true
-  no_log: false
-
-- name: Collect pods per namespace
+- name: Get all pods
   kubernetes.core.k8s_info:
     kubeconfig: '{{ remote_kubeconfig_path }}'
     api_version: v1
     kind: Pod
-    namespace: '{{ item.metadata.name }}'
-  loop: '{{ ns_list.resources | default([]) }}'
-  loop_control:
-    label: '{{ item.metadata.name }}'
-  register: pods_by_ns
+  register: all_pods_result
   failed_when: false
-  vars:
-    ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
-  no_log: false
 
-- name: Initialize problematic pods list
-  set_fact:
-    problematic_pods: []
+- name: Compute pod health facts
+  ansible.builtin.set_fact:
+    all_pods: '{{ all_pods_result.resources | default([]) }}'
 
-- name: Summarize failing/evicted pods
-  set_fact:
+- name: Identify truly problematic pods (not Running, not Succeeded)
+  ansible.builtin.set_fact:
+    failed_phase_pods: >-
+      {{ all_pods
+         | rejectattr('status.phase', 'equalto', 'Running')
+         | rejectattr('status.phase', 'equalto', 'Succeeded')
+         | list }}
+
+- name: Identify pods with containers in bad states and flapping pods
+  ansible.builtin.set_fact:
+    bad_container_pods: >-
+      {% set bad_reasons = ['CrashLoopBackOff', 'ImagePullBackOff', 'ErrImagePull', 'OOMKilled', 'Error'] -%}
+      {% set result = [] -%}
+      {% for pod in all_pods if pod.status.phase == 'Running' and pod.status.containerStatuses is defined -%}
+        {% for cs in pod.status.containerStatuses | default([]) -%}
+          {% if (cs.waiting is defined and cs.waiting.reason | default('') in bad_reasons)
+             or (cs.terminated is defined and cs.terminated.reason | default('') in bad_reasons) -%}
+            {% set _ = result.append(pod) -%}
+          {% endif -%}
+        {% endfor -%}
+      {% endfor -%}
+      {{ result | unique(attribute='metadata.uid') | list }}
+    flapping_pods: >-
+      {% set result = [] -%}
+      {% for pod in all_pods if pod.status.phase == 'Running' and pod.status.containerStatuses is defined -%}
+        {% set max_restarts = pod.status.containerStatuses | map(attribute='restartCount') | max -%}
+        {% if max_restarts | int >= restart_threshold | int -%}
+          {% set _ = result.append(pod) -%}
+        {% endif -%}
+      {% endfor -%}
+      {{ result }}
+
+- name: Build unified problematic pods list
+  ansible.builtin.set_fact:
     problematic_pods: >-
-      {{ problematic_pods + [ {
-        'ns': item.metadata.namespace,
-        'name': item.metadata.name,
-        'phase': item.status.phase,
-        'reason': item.status.reason | default(''),
-        'message': item.status.message | default('')
-      } ] }}
-  loop: "{{ pods_by_ns.results | default([]) | map(attribute='resources') | sum(start=[]) | selectattr('status.phase','!=','Running') | list }}"
-  loop_control:
-    label: "{{ item.metadata.namespace }}/{{ item.metadata.name }}"
-  no_log: false
+      {{ (failed_phase_pods + bad_container_pods + flapping_pods)
+         | unique(attribute='metadata.uid') | list }}
 
-- name: Report pod issues
-  debug:
-    msg:
-      - 'Namespaces checked: {{ ns_list.resources | default([]) | length }}'
-      - 'Problematic pods: {{ problematic_pods | length }}'
-      - "Examples: {{ (problematic_pods | map(attribute='ns') | list)[:5] }} / {{ (problematic_pods | map(attribute='name') | list)[:5] }}"
+- name: Build pod issue details
+  ansible.builtin.set_fact:
+    pod_issues: >-
+      {% set result = [] -%}
+      {% for pod in problematic_pods -%}
+        {% set max_restarts = (pod.status.containerStatuses | default([]) | map(attribute='restartCount') | max) if pod.status.containerStatuses is defined else 0 -%}
+        {% set _ = result.append({
+          'namespace': pod.metadata.namespace,
+          'name': pod.metadata.name,
+          'phase': pod.status.phase,
+          'reason': pod.status.reason | default(''),
+          'restarts': max_restarts
+        }) -%}
+      {% endfor -%}
+      {{ result }}

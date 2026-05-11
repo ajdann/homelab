@@ -4,8 +4,46 @@
   set_fact:
     any_errors_fatal: true
 
+# kubernetes.core.k8s reads kubeconfig at parse time (before become escalation).
+# Copy it to a user-readable path so the module can access it.
+- name: Copy kubeconfig for kubernetes.core module access
+  copy:
+    src: '{{ remote_kubeconfig_path }}'
+    dest: '{{ bootstrap_kubeconfig_path }}'
+    remote_src: true
+    mode: '0644'
+  become: true
+
+# Vagrant + fresh Tailscale in cluster: prune stale tailnet operator devices before manifests apply.
+# Skip when tailscale namespace already exists so `vagrant provision` does not delete a live operator device.
+- name: Probe for tailscale namespace
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Namespace
+    name: tailscale
+  register: tailscale_ns_probe
+  failed_when: false
+  environment:
+    KUBECONFIG: '{{ bootstrap_kubeconfig_path }}'
+
+- name: Prune stale tailscale-operator devices before Tailscale manifests (Vagrant, first Tailscale install only)
+  ansible.builtin.include_tasks: ../k3s_server/tasks/tailscale_prune_tailnet.yaml
+  vars:
+    tailscale_prune_before_operator_apply: true
+  when:
+    - vagrant_run | default(false) | bool
+    - (tailscale_ns_probe.resources | default([]) | length) == 0
+
 - name: Tailscale configuration tasks
   ansible.builtin.import_tasks: tailscale.yaml
 
 - name: Flux bootstrap tasks
   ansible.builtin.import_tasks: flux.yaml
+
+# After Flux applies infrastructure (incl. tailscale DNSConfig), wire CoreDNS stub for *.ts.net MagicDNS.
+- name: CoreDNS stub for in-cluster Tailscale MagicDNS resolution
+  ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
+
+# Headlamp OIDC id_tokens are only accepted by kube-apiserver when OIDC flags are set (see .env.example).
+- name: K3s kube-apiserver OIDC for Authentik (Headlamp)
+  ansible.builtin.import_tasks: k3s_apiserver_oidc.yaml

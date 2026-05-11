@@ -1,0 +1,100 @@
+---
+# Merge kube-system/coredns-custom so pods can resolve ${TAILSCALE_DOMAIN} (MagicDNS) via the
+# operator-managed nameserver from DNSConfig ts-dns (see kubernetes/infrastructure/tailscale/base/dnsconfig.yaml).
+- name: Wait for Tailscale DNSConfig ts-dns nameserver IP
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: tailscale.com/v1alpha1
+    kind: DNSConfig
+    name: ts-dns
+  register: dnsconfig_status
+  until: >
+    (dnsconfig_status.resources | default([]) | length) > 0 and
+    ((dnsconfig_status.resources[0].status | default({})).nameserver | default({})).ip | default('') | length > 0
+  retries: 45
+  delay: 15
+  failed_when: false
+  changed_when: false
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Skip CoreDNS stub when DNSConfig is not ready
+  ansible.builtin.debug:
+    msg: >
+      Tailscale DNSConfig ts-dns has no status.nameserver.ip yet (Flux may still be reconciling).
+      In-cluster MagicDNS ({{ env_vars.TAILSCALE_DOMAIN }}) will not resolve until you re-run bootstrap
+      or apply the stub manually (see Tailscale operator docs / kubernetes/infrastructure/tailscale/base/dnsconfig.yaml).
+  when: >
+    (dnsconfig_status.resources | default([]) | length) == 0 or
+    ((dnsconfig_status.resources[0].status | default({})).nameserver | default({})).ip | default('') | length == 0
+
+- name: Set Tailscale nameserver IP fact
+  ansible.builtin.set_fact:
+    ts_dns_nameserver_ip: "{{ dnsconfig_status.resources[0].status.nameserver.ip }}"
+  when: >
+    (dnsconfig_status.resources | default([]) | length) > 0 and
+    ((dnsconfig_status.resources[0].status | default({})).nameserver | default({})).ip | default('') | length > 0
+
+- name: Read existing kube-system/coredns-custom
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: v1
+    kind: ConfigMap
+    name: coredns-custom
+    namespace: kube-system
+  register: ccm_existing
+  failed_when: false
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+  when: ts_dns_nameserver_ip is defined
+
+- name: Build CoreDNS stub fragment for MagicDNS zone
+  ansible.builtin.set_fact:
+    ts_magicdns_stub: |-
+      {{ env_vars.TAILSCALE_DOMAIN }}:53 {
+          errors
+          cache 30
+          forward . {{ ts_dns_nameserver_ip }}
+      }
+  when: ts_dns_nameserver_ip is defined
+
+- name: Merge Tailscale stub into coredns-custom data
+  ansible.builtin.set_fact:
+    coredns_custom_data: "{{ (ccm_existing.resources[0].data if (ccm_existing.resources | length > 0) else {}) | combine({'tailscale-magicdns.server': ts_magicdns_stub}) }}"
+  when: ts_dns_nameserver_ip is defined
+
+- name: Apply kube-system/coredns-custom with Tailscale MagicDNS stub
+  kubernetes.core.k8s:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    state: present
+    definition:
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: coredns-custom
+        namespace: kube-system
+      data: "{{ coredns_custom_data }}"
+  register: coredns_custom_apply
+  failed_when: coredns_custom_apply.failed
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+  when: ts_dns_nameserver_ip is defined
+
+- name: Restart CoreDNS to load coredns-custom
+  environment:
+    KUBECONFIG: '{{ bootstrap_kubeconfig_path }}'
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - rollout
+      - restart
+      - deployment/coredns
+      - -n
+      - kube-system
+  register: coredns_rollout
+  changed_when: coredns_rollout.rc == 0
+  failed_when: coredns_rollout.rc != 0
+  when: ts_dns_nameserver_ip is defined

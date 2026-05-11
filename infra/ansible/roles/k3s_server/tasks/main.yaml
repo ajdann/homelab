@@ -2,6 +2,10 @@
 # K3s Server Role - Main Tasks
 # This role installs and configures K3s in server mode with proper clustering support
 
+- name: Prune stale Tailscale operator devices on tailnet (before first K3s install)
+  ansible.builtin.import_tasks: tailscale_prune_tailnet.yaml
+  tags: ['k3s']
+
 - name: Validate prerequisites and input parameters
   ansible.builtin.import_tasks: validate.yaml
   tags: ['k3s', 'k3s-validate']

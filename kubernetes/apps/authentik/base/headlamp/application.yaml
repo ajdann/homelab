@@ -1,0 +1,31 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: headlamp-app
+  namespace: authentik
+data:
+  headlamp-app.yaml: |
+    # yaml-language-server: $schema=https://goauthentik.io/blueprints/schema.json
+    version: 1
+    metadata:
+      name: Headlamp Application
+    entries:
+      - model: authentik_core.application
+        state: present
+        identifiers:
+          name: headlamp
+        attrs:
+          name: Headlamp
+          slug: headlamp-app
+          provider: !Find [authentik_providers_oauth2.oauth2provider, [name, headlamp]]
+          protocol: oauth2
+          authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+          redirect_uris:
+            - url: https://headlamp.${DOMAIN}/oidc-callback
+              matching_mode: strict
+          meta_launch_url: https://headlamp.${DOMAIN}
+          open_in_new_tab: true
+          launch_url: https://headlamp.${DOMAIN}
+          meta_icon: https://headlamp.dev/img/logo.svg
+          meta_description: Kubernetes web UI (Headlamp)

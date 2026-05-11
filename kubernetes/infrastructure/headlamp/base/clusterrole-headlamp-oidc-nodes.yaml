@@ -1,0 +1,42 @@
+---
+# OIDC users in group "admin" get built-in "view" plus core v1 nodes (Headlamp needs nodes list).
+# Subjects must match headlamp_oidc_k8s_group in infra/ansible/group_vars/all.yaml (default: admin).
+# Add User subjects via overlays/dev patch if you use headlamp_oidc_k8s_user_email(s) only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: headlamp-oidc-nodes
+  labels:
+    app.kubernetes.io/name: headlamp
+rules:
+  - apiGroups: ['']
+    resources: ['nodes', 'nodes/status']
+    verbs: ['get', 'list', 'watch']
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-oidc-view
+  labels:
+    app.kubernetes.io/name: headlamp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: view
+subjects:
+  - kind: Group
+    name: admin
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-oidc-nodes
+  labels:
+    app.kubernetes.io/name: headlamp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: headlamp-oidc-nodes
+subjects:
+  - kind: Group
+    name: admin

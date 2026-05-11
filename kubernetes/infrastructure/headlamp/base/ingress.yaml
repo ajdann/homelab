@@ -1,0 +1,33 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: headlamp
+  namespace: headlamp
+  annotations:
+    tailscale.com/tags: tag:k8s-operator
+    # Match Authentik ingress: cluster pods hitting MagicDNS can use this path; also aligns operator behavior.
+    tailscale.com/experimental-forward-cluster-traffic-via-ingress: 'true'
+    gethomepage.dev/enabled: 'true'
+    gethomepage.dev/name: 'Headlamp'
+    gethomepage.dev/description: 'Kubernetes web UI (SIG-UI)'
+    gethomepage.dev/group: 'Monitoring'
+    gethomepage.dev/icon: 'kubernetes.png'
+    gethomepage.dev/href: 'https://headlamp.${DOMAIN}'
+    gethomepage.dev/pod-selector: 'app.kubernetes.io/name=headlamp'
+spec:
+  ingressClassName: tailscale
+  rules:
+    - host: headlamp
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: headlamp
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - headlamp

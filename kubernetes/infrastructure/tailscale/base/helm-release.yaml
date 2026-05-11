@@ -1,0 +1,25 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tailscale-operator
+  namespace: tailscale
+spec:
+  interval: 5m
+  chart:
+    spec:
+      chart: tailscale-operator
+      version: '1.90.9'
+      sourceRef:
+        kind: HelmRepository
+        name: tailscale
+        namespace: tailscale
+      interval: 1m
+  values:
+    operatorConfig:
+      # Default chart value; set explicitly so it stays obvious in Git.
+      # Tailscale only reuses this exact name if no other machine in the tailnet
+      # already uses it (offline nodes still reserve the name → tailscale-operator-1).
+      hostname: tailscale-operator
+    apiServerProxyConfig:
+      mode: "true"

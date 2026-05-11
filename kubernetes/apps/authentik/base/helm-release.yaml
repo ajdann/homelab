@@ -12,23 +12,35 @@ spec:
     disableWait: true
   chart:
     spec:
+      # >=2025.10: bundled Postgres uses docker.io/library/postgres (not bitnami/*); Redis subchart removed (cache in Postgres).
       chart: authentik
-      version: '2025.6.4'
+      version: '2025.10.3'
       sourceRef:
         kind: HelmRepository
         name: authentik
         namespace: authentik
   values:
+    # Required when overriding Postgres image away from Bitnami defaults (Bitnami chart dependency).
+    global:
+      security:
+        allowInsecureImages: true
     blueprints:
       configMaps:
-        - gitea-app
-        - gitea-property-mappings
-        - gitea-groups
-        - nextcloud-property-mappings
-        - nextcloud-app
+      - gitea-app
+      - gitea-property-mappings
+      - gitea-groups
+      - nextcloud-property-mappings
+      - nextcloud-app
+      - headlamp-app
+      - headlamp-property-mappings
+      - grafana-app
+      - policy-reporter-app
       secrets:
-        - gitea-provider
-        - nextcloud-provider
+      - gitea-provider
+      - nextcloud-provider
+      - headlamp-provider
+      - grafana-provider
+      - policy-reporter-provider
     authentik:
       secret_key: 'PleaseGenerateASecureKey'
       postgresql:
@@ -40,6 +52,8 @@ spec:
       ingress:
         annotations:
           tailscale.com/tags: tag:k8s-operator
+          # Allow cluster pods to reach this Ingress via MagicDNS (OIDC discovery, callbacks).
+          tailscale.com/experimental-forward-cluster-traffic-via-ingress: 'true'
           gethomepage.dev/enabled: 'true'
           gethomepage.dev/name: 'Authentik'
           gethomepage.dev/description: 'Authentik'
@@ -53,14 +67,12 @@ spec:
         enabled: true
         https: true
         tls:
-          - hosts:
-              - authentik
-        hosts:
+        - hosts:
           - authentik
+        hosts:
+        - authentik
     postgresql:
       auth:
         username: authentik
         password: 'LKz0EYm4iv'
-      enabled: true
-    redis:
       enabled: true

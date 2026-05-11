@@ -1,0 +1,10 @@
+---
+# Singleton: enables in-cluster resolution of MagicDNS names for Tailscale Ingress / egress
+# (see https://github.com/tailscale/tailscale/issues/10499). Required for Headlamp, Policy Reporter,
+# and any workload that calls https://authentik.${DOMAIN}/... from inside the cluster.
+apiVersion: tailscale.com/v1alpha1
+kind: DNSConfig
+metadata:
+  name: ts-dns
+spec:
+  nameserver: {}
