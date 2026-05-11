@@ -1,4 +1,7 @@
 ---
+# Install + join Tailscale on the host (k8s-server, or playbooks/tailscale-agent.yaml).
+tailscale_agent_enable: true
+
 tailscale_version: ''
 
 local_env_file_path: "{{ playbook_dir }}/../../../secrets/.env"
@@ -9,12 +12,19 @@ tailscale_auth_key_file: "{{ playbook_dir }}/../../../secrets/.tailscale_auth_ke
 
 tailscale_api_endpoint: https://api.tailscale.com/api/v2
 
+# Host agent default tag (must be allowed for your OAuth client in Tailscale ACL tagOwners).
+# Use tag:homelab-node instead once that tag is configured for this client.
 tailscale_tags:
   - "tag:k8s-operator"
 
 tailscale_up_options: '--ssh'
 
-tailscale_hostname: '{{ ansible_hostname }}'
+# Stable MagicDNS machine name across reprovisions (override in inventory if needed).
+tailscale_hostname: '{{ inventory_hostname }}'
+
+# Before tailscale up, delete tailnet devices with the same hostname whose lastSeen is older than N minutes.
+tailscale_prune_stale_hostname: true
+tailscale_prune_stale_hostname_minutes: 5
 
 tailscale_accept_routes: false
 

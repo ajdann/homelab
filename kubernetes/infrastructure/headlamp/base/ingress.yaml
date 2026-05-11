@@ -6,6 +6,8 @@ metadata:
   namespace: headlamp
   annotations:
     tailscale.com/tags: tag:k8s-operator
+    # Match Authentik ingress: cluster pods hitting MagicDNS can use this path; also aligns operator behavior.
+    tailscale.com/experimental-forward-cluster-traffic-via-ingress: 'true'
     gethomepage.dev/enabled: 'true'
     gethomepage.dev/name: 'Headlamp'
     gethomepage.dev/description: 'Kubernetes web UI (SIG-UI)'
