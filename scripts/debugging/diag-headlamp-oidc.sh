@@ -37,6 +37,30 @@ echo
 echo "=== K3s /etc/rancher/k3s/config.yaml (OIDC) ==="
 sudo cat /etc/rancher/k3s/config.yaml 2>&1 || true
 echo
+echo "=== Apiserver host: issuer DNS + OIDC discovery (JWKS); failure here → 401 with bearer token ==="
+oidc_url=""
+if cfg=$(sudo cat /etc/rancher/k3s/config.yaml 2>/dev/null); then
+  oidc_url=$(echo "$cfg" | sed -n 's/.*oidc-issuer-url=\([^"]*\).*/\1/p' | head -1)
+fi
+if [[ -z "${oidc_url}" ]]; then
+  echo "Could not parse oidc-issuer-url from /etc/rancher/k3s/config.yaml"
+else
+  host="${oidc_url#https://}"
+  host="${host%%/*}"
+  echo "issuer=${oidc_url}"
+  echo "host=${host}"
+  if getent hosts "$host" >/dev/null 2>&1; then
+    getent hosts "$host"
+  else
+    echo "getent hosts: FAILED (issuer hostname not resolvable on this node — kube-apiserver cannot fetch JWKS)"
+  fi
+  if curl -sfS -m 25 "${oidc_url}.well-known/openid-configuration" -o /dev/null; then
+    echo "GET ${oidc_url}.well-known/openid-configuration: OK"
+  else
+    echo "GET ${oidc_url}.well-known/openid-configuration: FAILED (expect 401 from API for OIDC tokens)"
+  fi
+fi
+echo
 echo "=== Headlamp pods ==="
 $K get pods -n headlamp -o wide 2>&1 || true
 echo

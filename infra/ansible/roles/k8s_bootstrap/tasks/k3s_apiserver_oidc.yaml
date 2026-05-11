@@ -35,22 +35,6 @@
             else (k3s_apiserver_oidc_client_id | default('headlampHomelabK8s') | trim)
           }}
 
-    - name: Resolve Headlamp RBAC user emails (list + legacy singular + legacy .env)
-      ansible.builtin.set_fact:
-        headlamp_oidc_k8s_emails_effective: "{{ (
-          (headlamp_oidc_k8s_user_emails | default([]) | map('trim') | reject('equalto', '') | list)
-          + (
-              [headlamp_oidc_k8s_user_email | default('') | trim]
-              if (headlamp_oidc_k8s_user_email | default('') | trim | length) > 0
-              else []
-            )
-          + (
-              [env_vars.get('HEADLAMP_OIDC_K8S_USER_EMAIL', '') | trim]
-              if (env_vars.get('HEADLAMP_OIDC_K8S_USER_EMAIL', '') | default('', true) | trim | length) > 0
-              else []
-            )
-          ) | unique | list }}"
-
     - name: Require issuer URL or TAILSCALE_DOMAIN for apiserver OIDC
       ansible.builtin.assert:
         that:
@@ -70,6 +54,26 @@
             else ('https://authentik.' ~ env_vars.TAILSCALE_DOMAIN ~ '/application/o/headlamp-app/')
           }}
 
+    # kube-apiserver runs on the node (not in-cluster DNS). *.ts.net only resolves with Tailscale MagicDNS
+    # or manual /etc/hosts; otherwise JWKS fetch fails → 401 on all bearer tokens.
+    # Authentik occasionally returns 5xx during cold start / restarts — retry before failing the play.
+    - name: Verify kube-apiserver host can reach OIDC discovery (JWKS prerequisite)
+      when: not (k3s_apiserver_oidc_skip_reachability_check | default(false) | bool)
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -sfS
+          - --max-time
+          - '25'
+          - '{{ k3s_apiserver_oidc_issuer_effective }}.well-known/openid-configuration'
+          - -o
+          - /dev/null
+      register: k3s_apiserver_oidc_reachability
+      changed_when: false
+      until: k3s_apiserver_oidc_reachability.rc == 0
+      retries: "{{ k3s_apiserver_oidc_discovery_retries | default(12) }}"
+      delay: "{{ k3s_apiserver_oidc_discovery_delay | default(10) }}"
+
     - name: Ensure K3s config directory exists
       ansible.builtin.file:
         path: /etc/rancher/k3s
@@ -87,11 +91,11 @@
           kube-apiserver-arg:
             - "oidc-issuer-url={{ k3s_apiserver_oidc_issuer_effective }}"
             - "oidc-client-id={{ k3s_apiserver_oidc_client_id_effective }}"
-            - "oidc-username-claim=email"
+            - "oidc-username-claim={{ k3s_apiserver_oidc_username_claim | default('sub') }}"
             - "oidc-username-prefix=-"
+          {# oidc-groups-prefix omitted: a prefix would rename token groups (e.g. admin → -admin) and break ClusterRoleBinding headlamp-oidc-view (Group name must match). #}
           {% if (headlamp_oidc_k8s_group | default('') | trim | length) > 0 %}
             - "oidc-groups-claim=groups"
-            - "oidc-groups-prefix=-"
           {% endif %}
       become: true
       notify: restart k3s
@@ -106,32 +110,41 @@
       failed_when: k3s_oidc_wait.rc != 0
       become: true
 
-    - name: Start Headlamp OIDC ClusterRoleBinding subjects (optional Group)
-      ansible.builtin.set_fact:
-        headlamp_oidc_view_subjects: "{{ [{'kind': 'Group', 'name': headlamp_oidc_k8s_group | trim }] if (headlamp_oidc_k8s_group | default('') | trim | length) > 0 else [] }}"
+    # headlamp-oidc-nodes ClusterRole + view/nodes ClusterRoleBindings are GitOps-managed:
+    # kubernetes/infrastructure/headlamp/base/clusterrole-headlamp-oidc-nodes.yaml (Flux).
 
-    - name: Append User subjects for Headlamp OIDC ClusterRoleBinding
-      ansible.builtin.set_fact:
-        headlamp_oidc_view_subjects: "{{ headlamp_oidc_view_subjects + [{'kind': 'User', 'name': item | trim }] }}"
-      loop: "{{ headlamp_oidc_k8s_emails_effective }}"
-      when: item | trim | length > 0
-
-    - name: Grant cluster view (optional RBAC — Group and/or Users)
-      when: (headlamp_oidc_view_subjects | length) > 0
+    - name: Remove mistaken ClusterRole headlamp-oidc-read (aggregation overwrote static node rules)
       kubernetes.core.k8s:
-        state: present
+        state: absent
+        api_version: rbac.authorization.k8s.io/v1
+        kind: ClusterRole
+        name: headlamp-oidc-read
         kubeconfig: '{{ bootstrap_kubeconfig_path }}'
-        definition:
-          apiVersion: rbac.authorization.k8s.io/v1
-          kind: ClusterRoleBinding
-          metadata:
-            name: headlamp-oidc-view
-            labels:
-              app.kubernetes.io/managed-by: ansible
-          roleRef:
-            apiGroup: rbac.authorization.k8s.io
-            kind: ClusterRole
-            name: view
-          subjects: '{{ headlamp_oidc_view_subjects }}'
+      failed_when: false
       vars:
         ansible_python_interpreter: /opt/pyenv/bin/python3
+
+    - name: Fetch headlamp-oidc-view ClusterRoleBinding if present
+      kubernetes.core.k8s_info:
+        api_version: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        name: headlamp-oidc-view
+        kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+      register: headlamp_oidc_crb_info
+      failed_when: false
+      vars:
+        ansible_python_interpreter: /opt/pyenv/bin/python3
+
+    - name: Delete headlamp-oidc-view binding when roleRef is not built-in view (immutable)
+      when:
+        - headlamp_oidc_crb_info.resources | default([]) | length > 0
+        - headlamp_oidc_crb_info.resources[0].roleRef.name | default('') != 'view'
+      kubernetes.core.k8s:
+        state: absent
+        api_version: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        name: headlamp-oidc-view
+        kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+      vars:
+        ansible_python_interpreter: /opt/pyenv/bin/python3
+

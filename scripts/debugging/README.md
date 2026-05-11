@@ -4,7 +4,10 @@ Small, **manual** helpers for homelab troubleshooting. Run from your machine or 
 
 | Script | Purpose |
 |--------|---------|
-| `diag-headlamp-oidc.sh` | Flux GitRepo/Kustomization, Headlamp OIDC Secret, Authentik Headlamp blueprints, K3s apiserver OIDC file, `headlamp-oidc-view` RBAC |
+| `diag-headlamp-oidc.sh` | Flux GitRepo/Kustomization, Headlamp OIDC Secret, Authentik Headlamp blueprints, K3s apiserver OIDC file, issuer DNS + discovery reachability from the node, `headlamp-oidc-view` RBAC |
+| `check-oidc-discovery.sh` | Quick **curl** of Authentik Headlamp issuer `.well-known/openid-configuration` from the node (uses `TAILSCALE_DOMAIN` from `secrets/.env` on Vagrant `/vagrant` paths). |
+| `inspect-view-nodes.sh` | Prints **which rules** in a `ClusterRole` (default `view`) mention `nodes` — useful when debugging **403** on `/api/v1/nodes`. |
+| `apply-headlamp-oidc-nodes-rbac.sh` + `headlamp-oidc-nodes-rbac.yaml` | **Manual** apply of the view + nodes RBAC (same idea as Flux/Ansible); use if GitOps is broken and you need a one-off fix. Prefer Flux as source of truth. |
 
 **Example (inside `k3s-master-1`):**
 
@@ -13,6 +16,10 @@ bash /vagrant/scripts/debugging/diag-headlamp-oidc.sh
 ```
 
 Requires `sudo` + K3s kubeconfig (script defaults to `sudo kubectl --kubeconfig=/etc/rancher/k3s/k3s.yaml`).
+
+### API 401 after OIDC login (token looks fine in DevTools)
+
+If the `id_token` has the right `iss`, `aud`, `email`, and `groups`, but Headlamp still gets **401** on cluster API calls, the usual cause is **kube-apiserver on the node** failing to **resolve the issuer host** and load **JWKS** (it does that outside the cluster, using the node’s resolver — not CoreDNS). **MagicDNS** names such as `*.ts.net` only work where Tailscale DNS is in effect (often: install/join Tailscale on the k3s node, or point `k3s_apiserver_oidc_issuer_url` at a hostname the node can resolve, or use `/etc/hosts`). Re-run the script and check the **Apiserver host: issuer DNS + OIDC discovery** section.
 
 ## Headlamp / Authentik: inspecting the `id_token` payload
 

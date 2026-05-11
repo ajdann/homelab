@@ -1,0 +1,38 @@
+---
+# Parse secrets/.env into env_vars for OAuth (prune + auth-key creation). Idempotent.
+- name: Stat Tailscale OAuth .env
+  ansible.builtin.stat:
+    path: "{{ local_env_file_path }}"
+  register: tailscale_dotenv_stat
+  become: false
+
+- name: Parse Tailscale OAuth .env into env_vars
+  when: tailscale_dotenv_stat.stat.exists | default(false)
+  block:
+    - name: Reset env_vars before parsing .env
+      ansible.builtin.set_fact:
+        env_vars: {}
+
+    - name: Read .env file  
+      ansible.builtin.set_fact:
+        env_file_raw: "{{ lookup('file', local_env_file_path) }}"
+      no_log: true
+
+    - name: Parse key=value lines from .env
+      ansible.builtin.set_fact:
+        env_vars: >-
+          {{ env_vars | default({}) | combine({
+               item.split('=', 1)[0] | trim :
+               item.split('=', 1)[1] | default('') | trim
+          }) }}
+      loop: "{{ env_file_raw.split('\n') }}"
+      when:
+        - item | trim | length > 0
+        - "'=' in item"
+        - not (item | trim) is match('^#')
+      no_log: true
+
+- name: Initialize empty env_vars when .env absent
+  ansible.builtin.set_fact:
+    env_vars: {}
+  when: not (tailscale_dotenv_stat.stat.exists | default(false))

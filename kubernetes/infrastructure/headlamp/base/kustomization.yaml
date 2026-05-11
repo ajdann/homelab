@@ -4,6 +4,7 @@ namespace: headlamp
 resources:
 - namespace.yaml
 - clusterrole-headlamp-server.yaml
+- clusterrole-headlamp-oidc-nodes.yaml
 - helm-repository.yaml
 - helm-release.yaml
 - ingress.yaml
