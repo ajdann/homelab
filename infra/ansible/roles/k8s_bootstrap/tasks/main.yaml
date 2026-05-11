@@ -43,3 +43,7 @@
 # After Flux applies infrastructure (incl. tailscale DNSConfig), wire CoreDNS stub for *.ts.net MagicDNS.
 - name: CoreDNS stub for in-cluster Tailscale MagicDNS resolution
   ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
+
+# Headlamp OIDC id_tokens are only accepted by kube-apiserver when OIDC flags are set (see .env.example).
+- name: K3s kube-apiserver OIDC for Authentik (Headlamp)
+  ansible.builtin.import_tasks: k3s_apiserver_oidc.yaml

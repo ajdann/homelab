@@ -1,0 +1,100 @@
+---
+# Remove offline tailnet devices that still use this node's hostname so a fresh
+# tailscale up does not create k3s-master-1-2, etc. Requires OAuth client with device delete.
+- name: Prune stale tailnet devices matching this node's hostname
+  when:
+    - tailscale_prune_stale_hostname | default(true) | bool
+    - env_vars is defined
+    - env_vars.get('TAILSCALE_CLIENT_ID', '') | default('', true) | trim | length > 0
+    - env_vars.get('TAILSCALE_CLIENT_SECRET', '') | default('', true) | trim | length > 0
+  block:
+    - name: OAuth token for tailnet device API
+      ansible.builtin.uri:
+        url: "{{ tailscale_api_endpoint }}/oauth/token"
+        method: POST
+        body_format: form-urlencoded
+        body:
+          client_id: "{{ env_vars.TAILSCALE_CLIENT_ID }}"
+          client_secret: "{{ env_vars.TAILSCALE_CLIENT_SECRET }}"
+          grant_type: client_credentials
+        status_code: 200
+      register: tailscale_prune_hostname_oauth
+      become: false
+      no_log: true
+
+    - name: List tailnet devices
+      ansible.builtin.uri:
+        url: "{{ tailscale_api_endpoint }}/tailnet/-/devices"
+        method: GET
+        headers:
+          Authorization: "Bearer {{ tailscale_prune_hostname_oauth.json.access_token }}"
+        status_code: 200
+      register: tailscale_prune_hostname_devices
+      become: false
+
+    - name: Stage device list JSON for stale filter
+      ansible.builtin.copy:
+        dest: /tmp/homelab-tailscale-prune-devices.json
+        content: "{{ tailscale_prune_hostname_devices.json | to_nice_json }}"
+        mode: "0600"
+
+    - name: Select stale device ids (hostname match + lastSeen older than threshold)
+      ansible.builtin.shell: |
+        python3 <<'PY'
+        import json, os, pathlib
+        from datetime import datetime
+
+        hn = os.environ["TS_HN"]
+        cutoff = int(os.environ["TS_CUTOFF"])
+        data = json.loads(pathlib.Path("/tmp/homelab-tailscale-prune-devices.json").read_text())
+        ids = []
+        for d in data.get("devices") or []:
+            if d.get("hostname") != hn:
+                continue
+            ls = d.get("lastSeen") or ""
+            if not ls:
+                continue
+            try:
+                if ls.endswith("Z"):
+                    dt = datetime.fromisoformat(ls.replace("Z", "+00:00"))
+                else:
+                    dt = datetime.fromisoformat(ls)
+                epoch = int(dt.timestamp())
+            except Exception:
+                continue
+            if epoch < cutoff and d.get("id"):
+                ids.append(d["id"])
+        print("\n".join(ids))
+        PY
+      environment:
+        TS_HN: "{{ tailscale_hostname }}"
+        TS_CUTOFF: "{{ (ansible_date_time.epoch | int) - (tailscale_prune_stale_hostname_minutes | int * 60) }}"
+      register: tailscale_prune_hostname_py
+      changed_when: false
+
+    - name: Set list of stale device ids to delete
+      ansible.builtin.set_fact:
+        tailscale_prune_hostname_ids: >-
+          {{
+            tailscale_prune_hostname_py.stdout_lines | default([])
+            | map('trim')
+            | select('length')
+            | list
+          }}
+
+    - name: Remove stale tailnet device(s) (free hostname for tailscale up)
+      ansible.builtin.uri:
+        url: "{{ tailscale_api_endpoint }}/device/{{ item }}"
+        method: DELETE
+        headers:
+          Authorization: "Bearer {{ tailscale_prune_hostname_oauth.json.access_token }}"
+        status_code: [200, 204, 404]
+      loop: "{{ tailscale_prune_hostname_ids | default([]) }}"
+      when: tailscale_prune_hostname_ids | default([]) | length > 0
+      no_log: true
+
+  always:
+    - name: Remove staged device list JSON
+      ansible.builtin.file:
+        path: /tmp/homelab-tailscale-prune-devices.json
+        state: absent

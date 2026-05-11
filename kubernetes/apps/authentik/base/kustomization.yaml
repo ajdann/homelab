@@ -9,6 +9,7 @@ resources:
 - ./gitea/property-mappings.yaml
 - ./gitea/groups.yaml
 - ./headlamp/application.yaml
+- ./headlamp/property-mappings.yaml
 - ./grafana/application.yaml
 - ./policy-reporter/application.yaml
 - ./nextcloud/property-mappings.yaml

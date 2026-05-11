@@ -6,6 +6,8 @@
   roles:
     - ../roles/node_bootstrap
     - ../roles/k3s_server
-    # - ../roles/tailscale_agent
+    # Host Tailscale: MagicDNS on the node so kube-apiserver can resolve OIDC issuer (*.ts.net).
+    - role: ../roles/tailscale_agent
+      when: tailscale_agent_enable | default(true) | bool
   vars_files:
     - ../group_vars/all.yaml

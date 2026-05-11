@@ -32,6 +32,12 @@
 # ── Authentication block (runs only when needed) ─────────────────────
 - when: tailscale_needs_auth | bool
   block:
+    - name: Load OAuth env from secrets/.env (hostname prune + key creation)
+      ansible.builtin.include_tasks: load-tailscale-oauth-env.yaml
+
+    - name: Prune stale tailnet devices with this hostname (idempotent re-provision)
+      ansible.builtin.include_tasks: prune-tailnet-stale-hostname.yaml
+
     # ── 1. Try to reuse a previously saved key ───────────────────────
     - name: Check for saved auth key on control node
       stat:
@@ -66,24 +72,6 @@
     # ── 2. Create a new key via the Tailscale API ────────────────────
     - when: tailscale_auth_key | default('') | length == 0
       block:
-        - name: Read .env file from control node
-          set_fact:
-            env_file_raw: "{{ lookup('file', local_env_file_path) }}"
-
-        - name: Parse OAuth credentials from .env
-          set_fact:
-            env_vars: >-
-              {{ env_vars | default({}) | combine({
-                   item.split('=', 1)[0] | trim :
-                   item.split('=', 1)[1] | default('') | trim
-              }) }}
-          loop: "{{ env_file_raw.split('\n') }}"
-          when:
-            - item | trim | length > 0
-            - "'=' in item"
-            - not (item | trim) is match('^#')
-          no_log: true
-
         - name: Validate required OAuth credentials
           assert:
             that:

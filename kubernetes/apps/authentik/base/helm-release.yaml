@@ -32,6 +32,7 @@ spec:
       - nextcloud-property-mappings
       - nextcloud-app
       - headlamp-app
+      - headlamp-property-mappings
       - grafana-app
       - policy-reporter-app
       secrets:
