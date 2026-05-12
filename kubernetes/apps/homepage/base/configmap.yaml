@@ -21,7 +21,6 @@ data:
     hideVersion: false
     defaultSearchProvider: duckduckgo
     searchSameTab: false
-    dockerHost: unix:///var/run/docker.sock
     kubernetes:
       enabled: true
       config: inCluster
@@ -47,6 +46,19 @@ data:
     # Services will be auto-discovered through ingress annotations
     # Manual services can be added here if needed
   widgets.yaml: |
+    # Homepage info widgets. Valid types: datetime, greeting, kubernetes,
+    # resources, search, logo, glances, openmeteo, openweathermap, weatherapi,
+    # unifi_console, longhorn. `docker` and `system` are NOT info widgets:
+    # `docker` is a per-service widget (and this cluster runs K3s/containerd,
+    # so there is no docker socket); `system` does not exist in Homepage.
+    # If host-level metrics are needed, deploy Glances and use the `glances`
+    # info widget here.
+    - datetime:
+        text_size: xl
+        format:
+          dateStyle: medium
+          timeStyle: short
+          hourCycle: h23
     - kubernetes:
         cluster:
           show: true
@@ -72,21 +84,9 @@ data:
         memory: true
         network: default
         showLabel: true
-        label: "System Resources"
+        label: "Pod Resources"
     - search:
         provider: duckduckgo
         target: _blank
         showLabel: true
         label: "Search"
-    - docker:
-        url: unix:///var/run/docker.sock
-        showLabel: true
-        label: "Docker Containers"
-    - system:
-        showLabel: true
-        label: "System Info"
-        expanded: true
-        cpu: true
-        memory: true
-        disk: true
-        network: true
