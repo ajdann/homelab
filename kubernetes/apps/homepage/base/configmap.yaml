@@ -46,13 +46,6 @@ data:
     # Services will be auto-discovered through ingress annotations
     # Manual services can be added here if needed
   widgets.yaml: |
-    # Homepage info widgets. Valid types: datetime, greeting, kubernetes,
-    # resources, search, logo, glances, openmeteo, openweathermap, weatherapi,
-    # unifi_console, longhorn. `docker` and `system` are NOT info widgets:
-    # `docker` is a per-service widget (and this cluster runs K3s/containerd,
-    # so there is no docker socket); `system` does not exist in Homepage.
-    # If host-level metrics are needed, deploy Glances and use the `glances`
-    # info widget here.
     - datetime:
         text_size: xl
         format:
