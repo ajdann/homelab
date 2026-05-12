@@ -20,6 +20,37 @@ spec:
         namespace: flux-system
       interval: 1m
   values:
-    reloadOnConfigMapChange: true
-    reloadOnSecretChange: true
-    autoReloadAll: true # This enables automatic reloading for all ConfigMaps and Secrets
+    # Stakater chart values must be nested under `reloader:` — top-level keys
+    # (the previous shape) are silently ignored, which is why Reloader was
+    # running but doing nothing.
+    reloader:
+      # Watch every namespace so a single Reloader instance covers the cluster.
+      watchGlobally: true
+      # Restart on ConfigMap and Secret changes (these are the chart defaults
+      # but pinned explicitly so behaviour is obvious in review).
+      reloadOnCreate: true
+      reloadStrategy: default # rolling restart of the workload
+      # Intentionally NOT setting `autoReloadAll: true`. That would restart
+      # every Deployment/StatefulSet/DaemonSet on any ConfigMap/Secret change
+      # cluster-wide (e.g. flux-substitutions, dashboard sidecars), which is
+      # disruptive and unpredictable. Workloads must opt in by adding the
+      # `reloader.stakater.com/auto: "true"` annotation on the pod template.
+      deployment:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 64Mi
+          limits:
+            cpu: 100m
+            memory: 256Mi
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          seccompProfile:
+            type: RuntimeDefault
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
