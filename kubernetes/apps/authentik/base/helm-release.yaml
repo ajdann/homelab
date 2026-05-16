@@ -49,6 +49,14 @@ spec:
       error_reporting:
         enabled: true
     server:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          # cpu limit enables Homepage % (usage / limit); sized for IdP + OIDC traffic.
+          cpu: 1000m
+          memory: 1Gi
       ingress:
         annotations:
           tailscale.com/tags: tag:k8s-operator
@@ -73,6 +81,14 @@ spec:
           - authentik
         hosts:
         - authentik
+    worker:
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: 1000m
+          memory: 1Gi
     postgresql:
       auth:
         username: authentik
