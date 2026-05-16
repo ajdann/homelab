@@ -170,22 +170,25 @@ spec:
               options:
                 path: /var/lib/grafana/dashboards/default
 
-      # Dashboards fetched from grafana.com by ID (Grafana Helm chart gnetId).
-      # Use a single provider (`default`); named providers (kubernetes/loki) skip
-      # mkdir in the download init container and fail with "nonexistent directory".
+      # Dashboards from grafana.com (gnetId). Pin revision; use provider `default` only.
+      # 12559 is "Web Analytics" (nginx) — do not use for K8s; 15141 is Loki Kubernetes Logs.
       dashboards:
         default:
           k8s-global:
             gnetId: 15757
+            revision: 43
             datasource: Prometheus
           node-exporter:
             gnetId: 1860
+            revision: 45
             datasource: Prometheus
           loki-stack:
             gnetId: 13639
+            revision: 1
             datasource: Loki
           loki-k8s-logs:
-            gnetId: 12559
+            gnetId: 15141
+            revision: 1
             datasource: Loki
 
       # Ingress disabled - using separate ingress resource

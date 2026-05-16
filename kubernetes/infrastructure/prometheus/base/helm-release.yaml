@@ -18,6 +18,28 @@ spec:
     # Homelab Grafana runs in loki-stack (monitoring); only deploy metrics stack here.
     grafana:
       enabled: false
+
+    # dotdc Kubernetes dashboards (gnetId 15757) filter on label_values(..., cluster).
+    kube-state-metrics:
+      customLabels:
+        cluster: homelab
+
+    prometheus-node-exporter:
+      prometheus:
+        monitor:
+          relabelings:
+            - targetLabel: cluster
+              replacement: homelab
+
+    kubelet:
+      serviceMonitor:
+        cAdvisorRelabelings:
+          - action: replace
+            sourceLabels: [__metrics_path__]
+            targetLabel: metrics_path
+          - targetLabel: cluster
+            replacement: homelab
+
     prometheus:
       prometheusSpec:
         resources:
