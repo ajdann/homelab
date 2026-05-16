@@ -167,6 +167,7 @@ spec:
               folder: ''
               type: file
               disableDeletion: false
+              allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/default
 
