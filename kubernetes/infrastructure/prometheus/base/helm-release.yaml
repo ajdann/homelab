@@ -21,8 +21,12 @@ spec:
 
     # dotdc Kubernetes dashboards (gnetId 15757) filter on label_values(..., cluster).
     kube-state-metrics:
-      customLabels:
-        cluster: homelab
+      # customLabels only affects KSM pod labels; metricRelabelings adds cluster on scraped series.
+      prometheus:
+        monitor:
+          metricRelabelings:
+            - targetLabel: cluster
+              replacement: homelab
 
     prometheus-node-exporter:
       prometheus:
