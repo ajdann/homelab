@@ -22,9 +22,9 @@ data:
     # Swap `image` for your own URL, or mount a file at /app/public/images/… and use
     # `image: /images/your-file.webp` (see deployment volumeMounts — do not mount all of /app/public).
     background:
-      # Synthwave / retro neon desk (verified Unsplash ID). Cyberpunk homelab vibe.
-      image: https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&w=2560&q=80
-      opacity: 32
+      # Neon alley / signs — cyberpunk (Unsplash photo-1563089145).
+      image: https://images.unsplash.com/photo-1563089145-599997674d42?auto=format&fit=crop&w=2560&q=80
+      opacity: 30
     fullWidth: true
     useEqualHeights: true
     statusStyle: dot
