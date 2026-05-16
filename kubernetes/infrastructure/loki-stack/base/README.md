@@ -305,12 +305,14 @@ grafana:
 
 Dashboards are provisioned via GitOps in `helm-release.yaml` using [Grafana.com IDs](https://grafana.com/grafana/dashboards) (`gnetId`). The Grafana Helm chart downloads them on deploy.
 
-| Folder | Dashboard | gnetId | Datasource |
-|--------|-----------|--------|------------|
-| kubernetes | Kubernetes / Views / Global | 15757 | Prometheus |
-| kubernetes | Node Exporter Full | 1860 | Prometheus |
-| loki | Loki / Promtail | 13639 | Loki |
-| loki | Loki Kubernetes Logs | 12559 | Loki |
+| Dashboard | gnetId | Datasource |
+|-----------|--------|------------|
+| Kubernetes / Views / Global | 15757 | Prometheus |
+| Node Exporter Full | 1860 | Prometheus |
+| Loki / Promtail | 13639 | Loki |
+| Loki Kubernetes Logs | 12559 | Loki |
+
+All provisioned under the Grafana Helm `default` dashboard provider.
 
 Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
 

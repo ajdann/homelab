@@ -157,17 +157,17 @@ spec:
               isDefault: false
               url: http://loki-stack:3100
 
-      # Dashboards fetched from grafana.com by ID at deploy (Grafana Helm chart gnetId).
-      # https://grafana.com/grafana/dashboards
+      # Dashboards fetched from grafana.com by ID (Grafana Helm chart gnetId).
+      # Use a single provider (`default`); named providers (kubernetes/loki) skip
+      # mkdir in the download init container and fail with "nonexistent directory".
       dashboards:
-        kubernetes:
+        default:
           k8s-global:
             gnetId: 15757
             datasource: Prometheus
           node-exporter:
             gnetId: 1860
             datasource: Prometheus
-        loki:
           loki-stack:
             gnetId: 13639
             datasource: Loki
