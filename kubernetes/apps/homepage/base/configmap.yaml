@@ -11,45 +11,69 @@ data:
     mode: cluster
     ingress: true
   settings.yaml: |
-    title: Homelab Dashboard
+    title: Homelab
+    description: K3s · Tailscale · Flux GitOps
     theme: dark
-    color: slate
+    color: zinc
     language: en
-    headerStyle: clean
-    disableAutocomplete: true
+    headerStyle: boxedWidgets
+    cardBlur: sm
+    fullWidth: true
+    useEqualHeights: true
+    statusStyle: dot
+    iconStyle: theme
+    hideVersion: true
+    disableUpdateCheck: true
+    showStats: true
+    disableAutocomplete: false
     disableKBShortcuts: false
-    hideVersion: false
     defaultSearchProvider: duckduckgo
     searchSameTab: false
     kubernetes:
       enabled: true
       config: inCluster
+    layout:
+      Administration:
+        style: row
+        columns: 2
+        icon: mdi-shield-account
+      Monitoring:
+        style: row
+        columns: 2
+        icon: mdi-chart-areaspline
+      Security:
+        style: row
+        columns: 2
+        icon: mdi-shield-check
   bookmarks.yaml: |
-    - Infrastructure:
-        - GitHub Repository:
-            - abbr: GH
-              href: https://github.com/ajdann/homelab
-        - Kubernetes Documentation:
-            - abbr: K8S
-              href: https://kubernetes.io/docs/
-        - Flux Documentation:
-            - abbr: Flux
-              href: https://fluxcd.io/docs/
-    - Tools:
+    - Operations:
         - Tailscale Admin:
             - abbr: TS
               href: https://login.tailscale.com/admin
-        - Docker Hub:
-            - abbr: DH
-              href: https://hub.docker.com/
+              description: Devices & ACLs
+        - Flux (GitOps):
+            - abbr: Flux
+              href: https://fluxcd.io/flux/
+              description: Reconciliation docs
+        - Kubernetes Docs:
+            - abbr: K8s
+              href: https://kubernetes.io/docs/
+              description: Reference
+    - Repository:
+        - Homelab (GitHub):
+            - abbr: GH
+              href: https://github.com/ajdann/homelab
+              description: This cluster's source
   services.yaml: |
-    # Services will be auto-discovered through ingress annotations
-    # Manual services can be added here if needed
+    # Services are auto-discovered from Ingress annotations (gethomepage.dev/*).
   widgets.yaml: |
+    - greeting:
+        text_size: 2xl
+        text: Homelab
     - datetime:
-        text_size: xl
+        text_size: lg
         format:
-          dateStyle: medium
+          dateStyle: full
           timeStyle: short
           hourCycle: h23
     - kubernetes:
@@ -58,28 +82,19 @@ data:
           cpu: true
           memory: true
           showLabel: true
-          label: "Homelab Cluster"
+          label: Cluster
+        # Single-node K3s: node stats duplicate the cluster row — omit nodes.
         nodes:
-          show: true
-          cpu: true
-          memory: true
-          showLabel: true
+          show: false
         pods:
           show: true
           showLabel: true
+          label: Workloads
         deployments:
           show: true
           showLabel: true
-    - resources:
-        backend: resources
-        expanded: true
-        cpu: true
-        memory: true
-        network: default
-        showLabel: true
-        label: "Pod Resources"
+          label: Deployments
     - search:
         provider: duckduckgo
         target: _blank
-        showLabel: true
-        label: "Search"
+        showLabel: false
