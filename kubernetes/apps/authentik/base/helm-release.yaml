@@ -60,13 +60,11 @@ spec:
           gethomepage.dev/group: 'Administration'
           gethomepage.dev/icon: 'authentik.png'
           gethomepage.dev/href: 'https://authentik.${DOMAIN}'
-          # The chart deploys both `authentik-server` and `authentik-worker`;
-          # be explicit so Homepage doesn't fall back to ingress-name lookup
-          # and end up with "not found".
-          gethomepage.dev/app: 'authentik-server'
+          # Pods share app.kubernetes.io/name=authentik; scope to server only
+          # (worker is a separate Deployment with component=worker).
+          gethomepage.dev/pod-selector: 'app.kubernetes.io/component=server,app.kubernetes.io/name=authentik'
           # gethomepage.dev/widget.type: 'kubernetes'
           # gethomepage.dev/widget.url: 'https://authentik.${DOMAIN}'
-          # gethomepage.dev/pod-selector: 'app.kubernetes.io/name=authentik'
         ingressClassName: tailscale
         enabled: true
         https: true

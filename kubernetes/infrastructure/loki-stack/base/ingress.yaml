@@ -12,10 +12,9 @@ metadata:
     gethomepage.dev/group: 'Monitoring'
     gethomepage.dev/icon: 'grafana.png'
     gethomepage.dev/href: 'https://grafana.${DOMAIN}'
-    # Ingress is named `grafana-ingress` but the chart's deployment is
-    # `loki-stack-grafana`; without this Homepage's auto-discovery (ingress
-    # name -> deployment name) fails and the tile shows "not found".
-    gethomepage.dev/app: 'loki-stack-grafana'
+    # `gethomepage.dev/app` selects pods by label app.kubernetes.io/name=<value>.
+    # Grafana pods use `grafana`, not the deployment name `loki-stack-grafana`.
+    gethomepage.dev/app: 'grafana'
 spec:
   ingressClassName: tailscale
   rules:
