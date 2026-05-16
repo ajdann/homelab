@@ -171,14 +171,11 @@ spec:
               options:
                 path: /var/lib/grafana/dashboards/default
 
-      # Dashboards from grafana.com (gnetId). Pin revision; use provider `default` only.
-      # 12559 is "Web Analytics" (nginx) — do not use for K8s; 15141 is Loki Kubernetes Logs.
+      # Homelab K8s Global dashboard via ConfigMap (no Helm sed); gnet dashboards below.
+      dashboardsConfigMaps:
+        default: loki-stack-grafana-homelab-dashboard
       dashboards:
         default:
-          k8s-global:
-            # Vendored from gnetId 15757 rev 43; defaults set for datasource/cluster/job (Real CPU/RAM need $job).
-            url: https://raw.githubusercontent.com/ajdann/homelab/dev/kubernetes/infrastructure/loki-stack/base/dashboards/k8s-views-global.json
-            datasource: Prometheus
           node-exporter:
             gnetId: 1860
             revision: 45

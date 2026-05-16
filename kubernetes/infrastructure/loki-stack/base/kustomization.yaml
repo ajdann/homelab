@@ -6,3 +6,9 @@ resources:
 - helm-repository.yaml
 - helm-release.yaml
 - ingress.yaml
+configMapGenerator:
+  - name: loki-stack-grafana-homelab-dashboard
+    files:
+      - homelab-k8s-global.json=dashboards/k8s-views-global.json
+    options:
+      disableNameSuffixHash: true
