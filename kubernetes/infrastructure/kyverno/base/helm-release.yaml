@@ -13,92 +13,64 @@ spec:
   chart:
     spec:
       chart: kyverno
-      version: '3.1.0'
+      # 3.7.x drops cleanupJobs CronJobs (bitnami/kubectl); report pruning uses ttlController.
+      version: '3.7.2'
       sourceRef:
         kind: HelmRepository
         name: kyverno
         namespace: kyverno
       interval: 1m
   values:
-    # Basic configuration
-    replicaCount: 1
-    resources:
-      limits:
-        cpu: 1000m
-        memory: 512Mi
-      requests:
-        cpu: 100m
-        memory: 128Mi
+    features:
+      # Homelab: do not block API calls if webhook is unavailable (same as old failurePolicy: Ignore).
+      forceFailurePolicyIgnore:
+        enabled: true
 
-    # Enable metrics
-    metrics:
-      enabled: true
-      service:
-        annotations:
-          prometheus.io/scrape: 'true'
-          prometheus.io/port: '8000'
-
-    # Security settings
-    securityContext:
-      runAsNonRoot: true
-      runAsUser: 1000
-      fsGroup: 1000
-
-    # Pod security
-    podSecurityContext:
-      runAsNonRoot: true
-      runAsUser: 1000
-      fsGroup: 1000
-
-    # Service account
-    serviceAccount:
-      create: true
-      annotations: {}
-
-    # RBAC
-    rbac:
-      create: true
-
-    # Admission controller
     admissionController:
-      failurePolicy: Ignore
-      webhookTimeoutSeconds: 10
-      objectSelector: {}
-      namespaceSelector: {}
+      replicas: 1
+      resources:
+        limits:
+          cpu: 1000m
+          memory: 512Mi
+        requests:
+          cpu: 100m
+          memory: 128Mi
+      serviceMonitor:
+        enabled: true
 
-    # Background controller
     backgroundController:
-      enabled: true
-      workers: 4
+      replicas: 1
+      resources:
+        limits:
+          cpu: 500m
+          memory: 512Mi
+        requests:
+          cpu: 100m
+          memory: 128Mi
+      serviceMonitor:
+        enabled: true
 
-    # Cleanup controller: runs CleanupPolicy / ClusterCleanupPolicy (declarative TTL/rules).
     cleanupController:
       enabled: true
-      workers: 4
+      replicas: 1
+      resources:
+        limits:
+          cpu: 500m
+          memory: 256Mi
+        requests:
+          cpu: 100m
+          memory: 64Mi
+      serviceMonitor:
+        enabled: true
 
-    # CronJobs that prune AdmissionReport / ClusterAdmissionReport CRs when count > threshold.
-    # Chart 3.1.0 defaults to bitnami/kubectl tags removed from Docker Hub — override below.
-    cleanupJobs:
-      admissionReports:
-        # CronJob uses `/bin/sh -c` + kubectl. bitnami/kubectl was removed from Docker Hub;
-        # bitnamilegacy keeps the Debian-based image the chart was designed for.
-        image:
-          registry: docker.io
-          repository: bitnamilegacy/kubectl
-          tag: 1.26.10
-      clusterAdmissionReports:
-        image:
-          registry: docker.io
-          repository: bitnamilegacy/kubectl
-          tag: 1.26.10
-
-    webhooksCleanup:
-      image:
-        registry: docker.io
-        repository: bitnamilegacy/kubectl
-        tag: 1.26.10
-
-    # Reports controller
     reportsController:
-      enabled: true
-      workers: 4
+      replicas: 1
+      resources:
+        limits:
+          cpu: 500m
+          memory: 512Mi
+        requests:
+          cpu: 100m
+          memory: 128Mi
+      serviceMonitor:
+        enabled: true
