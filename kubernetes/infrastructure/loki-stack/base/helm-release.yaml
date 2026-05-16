@@ -175,8 +175,8 @@ spec:
       dashboards:
         default:
           k8s-global:
-            gnetId: 15757
-            revision: 43
+            # Vendored from gnetId 15757 rev 43; defaults set for datasource/cluster/job (Real CPU/RAM need $job).
+            url: https://raw.githubusercontent.com/ajdann/homelab/dev/kubernetes/infrastructure/loki-stack/base/dashboards/k8s-views-global.json
             datasource: Prometheus
           node-exporter:
             gnetId: 1860
