@@ -84,11 +84,28 @@ spec:
           registry: registry.k8s.io
           repository: kubectl
           tag: v1.35.4
+        # registry.k8s.io/kubectl runs as root; chart default runAsNonRoot blocks the pod.
+        securityContext:
+          runAsNonRoot: false
+          runAsUser: 0
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
       clusterAdmissionReports:
         image:
           registry: registry.k8s.io
           repository: kubectl
           tag: v1.35.4
+        securityContext:
+          runAsNonRoot: false
+          runAsUser: 0
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
 
     webhooksCleanup:
       image:
