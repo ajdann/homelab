@@ -80,45 +80,23 @@ spec:
     # Chart 3.1.0 defaults to bitnami/kubectl tags removed from Docker Hub — override below.
     cleanupJobs:
       admissionReports:
-        # CronJob runs `/bin/sh -c` with kubectl; use rancher/kubectl (has shell).
-        # registry.k8s.io/kubectl is distroless; bitnami/kubectl tags were removed.
+        # CronJob uses `/bin/sh -c` + kubectl. bitnami/kubectl was removed from Docker Hub;
+        # bitnamilegacy keeps the Debian-based image the chart was designed for.
         image:
           registry: docker.io
-          repository: rancher/kubectl
-          tag: v1.35.3
-        securityContext:
-          # runAsUser is set explicitly; runAsNonRoot breaks when the image USER is
-          # the string "kubectl" (kubelet cannot verify non-root).
-          runAsUser: 65534
-          runAsGroup: 65534
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-              - ALL
-          seccompProfile:
-            type: RuntimeDefault
+          repository: bitnamilegacy/kubectl
+          tag: 1.26.10
       clusterAdmissionReports:
         image:
           registry: docker.io
-          repository: rancher/kubectl
-          tag: v1.35.3
-        securityContext:
-          runAsUser: 65534
-          runAsGroup: 65534
-          allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
-          capabilities:
-            drop:
-              - ALL
-          seccompProfile:
-            type: RuntimeDefault
+          repository: bitnamilegacy/kubectl
+          tag: 1.26.10
 
     webhooksCleanup:
       image:
         registry: docker.io
-        repository: rancher/kubectl
-        tag: v1.35.3
+        repository: bitnamilegacy/kubectl
+        tag: 1.26.10
 
     # Reports controller
     reportsController:
