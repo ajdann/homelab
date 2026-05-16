@@ -18,6 +18,12 @@ data:
     language: en
     headerStyle: boxedWidgets
     cardBlur: sm
+    # Background: browser loads the image (pod needs no volume). Opacity keeps cards readable.
+    # Swap `image` for your own URL, or mount a file at /app/public/images/… and use
+    # `image: /images/your-file.webp` (see deployment volumeMounts — do not mount all of /app/public).
+    background:
+      image: https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=2560&q=80
+      opacity: 35
     fullWidth: true
     useEqualHeights: true
     statusStyle: dot
