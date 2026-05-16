@@ -87,7 +87,8 @@ spec:
           repository: rancher/kubectl
           tag: v1.35.3
         securityContext:
-          runAsNonRoot: true
+          # runAsUser is set explicitly; runAsNonRoot breaks when the image USER is
+          # the string "kubectl" (kubelet cannot verify non-root).
           runAsUser: 65534
           runAsGroup: 65534
           allowPrivilegeEscalation: false
@@ -103,7 +104,6 @@ spec:
           repository: rancher/kubectl
           tag: v1.35.3
         securityContext:
-          runAsNonRoot: true
           runAsUser: 65534
           runAsGroup: 65534
           allowPrivilegeEscalation: false
