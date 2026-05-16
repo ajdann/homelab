@@ -303,13 +303,16 @@ grafana:
 
 ### Grafana Dashboards
 
-Import pre-built dashboards:
+Dashboards are provisioned via GitOps in `helm-release.yaml` using [Grafana.com IDs](https://grafana.com/grafana/dashboards) (`gnetId`). The Grafana Helm chart downloads them on deploy.
 
-1. Go to **Dashboards** → **Import**
-2. Enter dashboard ID or upload JSON
-3. Recommended dashboards:
-   - Loki Dashboard: `13639`
-   - Kubernetes Cluster Monitoring: `7249`
+| Folder | Dashboard | gnetId | Datasource |
+|--------|-----------|--------|------------|
+| kubernetes | Kubernetes / Views / Global | 15757 | Prometheus |
+| kubernetes | Node Exporter Full | 1860 | Prometheus |
+| loki | Loki / Promtail | 13639 | Loki |
+| loki | Loki Kubernetes Logs | 12559 | Loki |
+
+Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
 
 ### Alerting
 

@@ -9,15 +9,15 @@ resources:
 # - ../../kured/overlays/dev
 # - ../../netdata/overlays/dev
 # - ../../nginx-ingress/overlays/dev
-# - ../../prometheus/overlays/dev
+- ../../prometheus/overlays/dev
 # - ../../traefik/overlays/dev
 # - ../../keda/overlays/dev
 
 # --- Security ---
 # - ../../wazuh/overlays/dev
 # - ../../kubescape/overlays/dev
-# - ../../falco/overlays/dev
-# - ../../falcosidekick/overlays/dev
+- ../../falco/overlays/dev
+- ../../falcosidekick/overlays/dev
 - ../../kubebench/overlays/dev
 - ../../kyverno/overlays/dev
 - ../../policy-reporter/overlays/dev

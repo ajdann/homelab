@@ -46,7 +46,7 @@ spec:
 
     config:
       # Debug mode
-      debug: true
+      debug: false
       loki:
         hostport: 'http://loki-stack.monitoring.svc.cluster.local:3100'
         minimumpriority: info

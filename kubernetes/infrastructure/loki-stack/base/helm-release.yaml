@@ -139,7 +139,41 @@ spec:
       adminUser: admin
       adminPassword: admin
 
+      # Datasources: Loki (logs) + Prometheus (metrics from kube-prometheus-stack).
       datasources:
+        datasources.yaml:
+          apiVersion: 1
+          datasources:
+            - name: Prometheus
+              uid: prometheus
+              type: prometheus
+              access: proxy
+              isDefault: true
+              url: http://prometheus-kube-prometheus-prometheus.prometheus.svc.cluster.local:9090
+            - name: Loki
+              uid: loki
+              type: loki
+              access: proxy
+              isDefault: false
+              url: http://loki-stack:3100
+
+      # Dashboards fetched from grafana.com by ID at deploy (Grafana Helm chart gnetId).
+      # https://grafana.com/grafana/dashboards
+      dashboards:
+        kubernetes:
+          k8s-global:
+            gnetId: 15757
+            datasource: Prometheus
+          node-exporter:
+            gnetId: 1860
+            datasource: Prometheus
+        loki:
+          loki-stack:
+            gnetId: 13639
+            datasource: Loki
+          loki-k8s-logs:
+            gnetId: 12559
+            datasource: Loki
 
       # Ingress disabled - using separate ingress resource
       ingress:
@@ -190,12 +224,14 @@ spec:
           mode: console
           level: info
 
+      # Optional: dashboards from ConfigMaps labeled grafana_dashboard (e.g. Falco chart).
       sidecar:
         dashboards:
           enabled: true
           label: grafana_dashboard
-          # Sidecar chart template already mounts this path; extraVolumeMounts duplicated it and broke Helm upgrades.
-          folder: /var/lib/grafana/dashboards/falco
+          folderAnnotation: grafana_folder
+          provider:
+            allowUiUpdates: false
 
     # Fluent Bit - optional, disabled by default
     fluent-bit:
