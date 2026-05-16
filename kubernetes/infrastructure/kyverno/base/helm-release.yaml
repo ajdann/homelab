@@ -71,10 +71,30 @@ spec:
       enabled: true
       workers: 4
 
-    # Cleanup controller
+    # Cleanup controller: runs CleanupPolicy / ClusterCleanupPolicy (declarative TTL/rules).
     cleanupController:
       enabled: true
       workers: 4
+
+    # CronJobs that prune AdmissionReport / ClusterAdmissionReport CRs when count > threshold.
+    # Chart 3.1.0 defaults to bitnami/kubectl tags removed from Docker Hub — override below.
+    cleanupJobs:
+      admissionReports:
+        image:
+          registry: registry.k8s.io
+          repository: kubectl
+          tag: v1.35.4
+      clusterAdmissionReports:
+        image:
+          registry: registry.k8s.io
+          repository: kubectl
+          tag: v1.35.4
+
+    webhooksCleanup:
+      image:
+        registry: registry.k8s.io
+        repository: kubectl
+        tag: v1.35.4
 
     # Reports controller
     reportsController:
