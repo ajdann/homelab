@@ -157,6 +157,19 @@ spec:
               isDefault: false
               url: http://loki-stack:3100
 
+      # File provider for Helm-downloaded dashboards (init writes to this path on PVC).
+      dashboardProviders:
+        dashboardproviders.yaml:
+          apiVersion: 1
+          providers:
+            - name: default
+              orgId: 1
+              folder: ''
+              type: file
+              disableDeletion: false
+              options:
+                path: /var/lib/grafana/dashboards/default
+
       # Dashboards fetched from grafana.com by ID (Grafana Helm chart gnetId).
       # Use a single provider (`default`); named providers (kubernetes/loki) skip
       # mkdir in the download init container and fail with "nonexistent directory".
