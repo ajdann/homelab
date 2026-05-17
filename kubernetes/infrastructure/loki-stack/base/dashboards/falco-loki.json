@@ -561,7 +561,7 @@
           },
           "direction": "backward",
           "editorMode": "code",
-          "expr": "sum by (k8s_pod_name,k8s_ns) (\r\n  count_over_time({$filter_falco_logs,priority=~\"$priority\",priority!=\"Debug\"} \r\n    | logfmt | __error__ = \"\" \r\n    | container!=\"host\", k8s_pod_name!=\"<NA>\" \r\n    | label_format k8s_pod_name=`{{ .k8s_pod_name | replace \")\" \"\" }}`[$__range]   # Replace \")\" in pod name with \"\"\r\n  )\r\n)",
+          "expr": "sum by (k8s_pod_name, k8s_ns_name) (count_over_time({$filter_falco_logs,priority=~\"$priority\",priority!=\"Debug\",k8s_pod_name!=\"\",k8s_pod_name!=\"<NA>\"}[$__range]))",
           "hide": false,
           "legendFormat": "",
           "queryType": "range",
@@ -574,8 +574,8 @@
           },
           "direction": "backward",
           "editorMode": "code",
-          "expr": "sum by (k8smeta_pod_name,k8smeta_ns_name) (\r\n  count_over_time({$filter_falco_logs,priority=~\"$priority\",priority!=\"Debug\"} \r\n    | logfmt | __error__ = \"\" \r\n    | container!=\"host\", k8smeta_pod_name!=\"<NA>\" \r\n    | label_format k8smeta_pod_name=`{{ .k8smeta_pod_name | replace \")\" \"\" }}`[$__range]   # Replace \")\" in pod name with \"\"\r\n  )\r\n)",
-          "hide": false,
+          "expr": "sum by (k8s_pod_name, k8s_ns_name) (count_over_time({$filter_falco_logs,priority=~\"$priority\",priority!=\"Debug\",k8s_pod_name!=\"\",k8s_pod_name!=\"<NA>\"}[$__range]))",
+          "hide": true,
           "legendFormat": "",
           "queryType": "range",
           "refId": "A"
@@ -681,7 +681,7 @@
                 "type": "loki",
                 "uid": "loki"
               },
-              "expr": "{from=\"falcosidekick\",priority=~\"$priority\"} |~ \"(?i)$searchpattern\"\n| line_format `{{ if eq .priority \"Emergency\" }} \u274c {{ else if eq .priority \"Alert\" }} \u274c {{ else if eq .priority \"Critical\" }} \u274c {{ else if eq .priority \"Error\" }} \ud83d\udd34 {{ else if eq .priority \"Warning\" }} \ud83d\udfe0 {{ else if eq .priority \"Notice\" }} \ud83d\udfe1 {{ else if eq .priority \"Informational\" }} \ud83d\udd35 {{ else if eq .priority \"Debug\" }} \ud83d\udfe3 {{__line__}} {{else}} \u26aa {{end}} {{__line__}}`",
+              "expr": "{$filter_falco_logs,priority=~\"$priority\"} |~ \"(?i)$searchpattern\"\n| line_format `{{ if eq .priority \"Emergency\" }} \u274c {{ else if eq .priority \"Alert\" }} \u274c {{ else if eq .priority \"Critical\" }} \u274c {{ else if eq .priority \"Error\" }} \ud83d\udd34 {{ else if eq .priority \"Warning\" }} \ud83d\udfe0 {{ else if eq .priority \"Notice\" }} \ud83d\udfe1 {{ else if eq .priority \"Informational\" }} \ud83d\udd35 {{ else if eq .priority \"Debug\" }} \ud83d\udfe3 {{__line__}} {{else}} \u26aa {{end}} {{__line__}}`",
               "queryType": "range",
               "refId": "A"
             }
@@ -720,21 +720,21 @@
       },
       {
         "current": {
-          "text": "from=\"falcosidekick\"",
-          "value": "from=\"falcosidekick\""
+          "text": "rule=~\".+\"",
+          "value": "rule=~\".+\""
         },
-        "description": "LogQL filter to get only Falco logs.",
+        "description": "LogQL stream selector for Falcosidekick Loki labels (rule, source, priority).",
         "hide": 2,
         "includeAll": false,
         "name": "filter_falco_logs",
         "options": [
           {
             "selected": true,
-            "text": "from=\"falcosidekick\"",
-            "value": "from=\"falcosidekick\""
+            "text": "rule=~\".+\"",
+            "value": "rule=~\".+\""
           }
         ],
-        "query": "from=\"falcosidekick\"",
+        "query": "rule=~\".+\"",
         "type": "custom"
       },
       {

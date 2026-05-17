@@ -49,7 +49,7 @@ spec:
       debug: false
       loki:
         hostport: 'http://loki-stack.monitoring.svc.cluster.local:3100'
-        minimumpriority: info
+        minimumpriority: informational
 
       # Falco event forwarding endpoint
       # This is the webhook URL where Falco will send events
