@@ -23,15 +23,14 @@ spec:
         limits:
           cpu: 200m
           memory: 256Mi
-
-    prometheusConfigReloader:
-      resources:
-        requests:
-          cpu: 10m
-          memory: 32Mi
-        limits:
-          cpu: 50m
-          memory: 64Mi
+      prometheusConfigReloader:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 50m
+            memory: 64Mi
 
     # Homelab Grafana runs in loki-stack (monitoring); only deploy metrics stack here.
     grafana:
