@@ -11,7 +11,7 @@ metadata:
     policies.kyverno.io/description: >-
       This policy ensures that all pods have proper security contexts defined. This helps enforce security best practices and prevent privilege escalation.
 spec:
-  validationFailureAction: audit
+  validationFailureAction: Audit
   background: true
   rules:
     - name: check-security-context
@@ -20,6 +20,13 @@ spec:
           - resources:
               kinds:
                 - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
       validate:
         message: 'Security context is required for all containers'
         pattern:
@@ -28,6 +35,8 @@ spec:
               runAsNonRoot: true
               runAsUser: '?*'
               fsGroup: '?*'
+              seccompProfile:
+                type: RuntimeDefault
             containers:
               - securityContext:
                   allowPrivilegeEscalation: false
@@ -37,3 +46,5 @@ spec:
                   capabilities:
                     drop:
                       - ALL
+                  seccompProfile:
+                    type: RuntimeDefault

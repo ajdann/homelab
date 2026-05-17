@@ -9,23 +9,26 @@ metadata:
     kyverno.io/kubernetes-version: '1.23'
     policies.kyverno.io/subject: GitRepository
     policies.kyverno.io/description: >-
-      Ensures that Git repositories used for Flux deployments in a cluster originate from a specific, trusted organization. Prevents the use of untrusted or potentially risky Git repositories. Protects the integrity and security of Flux deployments.
+      Ensures Flux GitRepository sources in flux-system point at the homelab
+      GitHub org. Audit only.
 spec:
   validationFailureAction: Audit
+  background: true
   rules:
-    - name: github-repositories-only
+    - name: homelab-github-repositories-only
       match:
         any:
           - resources:
               kinds:
                 - GitRepository
-      exclude:
-        any:
-          - resources:
               namespaces:
                 - flux-system
       validate:
-        message: .spec.url must be from a repository within the organisation X
-        pattern:
-          spec:
-            url: https://github.com/fluxcd/?* | ssh://git@github.com:fluxcd/?*
+        message: >-
+          GitRepository spec.url must be a repository under github.com/ajdann
+          (HTTPS or SSH).
+        anyPattern:
+          - spec:
+              url: 'https://github.com/ajdann/?*'
+          - spec:
+              url: 'ssh://git@github.com/ajdann/?*'

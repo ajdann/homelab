@@ -7,24 +7,36 @@ metadata:
     policies.kyverno.io/title: Require Labels
     policies.kyverno.io/category: Best Practices
     policies.kyverno.io/severity: low
-    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/subject: Pod, Deployment, StatefulSet, DaemonSet, Job, CronJob
     policies.kyverno.io/description: >-
-      This policy ensures that all pods have required labels for better organization and management of resources.
+      Requires the standard app.kubernetes.io/name label on workloads
+      (homelab convention). Audit only — fix violations in Git over time.
 spec:
-  validationFailureAction: audit
+  validationFailureAction: Audit
   background: true
   rules:
-    - name: check-labels
+    - name: check-kubernetes-recommended-labels
       match:
         any:
           - resources:
               kinds:
                 - Pod
+                - Deployment
+                - StatefulSet
+                - DaemonSet
+                - Job
+                - CronJob
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
       validate:
-        message: 'Required labels are missing'
+        message: >-
+          Required label app.kubernetes.io/name is missing (see homelab AGENTS.md).
         pattern:
           metadata:
             labels:
-              app: '?*'
-              environment: '?*'
-              team: '?*'
+              app.kubernetes.io/name: '?*'
