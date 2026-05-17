@@ -1,0 +1,28 @@
+Homelab
+Copyright (c) 2026 Ajdin
+
+This project is licensed under the MIT License. See LICENSE.
+
+Third-party components
+----------------------
+
+The following material is included or referenced in this repository and
+remains under its original license. See each component's upstream project for
+full terms.
+
+Grafana dashboards (vendored under kubernetes/infrastructure/loki-stack/base/dashboards/)
+  - Kubernetes / Views / Global — derived from Grafana.com dashboard 15757 (dotdc)
+  - Node Exporter Full — Grafana.com dashboard 1860
+  - Falco Loki — Grafana.com dashboard 17319
+
+Grafana dashboards (downloaded at deploy time via Helm gnetId; not stored in git)
+  - Loki / Promtail — Grafana.com dashboard 13639
+  - Loki Kubernetes Logs — Grafana.com dashboard 15141
+
+Wazuh Kubernetes manifests (kubernetes/infrastructure/wazuh/)
+  - Upstream Wazuh Kubernetes repository; files retain GPL-2.0 headers from the
+    Free Software Foundation. This repository's MIT license applies only to
+    original work; those files are governed by GPL-2.0.
+
+Other dependencies (Helm charts, container images, Ansible roles) are not
+vendored here; their licenses apply when you install or run them.

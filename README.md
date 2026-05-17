@@ -344,3 +344,7 @@ The high availability setup is based on a floating virtual IP (VIP) address that
 8.  **Switch Update:** The network switch updates its MAC address table again, and all traffic for the virtual IP is sent to the new MASTER.
 
 This entire process happens automatically and very quickly, ensuring a seamless failover from the perspective of the clients accessing the Kubernetes API.
+
+## License
+
+This repository is licensed under the [MIT License](LICENSE). See [NOTICE](NOTICE) for third-party components (Grafana dashboards, Wazuh manifests, and similar).
