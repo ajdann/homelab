@@ -89,10 +89,10 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "continuous-GrYlRd"
+            "mode": "thresholds"
           },
           "mappings": [],
-          "max": 1,
+          "max": 100,
           "min": 0,
           "thresholds": {
             "mode": "absolute",
@@ -102,12 +102,16 @@
                 "value": null
               },
               {
+                "color": "yellow",
+                "value": 70
+              },
+              {
                 "color": "red",
-                "value": 80
+                "value": 90
               }
             ]
           },
-          "unit": "percentunit"
+          "unit": "percent"
         },
         "overrides": []
       },
@@ -119,11 +123,9 @@
       },
       "id": 77,
       "options": {
-        "displayMode": "lcd",
-        "maxVizHeight": 300,
-        "minVizHeight": 10,
-        "minVizWidth": 0,
-        "namePlacement": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
         "orientation": "horizontal",
         "reduceOptions": {
           "calcs": [
@@ -132,11 +134,10 @@
           "fields": "",
           "values": false
         },
-        "showUnfilled": true,
-        "sizing": "auto",
-        "valueMode": "color"
+        "textMode": "value_and_name",
+        "wideLayout": true
       },
-      "pluginVersion": "11.2.0",
+      "pluginVersion": "11.3.0",
       "targets": [
         {
           "datasource": {
@@ -144,12 +145,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "exemplar": true,
-          "expr": "sum(rate(node_cpu_seconds_total{mode!~\"idle|iowait|steal\", cluster=\"homelab\"}[$__rate_interval])) / sum(machine_cpu_cores{cluster=\"homelab\"})",
-          "interval": "",
+          "expr": "100 * sum(rate(node_cpu_seconds_total{mode!~\"idle|iowait|steal\", cluster=\"homelab\"}[5m])) / sum(machine_cpu_cores{cluster=\"homelab\"})",
+          "instant": true,
           "legendFormat": "Real",
-          "range": true,
-          "refId": "Real"
+          "range": false,
+          "refId": "A"
         },
         {
           "datasource": {
@@ -157,11 +157,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(kube_pod_container_resource_requests{resource=\"cpu\", cluster=\"homelab\"}) / sum(machine_cpu_cores{cluster=\"homelab\"})",
+          "expr": "100 * sum(kube_pod_container_resource_requests{resource=\"cpu\", cluster=\"homelab\"}) / sum(machine_cpu_cores{cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Requests",
-          "range": true,
-          "refId": "Requests"
+          "range": false,
+          "refId": "B"
         },
         {
           "datasource": {
@@ -169,16 +170,17 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(kube_pod_container_resource_limits{resource=\"cpu\", cluster=\"homelab\"}) / sum(machine_cpu_cores{cluster=\"homelab\"})",
+          "expr": "100 * sum(kube_pod_container_resource_limits{resource=\"cpu\", cluster=\"homelab\"}) / sum(machine_cpu_cores{cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Limits",
-          "range": true,
-          "refId": "Limits"
+          "range": false,
+          "refId": "C"
         }
       ],
-      "title": "Global CPU  Usage",
+      "title": "Global CPU Usage",
       "transformations": [],
-      "type": "bargauge"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -188,26 +190,30 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "continuous-GrYlRd"
+            "mode": "thresholds"
           },
-          "decimals": 2,
+          "decimals": 1,
           "mappings": [],
-          "max": 1,
+          "max": 100,
           "min": 0,
           "thresholds": {
-            "mode": "percentage",
+            "mode": "absolute",
             "steps": [
               {
                 "color": "green",
                 "value": null
               },
               {
+                "color": "yellow",
+                "value": 70
+              },
+              {
                 "color": "red",
-                "value": 80
+                "value": 90
               }
             ]
           },
-          "unit": "percentunit"
+          "unit": "percent"
         },
         "overrides": []
       },
@@ -219,11 +225,9 @@
       },
       "id": 78,
       "options": {
-        "displayMode": "lcd",
-        "maxVizHeight": 300,
-        "minVizHeight": 10,
-        "minVizWidth": 0,
-        "namePlacement": "auto",
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
         "orientation": "horizontal",
         "reduceOptions": {
           "calcs": [
@@ -232,12 +236,10 @@
           "fields": "",
           "values": false
         },
-        "showUnfilled": true,
-        "sizing": "auto",
-        "text": {},
-        "valueMode": "color"
+        "textMode": "value_and_name",
+        "wideLayout": true
       },
-      "pluginVersion": "11.2.0",
+      "pluginVersion": "11.3.0",
       "targets": [
         {
           "datasource": {
@@ -245,13 +247,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "exemplar": true,
-          "expr": "sum(node_memory_MemTotal_bytes{cluster=\"homelab\"} - node_memory_MemAvailable_bytes{cluster=\"homelab\"}) / sum(node_memory_MemTotal_bytes{cluster=\"homelab\"})",
+          "expr": "100 * sum(node_memory_MemTotal_bytes{cluster=\"homelab\"} - node_memory_MemAvailable_bytes{cluster=\"homelab\"}) / sum(node_memory_MemTotal_bytes{cluster=\"homelab\"})",
           "hide": false,
-          "interval": "",
+          "instant": true,
           "legendFormat": "Real",
-          "range": true,
-          "refId": "Real"
+          "range": false,
+          "refId": "A"
         },
         {
           "datasource": {
@@ -259,11 +260,12 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(kube_pod_container_resource_requests{resource=\"memory\", cluster=\"homelab\"}) / sum(machine_memory_bytes{cluster=\"homelab\"})",
+          "expr": "100 * sum(kube_pod_container_resource_requests{resource=\"memory\", cluster=\"homelab\"}) / sum(machine_memory_bytes{cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Requests",
-          "range": true,
-          "refId": "Requests"
+          "range": false,
+          "refId": "B"
         },
         {
           "datasource": {
@@ -271,16 +273,17 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "sum(kube_pod_container_resource_limits{resource=\"memory\", cluster=\"homelab\"}) / sum(machine_memory_bytes{cluster=\"homelab\"})",
+          "expr": "100 * sum(kube_pod_container_resource_limits{resource=\"memory\", cluster=\"homelab\"}) / sum(machine_memory_bytes{cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Limits",
-          "range": true,
-          "refId": "Limits"
+          "range": false,
+          "refId": "C"
         }
       ],
       "title": "Global RAM Usage",
       "transformations": [],
-      "type": "bargauge"
+      "type": "stat"
     },
     {
       "datasource": {
@@ -3360,6 +3363,6 @@
   "timezone": "",
   "title": "Kubernetes / Views / Global (homelab)",
   "uid": "homelab-k8s-global",
-  "version": 43,
+  "version": 44,
   "weekStart": ""
 }
