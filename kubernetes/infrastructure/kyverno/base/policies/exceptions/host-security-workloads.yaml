@@ -1,6 +1,6 @@
 ---
 # Workloads that cannot meet strict pod/security policies without breaking function.
-# Audit exemptions only — documented in policies/KURED_EXEMPTIONS.md (kured) and inline below.
+# Documented in ../EXEMPTIONS.md
 apiVersion: kyverno.io/v2
 kind: PolicyException
 metadata:
@@ -11,12 +11,18 @@ spec:
     - policyName: require-security-context
       ruleNames:
         - check-security-context
+        - autogen-check-security-context
+        - autogen-cronjob-check-security-context
     - policyName: prevent-privileged-containers
       ruleNames:
         - check-privileged
+        - autogen-check-privileged
+        - autogen-cronjob-check-privileged
     - policyName: podsecurity-subrule-baseline
       ruleNames:
         - baseline
+        - autogen-baseline
+        - autogen-cronjob-baseline
   match:
     any:
       - resources:
@@ -29,3 +35,4 @@ spec:
           names:
             - '*promtail*'
             - '*grafana*'
+            - '*loki*'
