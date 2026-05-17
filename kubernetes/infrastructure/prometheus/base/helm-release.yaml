@@ -16,6 +16,22 @@ spec:
         namespace: prometheus
   values:
     prometheusOperator:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        privileged: false
+        runAsNonRoot: true
+        runAsUser: 65534
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
       resources:
         requests:
           cpu: 50m
@@ -38,6 +54,22 @@ spec:
 
     # dotdc Kubernetes dashboards (gnetId 15757) filter on label_values(..., cluster).
     kube-state-metrics:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        privileged: false
+        runAsNonRoot: true
+        runAsUser: 65534
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
       resources:
         requests:
           memory: 64Mi
@@ -96,6 +128,12 @@ spec:
           limits:
             memory: 1Gi
             cpu: 400m
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          fsGroup: 2000
+          seccompProfile:
+            type: RuntimeDefault
         storageSpec:
           volumeClaimTemplate:
             spec:

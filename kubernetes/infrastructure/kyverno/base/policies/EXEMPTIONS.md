@@ -37,6 +37,14 @@ These namespaces are excluded on most workload policies:
 |--------|--------|
 | **`tailscale`** | Operator-managed Deployments/StatefulSets (proxies, nameserver) do not carry `app.kubernetes.io/name`; labelling is not practical on dynamically named `ts-*` workloads. Flux controllers are labelled via `fluxInstance.yaml` patches instead. |
 
+### `require-security-context` and `prevent-privileged-containers`
+
+| Target | Reason |
+|--------|--------|
+| **`tailscale`** | Operator-managed proxy pods; hardening is owned by Tailscale chart/ProxyClass, not homelab manifests |
+| **`flux-system`** | Flux controllers installed by Flux Operator (`FluxInstance`); patching every controller Deployment is high churn for audit-only |
+| **`kyverno`** | Policy engine auditing its own admission stack creates self-referential noise |
+
 ### `prevent-privileged-containers` and `podsecurity-subrule-baseline`
 
 | Target | Reason |
@@ -68,10 +76,14 @@ Kyverno generates **autogen** rules for controllers (Deployment, StatefulSet, Cr
 | Match | Policies exempted | Reason |
 |-------|-------------------|--------|
 | Namespace **`falco`** (all workloads) | security-context, privileged, PSS baseline | Falco/Falcoctl needs kernel visibility, host paths, and privileged eBPF drivers — intentional for runtime security monitoring |
+| Namespace **`falcosidekick`** (all workloads) | same | Event forwarder; chart hardening added in Git but namespace kept exempt for parity with Falco stack |
 | Namespace **`kube-bench`** (all workloads) | same | CIS benchmark runner mounts host paths and runs as root to read node config — required for the test Job/CronJob |
-| Namespace **`monitoring`**, names **`*promtail*`**, **`*grafana*`**, **`*loki*`** | same | Promtail: root + host log mounts. Grafana/Loki stack: chart defaults and init containers that do not meet strict hardening without breaking dashboards/logs |
+| Namespace **`monitoring`** (all workloads) | same | Loki stack / Promtail / Grafana: host logs, init containers, writable roots — not practical to harden to homelab strict policy |
+| Namespace **`prometheus`**, names **`*node-exporter*`** | same | DaemonSet needs host paths and elevated caps for node metrics |
 
-**Not exempted in Git (fix in chart instead):** Homepage, Authentik, Prometheus, etc. — those should converge on chart `securityContext` over time.
+**Policy note:** `require-security-context` no longer requires `readOnlyRootFilesystem` (aligned with AGENTS.md — writable roots allowed for DBs/Grafana).
+
+**Hardened in Git (chart values):** Homepage, Reloader, Headlamp, Policy Reporter, Authentik (server/worker/Postgres), Prometheus operator/kube-state-metrics, Falcosidekick container context.
 
 ---
 

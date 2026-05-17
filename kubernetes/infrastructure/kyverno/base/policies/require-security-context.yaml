@@ -9,7 +9,8 @@ metadata:
     policies.kyverno.io/severity: high
     policies.kyverno.io/subject: Pod
     policies.kyverno.io/description: >-
-      This policy ensures that all pods have proper security contexts defined. This helps enforce security best practices and prevent privilege escalation.
+      Enforces homelab pod/container securityContext (non-root, seccomp, dropped caps).
+      readOnlyRootFilesystem is not required — many charts need writable roots (Grafana, DBs).
 spec:
   validationFailureAction: Audit
   background: true
@@ -27,6 +28,10 @@ spec:
                 - kube-system
                 - kube-public
                 - kube-node-lease
+                # Operator / GitOps machinery — see EXEMPTIONS.md
+                - tailscale
+                - flux-system
+                - kyverno
       validate:
         message: 'Security context is required for all containers'
         pattern:
@@ -40,7 +45,16 @@ spec:
             containers:
               - securityContext:
                   allowPrivilegeEscalation: false
-                  readOnlyRootFilesystem: true
+                  runAsNonRoot: true
+                  runAsUser: '?*'
+                  capabilities:
+                    drop:
+                      - ALL
+                  seccompProfile:
+                    type: RuntimeDefault
+            =(initContainers):
+              - securityContext:
+                  allowPrivilegeEscalation: false
                   runAsNonRoot: true
                   runAsUser: '?*'
                   capabilities:

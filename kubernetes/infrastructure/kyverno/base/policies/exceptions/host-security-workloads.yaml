@@ -28,11 +28,11 @@ spec:
       - resources:
           namespaces:
             - falco
+            - falcosidekick
             - kube-bench
+            - monitoring
       - resources:
           namespaces:
-            - monitoring
+            - prometheus
           names:
-            - '*promtail*'
-            - '*grafana*'
-            - '*loki*'
+            - '*node-exporter*'
