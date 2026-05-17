@@ -303,16 +303,16 @@ grafana:
 
 ### Grafana Dashboards
 
-Dashboards are provisioned via GitOps in `helm-release.yaml` using [Grafana.com IDs](https://grafana.com/grafana/dashboards) (`gnetId`). The Grafana Helm chart downloads them on deploy.
+Dashboards are provisioned via GitOps:
 
-| Dashboard | gnetId | Datasource |
+| Dashboard | Source | Datasource |
 |-----------|--------|------------|
-| Kubernetes / Views / Global | 15757 | Prometheus |
-| Node Exporter Full | 1860 | Prometheus |
-| Loki / Promtail | 13639 | Loki |
-| Loki Kubernetes Logs | 12559 | Loki |
+| Kubernetes / Views / Global (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
+| Node Exporter Full (homelab) | ConfigMap `loki-stack-grafana-node-exporter-dashboard` | Prometheus |
+| Loki / Promtail | gnetId 13639 | Loki |
+| Loki Kubernetes Logs | gnetId 15141 | Loki |
 
-All provisioned under the Grafana Helm `default` dashboard provider.
+gnetId dashboards use the `default` provider; the homelab K8s Global dashboard uses the `homelab` provider (`dashboards/k8s-views-global.json`).
 
 Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
 

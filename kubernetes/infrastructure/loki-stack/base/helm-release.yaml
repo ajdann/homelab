@@ -179,16 +179,22 @@ spec:
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab
+            - name: homelab-node
+              orgId: 1
+              folder: ''
+              type: file
+              disableDeletion: true
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab-node
 
-      # Homelab K8s Global dashboard (ConfigMap — not passed through download-dashboards sed).
+      # Patched dashboards via ConfigMap (homelab provider). gnetId download sed breaks
+      # modern dashboards that use datasource uid objects (e.g. ${ds_prometheus}).
       dashboardsConfigMaps:
         homelab: loki-stack-grafana-homelab-dashboard
+        homelab-node: loki-stack-grafana-node-exporter-dashboard
       dashboards:
         default:
-          node-exporter:
-            gnetId: 1860
-            revision: 45
-            datasource: Prometheus
           loki-stack:
             gnetId: 13639
             revision: 1

@@ -12,3 +12,8 @@ configMapGenerator:
       - homelab-k8s-global.json=dashboards/k8s-views-global.json
     options:
       disableNameSuffixHash: true
+  - name: loki-stack-grafana-node-exporter-dashboard
+    files:
+      - homelab-node-exporter-full.json=dashboards/node-exporter-full.json
+    options:
+      disableNameSuffixHash: true
