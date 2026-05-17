@@ -15,10 +15,6 @@ spec:
         name: prometheus
         namespace: prometheus
   values:
-    commonLabels:
-      app.kubernetes.io/name: prometheus
-      app.kubernetes.io/part-of: kube-prometheus-stack
-
     prometheusOperator:
       resources:
         requests:
@@ -58,7 +54,14 @@ spec:
             replacement: homelab
 
     prometheus:
+      # Headlamp Prometheus plugin auto-detect (headlamp-k8s/plugins: label headlamp-prometheus=true).
+      service:
+        labels:
+          headlamp-prometheus: "true"
       prometheusSpec:
+        podMetadata:
+          labels:
+            headlamp-prometheus: "true"
         resources:
           requests:
             memory: 512Mi

@@ -15,8 +15,6 @@ spec:
         name: falcosecurity
         namespace: falcosidekick
   values:
-    podLabels:
-      app.kubernetes.io/name: falcosidekick
     replicaCount: 1
 
     # Pod Security Context

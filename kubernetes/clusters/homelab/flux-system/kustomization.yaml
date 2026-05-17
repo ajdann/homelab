@@ -12,7 +12,8 @@ spec:
     kind: GitRepository
     name: homelab-repo
   wait: true
-  timeout: 2m
+  # Helm upgrades (prometheus, loki-stack, authentik) often exceed 2m.
+  timeout: 15m
   postBuild:
     substituteFrom:
       - kind: ConfigMap

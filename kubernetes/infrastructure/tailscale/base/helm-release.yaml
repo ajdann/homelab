@@ -17,8 +17,6 @@ spec:
       interval: 1m
   values:
     operatorConfig:
-      podLabels:
-        app.kubernetes.io/name: tailscale-operator
       # Default chart value; set explicitly so it stays obvious in Git.
       # Tailscale only reuses this exact name if no other machine in the tailnet
       # already uses it (offline nodes still reserve the name → tailscale-operator-1).

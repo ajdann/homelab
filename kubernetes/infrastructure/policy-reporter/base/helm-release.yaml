@@ -16,12 +16,8 @@ spec:
         namespace: policy-reporter
       interval: 1m
   values:
-    podLabels:
-      app.kubernetes.io/name: policy-reporter
     ui:
       enabled: true
-      podLabels:
-        app.kubernetes.io/name: policy-reporter-ui
       resources:
         requests:
           cpu: 50m

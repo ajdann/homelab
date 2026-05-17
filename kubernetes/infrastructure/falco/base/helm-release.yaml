@@ -15,8 +15,6 @@ spec:
         name: falco
         namespace: falco
   values:
-    podLabels:
-      app.kubernetes.io/name: falco
     driver:
       kind: modern_ebpf
     falco:

@@ -21,8 +21,6 @@ spec:
         namespace: kyverno
       interval: 1m
   values:
-    customLabels:
-      app.kubernetes.io/name: kyverno
     features:
       # Homelab: do not block API calls if webhook is unavailable (same as old failurePolicy: Ignore).
       forceFailurePolicyIgnore:
