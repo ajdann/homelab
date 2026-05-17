@@ -170,10 +170,19 @@ spec:
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/default
+            # Separate provider avoids duplicate dashboards-default volume with gnetId downloads.
+            - name: homelab
+              orgId: 1
+              folder: ''
+              type: file
+              disableDeletion: false
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab
 
-      # Homelab K8s Global dashboard via ConfigMap (no Helm sed); gnet dashboards below.
+      # Homelab K8s Global dashboard (ConfigMap — not passed through download-dashboards sed).
       dashboardsConfigMaps:
-        default: loki-stack-grafana-homelab-dashboard
+        homelab: loki-stack-grafana-homelab-dashboard
       dashboards:
         default:
           node-exporter:
