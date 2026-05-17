@@ -309,10 +309,11 @@ Dashboards are provisioned via GitOps:
 |-----------|--------|------------|
 | Kubernetes / Views / Global (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
 | Node Exporter Full (homelab) | ConfigMap `loki-stack-grafana-node-exporter-dashboard` | Prometheus |
+| Falco (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Loki |
 | Loki / Promtail | gnetId 13639 | Loki |
 | Loki Kubernetes Logs | gnetId 15141 | Loki |
 
-gnetId dashboards use the `default` provider; the homelab K8s Global dashboard uses the `homelab` provider (`dashboards/k8s-views-global.json`).
+gnetId dashboards use the `default` provider. Patched homelab dashboards use ConfigMap providers (`homelab`, `homelab-node`). Falco events require **Falco → Falcosidekick → Loki** (see `falcosidekick` Helm values).
 
 Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
 
