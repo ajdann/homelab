@@ -49,13 +49,14 @@ spec:
       error_reporting:
         enabled: true
     server:
-      podSecurityContext:
+      # Chart maps securityContext → pod, containerSecurityContext → container.
+      securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
-      securityContext:
+      containerSecurityContext:
         allowPrivilegeEscalation: false
         privileged: false
         runAsNonRoot: true
@@ -99,13 +100,13 @@ spec:
         hosts:
         - authentik
     worker:
-      podSecurityContext:
+      securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
-      securityContext:
+      containerSecurityContext:
         allowPrivilegeEscalation: false
         privileged: false
         runAsNonRoot: true
