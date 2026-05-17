@@ -14,6 +14,17 @@ spec:
         kind: HelmRepository
         name: grafana
         namespace: monitoring
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              version: v1
+              kind: StatefulSet
+              name: loki-stack
+            patch: |
+              - op: add
+                path: /metadata/labels/app.kubernetes.io~1name
+                value: loki
   values:
     # Loki configuration
     loki:

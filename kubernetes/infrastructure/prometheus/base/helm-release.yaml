@@ -75,6 +75,9 @@ spec:
             replacement: homelab
 
     prometheus:
+      # Propagates to Prometheus CR and StatefulSet (prometheusSpec.labels is pod-only).
+      labels:
+        app.kubernetes.io/name: prometheus
       # Headlamp Prometheus plugin auto-detect (headlamp-k8s/plugins: label headlamp-prometheus=true).
       service:
         labels:
