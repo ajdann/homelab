@@ -1,0 +1,18 @@
+---
+# Tailscale ingress proxies are StatefulSets; ProxyClass resources apply on recreate only.
+# Exempt until proxies are rolled (see scripts/debugging/restart-tailscale-proxies.sh).
+apiVersion: kyverno.io/v2
+kind: PolicyException
+metadata:
+  name: resource-limits-tailscale
+  namespace: kyverno
+spec:
+  exceptions:
+    - policyName: require-resource-limits
+      ruleNames:
+        - check-resource-limits
+  match:
+    any:
+      - resources:
+          namespaces:
+            - tailscale

@@ -26,15 +26,25 @@ spec:
       forceFailurePolicyIgnore:
         enabled: true
 
+    # admissionController needs initContainer + container resources (chart 3.8).
     admissionController:
       replicas: 1
-      resources:
-        limits:
-          cpu: 1000m
-          memory: 512Mi
-        requests:
-          cpu: 100m
-          memory: 128Mi
+      initContainer:
+        resources:
+          limits:
+            cpu: 100m
+            memory: 256Mi
+          requests:
+            cpu: 10m
+            memory: 64Mi
+      container:
+        resources:
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+          requests:
+            cpu: 100m
+            memory: 128Mi
       serviceMonitor:
         enabled: true
 
