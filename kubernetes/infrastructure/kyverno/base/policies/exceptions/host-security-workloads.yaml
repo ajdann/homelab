@@ -1,7 +1,7 @@
 ---
 # Workloads that cannot meet strict pod/security policies without breaking function.
 # Audit exemptions only — documented in policies/KURED_EXEMPTIONS.md (kured) and inline below.
-apiVersion: policies.kyverno.io/v2beta1
+apiVersion: kyverno.io/v2
 kind: PolicyException
 metadata:
   name: host-security-workloads
