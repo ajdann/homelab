@@ -80,8 +80,11 @@ spec:
         labels:
           headlamp-prometheus: "true"
       prometheusSpec:
+        labels:
+          app.kubernetes.io/name: prometheus
         podMetadata:
           labels:
+            app.kubernetes.io/name: prometheus
             headlamp-prometheus: "true"
         resources:
           requests:

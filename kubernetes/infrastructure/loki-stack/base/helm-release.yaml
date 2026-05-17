@@ -19,6 +19,10 @@ spec:
     loki:
       enabled: true
       replicas: 1
+      labels:
+        app.kubernetes.io/name: loki
+      podLabels:
+        app.kubernetes.io/name: loki
 
       # Persistence for Loki
       persistence:

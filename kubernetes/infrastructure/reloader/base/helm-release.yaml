@@ -36,6 +36,8 @@ spec:
       # disruptive and unpredictable. Workloads must opt in by adding the
       # `reloader.stakater.com/auto: "true"` annotation on the pod template.
       deployment:
+        labels:
+          app.kubernetes.io/name: reloader
         resources:
           requests:
             cpu: 10m

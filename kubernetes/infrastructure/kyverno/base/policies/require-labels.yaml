@@ -33,6 +33,8 @@ spec:
                 - kube-system
                 - kube-public
                 - kube-node-lease
+                # Tailscale operator-managed proxies and nameserver.
+                - tailscale
       validate:
         message: >-
           Required label app.kubernetes.io/name is missing (see homelab AGENTS.md).
