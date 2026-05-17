@@ -701,10 +701,10 @@
         },
         "showPercentChange": false,
         "text": {},
-        "textMode": "auto",
+        "textMode": "value_and_name",
         "wideLayout": true
       },
-      "pluginVersion": "11.2.0",
+      "pluginVersion": "11.3.0",
       "targets": [
         {
           "datasource": {
@@ -712,26 +712,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "exemplar": true,
-          "expr": "sum(rate(node_cpu_seconds_total{mode!~\"idle|iowait|steal\", cluster=\"homelab\"}[$__rate_interval]))",
-          "interval": "",
-          "legendFormat": "Real Linux",
-          "range": true,
-          "refId": "Real Linux"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "exemplar": true,
-          "expr": "sum(rate(windows_cpu_time_total{mode!=\"idle\", cluster=\"homelab\"}[$__rate_interval]))",
-          "hide": false,
-          "interval": "",
-          "legendFormat": "Real Windows",
-          "range": true,
-          "refId": "Real Windows"
+          "expr": "sum(rate(node_cpu_seconds_total{mode!~\"idle|iowait|steal\", cluster=\"homelab\"}[5m]))",
+          "instant": true,
+          "legendFormat": "Real",
+          "range": false,
+          "refId": "A"
         },
         {
           "datasource": {
@@ -741,9 +726,10 @@
           "editorMode": "code",
           "expr": "sum(kube_pod_container_resource_requests{resource=\"cpu\", cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Requests",
-          "range": true,
-          "refId": "Requests"
+          "range": false,
+          "refId": "B"
         },
         {
           "datasource": {
@@ -753,9 +739,10 @@
           "editorMode": "code",
           "expr": "sum(kube_pod_container_resource_limits{resource=\"cpu\", cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Limits",
-          "range": true,
-          "refId": "Limits"
+          "range": false,
+          "refId": "C"
         },
         {
           "datasource": {
@@ -765,52 +752,14 @@
           "editorMode": "code",
           "expr": "sum(machine_cpu_cores{cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Total",
-          "range": true,
-          "refId": "Total"
+          "range": false,
+          "refId": "D"
         }
       ],
       "title": "CPU Usage",
-      "transformations": [
-        {
-          "id": "calculateField",
-          "options": {
-            "alias": "Real",
-            "mode": "reduceRow",
-            "reduce": {
-              "include": [
-                "Real Linux",
-                "Real Windows"
-              ],
-              "reducer": "sum"
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Real Linux": true,
-              "Real Windows": true,
-              "Time": true,
-              "Total Linux": true,
-              "Total Windows": true
-            },
-            "indexByName": {
-              "Limits": 5,
-              "Real": 3,
-              "Real Linux": 1,
-              "Real Windows": 2,
-              "Requests": 4,
-              "Time": 0,
-              "Total": 8,
-              "Total Linux": 6,
-              "Total Windows": 7
-            },
-            "renameByName": {}
-          }
-        }
-      ],
+      "transformations": [],
       "type": "stat"
     },
     {
@@ -857,10 +806,10 @@
         },
         "showPercentChange": false,
         "text": {},
-        "textMode": "auto",
+        "textMode": "value_and_name",
         "wideLayout": true
       },
-      "pluginVersion": "11.2.0",
+      "pluginVersion": "11.3.0",
       "targets": [
         {
           "datasource": {
@@ -868,26 +817,11 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "exemplar": true,
           "expr": "sum(node_memory_MemTotal_bytes{cluster=\"homelab\"} - node_memory_MemAvailable_bytes{cluster=\"homelab\"})",
-          "interval": "",
-          "legendFormat": "Real Linux",
-          "range": true,
-          "refId": "Real Linux"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "editorMode": "code",
-          "exemplar": true,
-          "expr": "sum(windows_os_visible_memory_bytes{cluster=\"homelab\"} - windows_memory_available_bytes{cluster=\"homelab\"} - windows_memory_cache_bytes{cluster=\"homelab\"})",
-          "hide": false,
-          "interval": "",
-          "legendFormat": "Real Windows",
-          "range": true,
-          "refId": "Real Windows"
+          "instant": true,
+          "legendFormat": "Real",
+          "range": false,
+          "refId": "A"
         },
         {
           "datasource": {
@@ -897,9 +831,10 @@
           "editorMode": "code",
           "expr": "sum(kube_pod_container_resource_requests{resource=\"memory\", cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Requests",
-          "range": true,
-          "refId": "Requests"
+          "range": false,
+          "refId": "B"
         },
         {
           "datasource": {
@@ -909,9 +844,10 @@
           "editorMode": "code",
           "expr": "sum(kube_pod_container_resource_limits{resource=\"memory\", cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Limits",
-          "range": true,
-          "refId": "Limits"
+          "range": false,
+          "refId": "C"
         },
         {
           "datasource": {
@@ -921,49 +857,14 @@
           "editorMode": "code",
           "expr": "sum(machine_memory_bytes{cluster=\"homelab\"})",
           "hide": false,
+          "instant": true,
           "legendFormat": "Total",
-          "range": true,
-          "refId": "Total"
+          "range": false,
+          "refId": "D"
         }
       ],
       "title": "RAM Usage",
-      "transformations": [
-        {
-          "id": "calculateField",
-          "options": {
-            "alias": "Real",
-            "mode": "reduceRow",
-            "reduce": {
-              "include": [
-                "Real Linux",
-                "Real Windows"
-              ],
-              "reducer": "mean"
-            }
-          }
-        },
-        {
-          "id": "organize",
-          "options": {
-            "excludeByName": {
-              "Real Linux": true,
-              "Real Windows": true,
-              "Time": true
-            },
-            "includeByName": {},
-            "indexByName": {
-              "Limits": 5,
-              "Real": 3,
-              "Real Linux": 1,
-              "Real Windows": 2,
-              "Requests": 4,
-              "Time": 0,
-              "Total": 6
-            },
-            "renameByName": {}
-          }
-        }
-      ],
+      "transformations": [],
       "type": "stat"
     },
     {
