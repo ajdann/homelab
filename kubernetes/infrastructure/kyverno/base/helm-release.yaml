@@ -25,6 +25,9 @@ spec:
       # Homelab: do not block API calls if webhook is unavailable (same as old failurePolicy: Ignore).
       forceFailurePolicyIgnore:
         enabled: true
+      policyExceptions:
+        enabled: true
+        namespace: '*'
 
     # admissionController needs initContainer + container resources (chart 3.8).
     admissionController:
