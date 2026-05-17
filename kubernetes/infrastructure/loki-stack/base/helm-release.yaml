@@ -140,16 +140,6 @@ spec:
             cpu: 200m
             memory: 128Mi
 
-      sidecar:
-        datasources:
-          resources:
-            requests:
-              cpu: 10m
-              memory: 32Mi
-            limits:
-              cpu: 50m
-              memory: 64Mi
-
       # Persistence for Grafana
       persistence:
         enabled: true
@@ -285,6 +275,14 @@ spec:
       # If enabled, it replaces dashboard providers and only watches /tmp/dashboards,
       # so files under /var/lib/grafana/dashboards/default are never loaded.
       sidecar:
+        datasources:
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 50m
+              memory: 64Mi
         dashboards:
           enabled: false
 

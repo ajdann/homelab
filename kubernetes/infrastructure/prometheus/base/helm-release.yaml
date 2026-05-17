@@ -33,6 +33,11 @@ spec:
           cpu: 50m
           memory: 64Mi
 
+    # Homelab Grafana runs in loki-stack (monitoring); only deploy metrics stack here.
+    grafana:
+      enabled: false
+
+    # dotdc Kubernetes dashboards (gnetId 15757) filter on label_values(..., cluster).
     kube-state-metrics:
       resources:
         requests:
@@ -41,6 +46,11 @@ spec:
         limits:
           memory: 128Mi
           cpu: 50m
+      prometheus:
+        monitor:
+          metricRelabelings:
+            - targetLabel: cluster
+              replacement: homelab
 
     prometheus-node-exporter:
       resources:
@@ -50,21 +60,6 @@ spec:
         limits:
           memory: 100Mi
           cpu: 50m
-
-    # Homelab Grafana runs in loki-stack (monitoring); only deploy metrics stack here.
-    grafana:
-      enabled: false
-
-    # dotdc Kubernetes dashboards (gnetId 15757) filter on label_values(..., cluster).
-    kube-state-metrics:
-      # customLabels only affects KSM pod labels; metricRelabelings adds cluster on scraped series.
-      prometheus:
-        monitor:
-          metricRelabelings:
-            - targetLabel: cluster
-              replacement: homelab
-
-    prometheus-node-exporter:
       prometheus:
         monitor:
           relabelings:
