@@ -5,6 +5,7 @@ metadata:
   name: headlamp
   namespace: headlamp
   annotations:
+    tailscale.com/proxy-class: homelab
     tailscale.com/tags: tag:k8s-operator
     # Match Authentik ingress: cluster pods hitting MagicDNS can use this path; also aligns operator behavior.
     tailscale.com/experimental-forward-cluster-traffic-via-ingress: 'true'

@@ -1,0 +1,25 @@
+---
+# Cluster-scoped; lives outside namespace-transformed base (see cluster/kustomization.yaml).
+apiVersion: tailscale.com/v1alpha1
+kind: ProxyClass
+metadata:
+  name: homelab
+spec:
+  statefulSet:
+    pod:
+      tailscaleInitContainer:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 64Mi
+      tailscaleContainer:
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi

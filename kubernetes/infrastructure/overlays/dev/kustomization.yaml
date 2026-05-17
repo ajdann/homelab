@@ -4,6 +4,7 @@ kind: Kustomization
 resources:
 # --- Core Infrastructure ---
 - ../../tailscale/overlays/dev
+- ../../tailscale/cluster
 - ../../reloader/overlays/dev
 - ../../headlamp/overlays/dev
 # - ../../kured/overlays/dev

@@ -59,6 +59,7 @@ spec:
           memory: 1Gi
       ingress:
         annotations:
+          tailscale.com/proxy-class: homelab
           tailscale.com/tags: tag:k8s-operator
           # Allow cluster pods to reach this Ingress via MagicDNS (OIDC discovery, callbacks).
           tailscale.com/experimental-forward-cluster-traffic-via-ingress: 'true'

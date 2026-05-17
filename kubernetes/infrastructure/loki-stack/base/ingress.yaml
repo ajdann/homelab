@@ -5,6 +5,7 @@ metadata:
   name: grafana-ingress
   namespace: monitoring
   annotations:
+    tailscale.com/proxy-class: homelab
     tailscale.com/tags: tag:k8s-operator
     gethomepage.dev/enabled: 'true'
     gethomepage.dev/name: 'Grafana'
