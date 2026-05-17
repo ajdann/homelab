@@ -19,6 +19,8 @@ spec:
     loki:
       enabled: true
       replicas: 1
+      podLabels:
+        app.kubernetes.io/name: loki
 
       # Persistence for Loki
       persistence:
@@ -59,6 +61,8 @@ spec:
     # Promtail configuration - log collector
     promtail:
       enabled: true
+      podLabels:
+        app.kubernetes.io/name: promtail
 
       # Security context
       podSecurityContext:
@@ -89,6 +93,8 @@ spec:
     grafana:
       enabled: true
       replicas: 1
+      podLabels:
+        app.kubernetes.io/name: grafana
 
       # Pin Grafana to latest version
       image:

@@ -17,6 +17,8 @@ spec:
       interval: 1m
   values:
     fullnameOverride: headlamp
+    podLabels:
+      app.kubernetes.io/name: headlamp
     config:
       inCluster: true
       # OIDC via Authentik (Secret headlamp-oidc). Upstream Headlamp still shows "Use a token" on the login screen;

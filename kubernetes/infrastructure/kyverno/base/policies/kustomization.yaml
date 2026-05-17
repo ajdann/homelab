@@ -14,6 +14,7 @@ resources:
   - detect-non-flux-objects.yaml
   - verify-flux-git-repositories.yaml
   - verify-flux-images.yaml
+  - exceptions
   # Disabled — mutates workloads (not audit-only)
   # - auto-add-security-context.yaml
   # Disabled — checks a namespace label, not a NetworkPolicy resource

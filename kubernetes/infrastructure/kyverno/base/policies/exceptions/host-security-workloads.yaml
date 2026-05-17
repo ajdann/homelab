@@ -1,0 +1,31 @@
+---
+# Workloads that cannot meet strict pod/security policies without breaking function.
+# Audit exemptions only — documented in policies/KURED_EXEMPTIONS.md (kured) and inline below.
+apiVersion: policies.kyverno.io/v2beta1
+kind: PolicyException
+metadata:
+  name: host-security-workloads
+  namespace: kyverno
+spec:
+  exceptions:
+    - policyName: require-security-context
+      ruleNames:
+        - check-security-context
+    - policyName: prevent-privileged-containers
+      ruleNames:
+        - check-privileged
+    - policyName: podsecurity-subrule-baseline
+      ruleNames:
+        - baseline
+  match:
+    any:
+      - resources:
+          namespaces:
+            - falco
+            - kube-bench
+      - resources:
+          namespaces:
+            - monitoring
+          names:
+            - '*promtail*'
+            - '*grafana*'

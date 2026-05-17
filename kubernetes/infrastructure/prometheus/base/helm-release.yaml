@@ -15,6 +15,19 @@ spec:
         name: prometheus
         namespace: prometheus
   values:
+    commonLabels:
+      app.kubernetes.io/name: prometheus
+      app.kubernetes.io/part-of: kube-prometheus-stack
+
+    prometheusOperator:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+
     # Homelab Grafana runs in loki-stack (monitoring); only deploy metrics stack here.
     grafana:
       enabled: false
