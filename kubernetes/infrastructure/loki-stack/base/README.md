@@ -319,7 +319,7 @@ Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datas
 
 #### Node Exporter Full — panels showing “No data”
 
-1. **Dashboard variables (top of page):** Defaults are baked in for Vagrant (`job=node-exporter`, `instance=10.0.2.15:9100`). On a **cloud VM**, open **Instance** and pick the value from the dropdown (your node IP:9100). If Job is empty, Prometheus is not scraping node-exporter.
+1. **Dashboard variables (top of page):** Set **Job** to `node-exporter` and **Instance** to **All** or your node (`IP:9100`). Top gauges use a **5m** rate window (not `$__rate_interval`) so instant panels work with the default 30s Prometheus scrape interval.
 2. **Collectors:** Configured in `prometheus/base/helm-release.yaml`: `pressure` (PSI), `processes`, `interrupts`, `tcpstat`, `systemd` (+ `/run/systemd/private` mount and `--path.rootfs=/host/root`). Reconcile the Prometheus HelmRelease after changing.
 3. **PSI panels:** Need Linux 4.20+ with PSI (`/proc/pressure/` on the node). Enabled via `--collector.pressure` (also on by default in node_exporter).
 4. **Quick checks in Grafana → Explore (Prometheus):**
