@@ -15466,27 +15466,41 @@
         "hide": 2
       },
       {
-        "current": {},
+        "current": {
+          "selected": true,
+          "text": "node-exporter",
+          "value": "node-exporter"
+        },
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "",
+        "definition": "label_values(node_uname_info, job)",
         "includeAll": false,
         "label": "Job",
         "name": "job",
-        "options": [],
+        "options": [
+          {
+            "selected": true,
+            "text": "node-exporter",
+            "value": "node-exporter"
+          }
+        ],
         "query": {
           "query": "label_values(node_uname_info, job)",
           "refId": "Prometheus-job-Variable-Query"
         },
-        "refresh": 1,
+        "refresh": 2,
         "regex": "",
         "sort": 1,
         "type": "query"
       },
       {
-        "current": {},
+        "current": {
+          "selected": true,
+          "text": "k3s-master-1",
+          "value": "k3s-master-1"
+        },
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
@@ -15495,32 +15509,49 @@
         "includeAll": false,
         "label": "Nodename",
         "name": "nodename",
-        "options": [],
+        "hide": 2,
+        "options": [
+          {
+            "selected": true,
+            "text": "k3s-master-1",
+            "value": "k3s-master-1"
+          }
+        ],
         "query": {
           "query": "label_values(node_uname_info{job=\"$job\"}, nodename)",
           "refId": "Prometheus-nodename-Variable-Query"
         },
-        "refresh": 1,
+        "refresh": 2,
         "regex": "",
         "sort": 1,
         "type": "query"
       },
       {
-        "current": {},
+        "current": {
+          "selected": true,
+          "text": "10.0.2.15:9100",
+          "value": "10.0.2.15:9100"
+        },
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
         },
-        "definition": "label_values(node_uname_info{job=\"$job\", nodename=\"$nodename\"}, instance)",
+        "definition": "label_values(node_uname_info{job=\"$job\"}, instance)",
         "includeAll": false,
         "label": "Instance",
         "name": "node",
-        "options": [],
+        "options": [
+          {
+            "selected": true,
+            "text": "10.0.2.15:9100",
+            "value": "10.0.2.15:9100"
+          }
+        ],
         "query": {
-          "query": "label_values(node_uname_info{job=\"$job\", nodename=\"$nodename\"}, instance)",
+          "query": "label_values(node_uname_info{job=\"$job\"}, instance)",
           "refId": "Prometheus-node-Variable-Query"
         },
-        "refresh": 1,
+        "refresh": 2,
         "regex": "",
         "sort": 1,
         "type": "query"

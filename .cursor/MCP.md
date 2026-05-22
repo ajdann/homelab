@@ -2,7 +2,7 @@
 
 Cursor loads **only this project’s** MCP config from [`.cursor/mcp.json`](mcp.json). Nothing here goes in global `~/.cursor/mcp.json`.
 
-**kubernetes** and **flux** both read cluster credentials from [`.cursor/mcp.env`](mcp.env) (gitignored) via `envFile`.
+**kubernetes**, **flux**, and **grafana** read secrets from [`.cursor/mcp.env`](mcp.env) (gitignored) via `envFile`.
 
 After editing, reload: **Command Palette → Developer: Reload Window**, then check **Cursor Settings → MCP**.
 
@@ -24,6 +24,47 @@ Do not substitute `secrets/kubeconfig` unless the user explicitly wants direct (
 | **flux** | Flux / Flux Operator GitOps (reconciliations, `FluxInstance`, sources, Kustomizations). Read-only + secret masking. |
 | **github** | Issues, PRs, Actions — matches Flux `dev` branch workflow. |
 | **context7** | Up-to-date docs for Kubernetes, Flux, Ansible, etc. |
+| **grafana** | Dashboards, Prometheus queries, Loki logs (`mcp-grafana`, read-only `--disable-write`) |
+
+## Grafana MCP
+
+Uses the official [mcp-grafana](https://github.com/grafana/mcp-grafana) via **`uvx`** (install [uv](https://docs.astral.sh/uv/getting-started/installation/) — on Windows: `winget install astral-sh.uv`).
+
+### 1. Grafana URL
+
+Homelab Grafana is at **`https://grafana.<TAILSCALE_DOMAIN>`** (same `DOMAIN` as Flux, from `secrets/.env` → `TAILSCALE_DOMAIN`).
+
+Example: if `TAILSCALE_DOMAIN=homelab.ts.net`, set:
+
+```env
+GRAFANA_URL=https://grafana.homelab.ts.net
+```
+
+**Without Tailscale ingress**, port-forward and use localhost:
+
+```bash
+kubectl --kubeconfig secrets/kubeconfig-tailscale port-forward -n monitoring svc/loki-stack-grafana 3000:80
+```
+
+```env
+GRAFANA_URL=http://127.0.0.1:3000
+```
+
+### 2. Service account token
+
+In Grafana UI: **Administration → Service accounts → Add service account** (Viewer or Editor; MCP runs with `--disable-write`).
+
+Create a token (`glsa_...`) and set in `.cursor/mcp.env`:
+
+```env
+GRAFANA_SERVICE_ACCOUNT_TOKEN=glsa_...
+```
+
+Reload Cursor after changing `mcp.env`.
+
+### 3. Verify
+
+Ask the agent: “List Grafana datasources” or “Search dashboards”.
 
 ## Tailscale kubeconfig (kubernetes + flux)
 
@@ -87,7 +128,8 @@ KUBECONFIG=D:/work/homelab/secrets/kubeconfig
 ## Other prerequisites
 
 1. **Node.js** — `npx` for kubernetes, github, context7.
-2. **flux-operator-mcp** — binary under `.cursor/bin/` (see below).
+2. **uv** — `uvx` for grafana (`winget install astral-sh.uv`).
+3. **flux-operator-mcp** — binary under `.cursor/bin/` (see below).
 
 ## Install `flux-operator-mcp` (Windows)
 
@@ -120,6 +162,8 @@ Restart Cursor. Scopes: `repo`, `read:org` if needed.
 | MCP uses wrong cluster | Check `.cursor/mcp.env` `KUBECONFIG` path; reload window |
 | Works in terminal, not MCP | MCP reads `mcp.env`, not your shell — align paths |
 | Flux MCP not found | Install `.cursor/bin/flux-operator-mcp.exe` |
+| Grafana MCP failed | Install `uv`; set `GRAFANA_URL` + `GRAFANA_SERVICE_ACCOUNT_TOKEN` in `mcp.env` |
+| Grafana 401 / connection | Token scopes; URL reachable on tailnet; try port-forward URL |
 
 ## Optional: Ansible MCP
 

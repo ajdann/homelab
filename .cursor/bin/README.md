@@ -18,3 +18,7 @@ Then update `.cursor/mcp.json` `flux.command` if needed:
 - Linux/macOS: `${workspaceFolder}/.cursor/bin/flux-operator-mcp`
 
 Or install to system `PATH` and set `"command": "flux-operator-mcp"`.
+
+## mcp-grafana (optional)
+
+Grafana MCP normally runs via **`uvx mcp-grafana`** (see `.cursor/MCP.md`). If you prefer a binary, download from [mcp-grafana releases](https://github.com/grafana/mcp-grafana/releases) and change `mcp.json` `grafana.command` to the full path, with `args`: `["--disable-write"]`.
