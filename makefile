@@ -146,6 +146,18 @@ bootstrap:                                                 ## Bootstrap cloud VM
 healthcheck:                                               ## Run healthcheck on cloud VM
 	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_CLOUD) $(PLAYBOOK_DIR)/k8s-healthcheck.yaml
 
+# ── Developer (kubeconfig / MCP) ─────────────────────
+
+.PHONY: kubeconfig-tailscale
+
+kubeconfig-tailscale:                                      ## Write secrets/kubeconfig-tailscale (Tailscale API proxy)
+	@mkdir -p secrets
+ifeq ($(OS),Windows_NT)
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/kubeconfig-tailscale.ps1
+else
+	bash scripts/kubeconfig-tailscale.sh
+endif
+
 # ── Help ──────────────────────────────────────────────
 
 .PHONY: help
@@ -174,6 +186,9 @@ help:
 	@echo "  \033[36mCLOUD VM\033[0m  (requires secrets/ dir)"
 	@echo "    make bootstrap             Bootstrap cloud VM (K3s + Flux)"
 	@echo "    make healthcheck           Run healthcheck on cloud VM"
+	@echo ""
+	@echo "  \033[36mDEVELOPER\033[0m"
+	@echo "    make kubeconfig-tailscale  Write secrets/kubeconfig-tailscale for kubectl / Cursor MCP"
 	@echo ""
 	@echo "  \033[36mWSL\033[0m"
 	@echo "    make sync                  Sync project to /mnt/d/work/homelab (auto on up/master)"

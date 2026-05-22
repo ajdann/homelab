@@ -1,0 +1,41 @@
+[
+  {
+    "op": "replace",
+    "path": "/spec/values/prometheus-node-exporter/hostRootFsMount/enabled",
+    "value": false
+  },
+  {
+    "op": "replace",
+    "path": "/spec/values/prometheus-node-exporter/extraHostVolumeMounts",
+    "value": [
+      {
+        "name": "host-root",
+        "hostPath": "/",
+        "mountPath": "/host/root",
+        "readOnly": true,
+        "type": "Directory"
+      },
+      {
+        "name": "systemd-private",
+        "hostPath": "/run/systemd/private",
+        "mountPath": "/run/systemd/private",
+        "type": "Socket",
+        "readOnly": true
+      }
+    ]
+  },
+  {
+    "op": "replace",
+    "path": "/spec/values/prometheus-node-exporter/extraArgs",
+    "value": [
+      "--path.rootfs=/host/root",
+      "--collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)",
+      "--collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$",
+      "--collector.pressure",
+      "--collector.processes",
+      "--collector.interrupts",
+      "--collector.tcpstat",
+      "--collector.systemd"
+    ]
+  }
+]

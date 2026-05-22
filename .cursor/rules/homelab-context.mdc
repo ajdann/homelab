@@ -14,3 +14,5 @@ This repo is a **Kubernetes homelab** (K3s + Tailscale + security stack: Wazuh, 
 **Tools:** Ansible, K3s, Flux (GitOps, dev branch), Tailscale (OAuth + tag k8s-operator). YAML for config; never commit secrets.
 
 **User preferences:** Clear, concise explanations; inform about changes. Full details in **CONTEXT.md** and **README.md**.
+
+**MCP (project-only):** `.cursor/mcp.json` + `.cursor/mcp.env` (`KUBECONFIG` → `secrets/kubeconfig-tailscale` via `make kubeconfig-tailscale`). Setup: `.cursor/MCP.md`.

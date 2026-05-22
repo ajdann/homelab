@@ -84,11 +84,20 @@ spec:
               replacement: homelab
 
     prometheus-node-exporter:
-      # Host mounts for systemd collector and path.rootfs (chart default path: /host/root).
+      # hostRootFsMount adds --path.rootfs in the chart; also listing it in extraArgs duplicates the flag and crashes node-exporter.
       hostRootFsMount:
-        enabled: true
-        mountPropagation: HostToContainer
+        enabled: false
       extraHostVolumeMounts:
+        - name: host-root
+          hostPath: /
+          mountPath: /host/root
+          readOnly: true
+          type: Directory
+        - name: dbus
+          hostPath: /var/run/dbus/system_bus_socket
+          mountPath: /var/run/dbus/system_bus_socket
+          type: Socket
+          readOnly: true
         - name: systemd-private
           hostPath: /run/systemd/private
           mountPath: /run/systemd/private

@@ -1,0 +1,39 @@
+{
+  "mcpServers": {
+    "kubernetes": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "kubernetes-mcp-server@latest",
+        "--toolsets",
+        "core,helm,config",
+        "--disable-destructive"
+      ],
+      "envFile": "${workspaceFolder}/.cursor/mcp.env"
+    },
+    "flux": {
+      "type": "stdio",
+      "command": "${workspaceFolder}/.cursor/bin/flux-operator-mcp.exe",
+      "args": [
+        "serve",
+        "--read-only",
+        "--mask-secrets"
+      ],
+      "envFile": "${workspaceFolder}/.cursor/mcp.env"
+    },
+    "github": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": {
+        "GITHUB_PERSONAL_ACCESS_TOKEN": "${env:GITHUB_PERSONAL_ACCESS_TOKEN}"
+      }
+    },
+    "context7": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@upstash/context7-mcp@latest"]
+    }
+  }
+}
