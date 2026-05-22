@@ -79,7 +79,7 @@ Kyverno generates **autogen** rules for controllers (Deployment, StatefulSet, Cr
 | Namespace **`falcosidekick`** (all workloads) | same | Event forwarder; chart hardening added in Git but namespace kept exempt for parity with Falco stack |
 | Namespace **`kube-bench`** (all workloads) | same | CIS benchmark runner mounts host paths and runs as root to read node config — required for the test Job/CronJob |
 | Namespace **`monitoring`** (all workloads) | same | Loki stack / Promtail / Grafana: host logs, init containers, writable roots — not practical to harden to homelab strict policy |
-| Namespace **`prometheus`**, names **`*node-exporter*`** | same | DaemonSet needs host paths and elevated caps for node metrics |
+| Namespace **`prometheus`**, names **`*node-exporter*`** | same | DaemonSet needs host paths; AppArmor `unconfined` for systemd/D-Bus collector |
 
 **Policy note:** `require-security-context` no longer requires `readOnlyRootFilesystem` (aligned with AGENTS.md — writable roots allowed for DBs/Grafana).
 

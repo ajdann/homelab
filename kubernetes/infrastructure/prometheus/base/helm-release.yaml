@@ -84,6 +84,10 @@ spec:
               replacement: homelab
 
     prometheus-node-exporter:
+      # systemd collector talks to host D-Bus; K3s/containerd AppArmor blocks it without unconfined.
+      # https://github.com/prometheus-community/helm-charts/issues/2304
+      podAnnotations:
+        container.apparmor.security.beta.kubernetes.io/node-exporter: unconfined
       # hostRootFsMount adds --path.rootfs in the chart; also listing it in extraArgs duplicates the flag and crashes node-exporter.
       hostRootFsMount:
         enabled: false

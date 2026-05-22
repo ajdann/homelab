@@ -320,9 +320,10 @@ Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datas
 #### Node Exporter Full — panels showing “No data”
 
 1. **Dashboard variables (top of page):** Set **Job** to `node-exporter` and **Instance** to **All** or your node (`IP:9100`). Top gauges use a **5m** rate window (not `$__rate_interval`) so instant panels work with the default 30s Prometheus scrape interval.
-2. **Collectors:** Configured in `prometheus/base/helm-release.yaml`: `pressure` (PSI), `processes`, `interrupts`, `tcpstat`, `systemd` (+ `/run/systemd/private` mount and `--path.rootfs=/host/root`). Reconcile the Prometheus HelmRelease after changing.
-3. **PSI panels:** Need Linux 4.20+ with PSI (`/proc/pressure/` on the node). Enabled via `--collector.pressure` (also on by default in node_exporter).
-4. **Quick checks in Grafana → Explore (Prometheus):**
+2. **Collectors:** Configured in `prometheus/base/helm-release.yaml`: `pressure` (PSI), `processes`, `interrupts`, `tcpstat`, `systemd` (D-Bus socket mount + AppArmor `unconfined` on the `node-exporter` container). Reconcile the Prometheus HelmRelease after changing.
+3. **Systemd row empty:** Check node-exporter logs for `collector failed name=systemd` / AppArmor; metrics need `node_systemd_units` in Prometheus Explore.
+4. **PSI panels:** Need Linux 4.20+ with PSI (`/proc/pressure/` on the node). Enabled via `--collector.pressure` (also on by default in node_exporter).
+5. **Quick checks in Grafana → Explore (Prometheus):**
    - `up{job="node-exporter"}`
    - `node_pressure_cpu_waiting_seconds_total{job="node-exporter"}`
    - `node_systemd_units{job="node-exporter",state="failed"}`
