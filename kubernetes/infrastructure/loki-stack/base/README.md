@@ -317,6 +317,17 @@ gnetId dashboards use the `default` provider. Patched homelab dashboards use Con
 
 Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
 
+#### Node Exporter Full — panels showing “No data”
+
+1. **Dashboard variables (top of page):** Set **Job** → `node-exporter`, then **Nodename**, then **Instance**. If Job is empty, Prometheus is not scraping node-exporter (check DaemonSet + ServiceMonitor in `prometheus` namespace).
+2. **Collectors:** Configured in `prometheus/base/helm-release.yaml`: `pressure` (PSI), `processes`, `interrupts`, `tcpstat`, `systemd` (+ `/run/systemd/private` mount and `--path.rootfs=/host/root`). Reconcile the Prometheus HelmRelease after changing.
+3. **PSI panels:** Need Linux 4.20+ with PSI (`/proc/pressure/` on the node). Enabled via `--collector.pressure` (also on by default in node_exporter).
+4. **Quick checks in Grafana → Explore (Prometheus):**
+   - `up{job="node-exporter"}`
+   - `node_pressure_cpu_waiting_seconds_total{job="node-exporter"}`
+   - `node_systemd_units{job="node-exporter",state="failed"}`
+   - `node_processes_state{job="node-exporter"}`
+
 ### Alerting
 
 Configure alerts in Grafana:

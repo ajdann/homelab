@@ -84,16 +84,39 @@ spec:
               replacement: homelab
 
     prometheus-node-exporter:
+      # Host mounts for systemd collector and path.rootfs (chart default path: /host/root).
+      hostRootFsMount:
+        enabled: true
+        mountPropagation: HostToContainer
+      extraHostVolumeMounts:
+        - name: systemd-private
+          hostPath: /run/systemd/private
+          mountPath: /run/systemd/private
+          type: Socket
+          readOnly: true
+      # Grafana dashboard 1860 (homelab-node-exporter-full).
+      extraArgs:
+        - --path.rootfs=/host/root
+        - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+        - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
+        - --collector.pressure
+        - --collector.processes
+        - --collector.interrupts
+        - --collector.tcpstat
+        - --collector.systemd
       resources:
         requests:
-          memory: 50Mi
+          memory: 64Mi
           cpu: 25m
         limits:
-          memory: 100Mi
+          memory: 128Mi
           cpu: 50m
       prometheus:
         monitor:
           relabelings:
+            # Align nodename with Kubernetes node name for dashboard variables (job → nodename → instance).
+            - sourceLabels: [__meta_kubernetes_pod_node_name]
+              targetLabel: nodename
             - targetLabel: cluster
               replacement: homelab
 
