@@ -158,6 +158,15 @@ else
 	bash scripts/kubeconfig-tailscale.sh
 endif
 
+.PHONY: grafana-mcp-token
+
+grafana-mcp-token:                                         ## Create Grafana MCP token; update .cursor/mcp.env via kubectl
+ifeq ($(OS),Windows_NT)
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/grafana-mcp-token.ps1
+else
+	bash scripts/grafana-mcp-token.sh
+endif
+
 # ── Help ──────────────────────────────────────────────
 
 .PHONY: help
@@ -189,6 +198,7 @@ help:
 	@echo ""
 	@echo "  \033[36mDEVELOPER\033[0m"
 	@echo "    make kubeconfig-tailscale  Write secrets/kubeconfig-tailscale for kubectl / Cursor MCP"
+	@echo "    make grafana-mcp-token     Create Grafana SA token for Cursor MCP (.cursor/mcp.env)"
 	@echo ""
 	@echo "  \033[36mWSL\033[0m"
 	@echo "    make sync                  Sync project to /mnt/d/work/homelab (auto on up/master)"

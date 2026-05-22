@@ -256,7 +256,8 @@ spec:
         auth:
           disable_login_form: true
         auth.basic:
-          enabled: false
+          # true: allows admin HTTP Basic for API/bootstrap (e.g. make grafana-mcp-token). UI still uses OAuth (disable_login_form).
+          enabled: true
         auth.anonymous:
           enabled: false
         auth.generic_oauth:

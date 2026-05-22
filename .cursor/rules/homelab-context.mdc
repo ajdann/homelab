@@ -15,4 +15,4 @@ This repo is a **Kubernetes homelab** (K3s + Tailscale + security stack: Wazuh, 
 
 **User preferences:** Clear, concise explanations; inform about changes. Full details in **CONTEXT.md** and **README.md**.
 
-**MCP (project-only):** `.cursor/mcp.json` + `.cursor/mcp.env` — kubernetes/flux → `secrets/kubeconfig-tailscale` (`make kubeconfig-tailscale` if missing); grafana → `GRAFANA_URL` + service account token. Details: `.cursor/MCP.md`.
+**MCP (project-only):** `.cursor/mcp.json` + `.cursor/mcp.env` — kubernetes/flux → `make kubeconfig-tailscale` if kubeconfig missing; grafana → `make grafana-mcp-token` if token missing (after Grafana recreate). Details: `.cursor/MCP.md`.

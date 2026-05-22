@@ -8,6 +8,8 @@ After editing, reload: **Command Palette → Developer: Reload Window**, then ch
 
 ## For AI agents
 
+**Grafana MCP token missing or 401:** run **`make grafana-mcp-token`** (after kubeconfig is valid). Do not ask the user to copy tokens from the UI unless the script fails.
+
 If **`secrets/kubeconfig-tailscale`** is missing, empty, or cluster commands fail with connection/TLS errors:
 
 1. Run from repo root: **`make kubeconfig-tailscale`** (or `scripts/kubeconfig-tailscale.ps1` on Windows without make).
@@ -50,17 +52,26 @@ kubectl --kubeconfig secrets/kubeconfig-tailscale port-forward -n monitoring svc
 GRAFANA_URL=http://127.0.0.1:3000
 ```
 
-### 2. Service account token
+### 2. Service account token (automated — recommended)
 
-In Grafana UI: **Administration → Service accounts → Add service account** (Viewer or Editor; MCP runs with `--disable-write`).
+After Grafana install or PVC wipe, regenerate the MCP token with kubectl (no UI):
 
-Create a token (`glsa_...`) and set in `.cursor/mcp.env`:
-
-```env
-GRAFANA_SERVICE_ACCOUNT_TOKEN=glsa_...
+```bash
+make grafana-mcp-token
 ```
 
-Reload Cursor after changing `mcp.env`.
+This script:
+
+1. Reads admin user/password from secret `loki-stack-grafana` (Helm defaults: `admin` / `admin`)
+2. Port-forwards `svc/loki-stack-grafana` in `monitoring`
+3. Creates service account **`cursor-mcp`** (Viewer) and a new token
+4. Writes `GRAFANA_SERVICE_ACCOUNT_TOKEN` (and `GRAFANA_URL` from `secrets/.env` `TAILSCALE_DOMAIN`) into `.cursor/mcp.env`
+
+Requires `secrets/kubeconfig-tailscale` and Grafana pod running. Reload Cursor after.
+
+**AI agents:** if the token is missing or Grafana MCP returns 401, run **`make grafana-mcp-token`** — see [`.cursor/rules/mcp-grafana.mdc`](rules/mcp-grafana.mdc).
+
+Manual fallback: Grafana UI → Service accounts → token → paste into `mcp.env`.
 
 ### 3. Verify
 

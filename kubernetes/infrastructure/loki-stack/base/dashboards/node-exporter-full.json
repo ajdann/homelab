@@ -15496,11 +15496,7 @@
         "type": "query"
       },
       {
-        "current": {
-          "selected": true,
-          "text": "k3s-master-1",
-          "value": "k3s-master-1"
-        },
+        "current": {},
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
@@ -15510,13 +15506,7 @@
         "label": "Nodename",
         "name": "nodename",
         "hide": 2,
-        "options": [
-          {
-            "selected": true,
-            "text": "k3s-master-1",
-            "value": "k3s-master-1"
-          }
-        ],
+        "options": [],
         "query": {
           "query": "label_values(node_uname_info{job=\"$job\"}, nodename)",
           "refId": "Prometheus-nodename-Variable-Query"
@@ -15527,11 +15517,7 @@
         "type": "query"
       },
       {
-        "current": {
-          "selected": true,
-          "text": "10.0.2.15:9100",
-          "value": "10.0.2.15:9100"
-        },
+        "current": {},
         "datasource": {
           "type": "prometheus",
           "uid": "prometheus"
@@ -15540,13 +15526,7 @@
         "includeAll": false,
         "label": "Instance",
         "name": "node",
-        "options": [
-          {
-            "selected": true,
-            "text": "10.0.2.15:9100",
-            "value": "10.0.2.15:9100"
-          }
-        ],
+        "options": [],
         "query": {
           "query": "label_values(node_uname_info{job=\"$job\"}, instance)",
           "refId": "Prometheus-node-Variable-Query"
