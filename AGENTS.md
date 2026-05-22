@@ -53,6 +53,7 @@ homelab/
 | Add Kyverno policy | `kubernetes/infrastructure/kyverno/base/policies/` | Then add to kustomization.yaml |
 | Tailscale OAuth | `secrets/.env` → Ansible creates K8s Secret | See `.env.example` for format |
 | Health check | `make healthcheck` | Runs cluster_health role |
+| Cursor MCP / kubectl via Tailscale | `make kubeconfig-tailscale` | Writes `secrets/kubeconfig-tailscale`; run if missing before cluster debug |
 | CI workflows | `.github/workflows/` | yamllint, kubesec, kustomize-validate, trivy, gitleaks, checkov |
 
 ## CONVENTIONS
@@ -95,6 +96,9 @@ make vagrant-full
 
 # Health check
 make healthcheck
+
+# Tailscale kubeconfig for kubectl / Cursor MCP (if secrets/kubeconfig-tailscale missing)
+make kubeconfig-tailscale
 
 # Tailscale agent only (Vagrant)
 make tailscale-vagrant

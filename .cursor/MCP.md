@@ -6,6 +6,16 @@ Cursor loads **only this project’s** MCP config from [`.cursor/mcp.json`](mcp.
 
 After editing, reload: **Command Palette → Developer: Reload Window**, then check **Cursor Settings → MCP**.
 
+## For AI agents
+
+If **`secrets/kubeconfig-tailscale`** is missing, empty, or cluster commands fail with connection/TLS errors:
+
+1. Run from repo root: **`make kubeconfig-tailscale`** (or `scripts/kubeconfig-tailscale.ps1` on Windows without make).
+2. Verify: `kubectl --kubeconfig secrets/kubeconfig-tailscale get nodes`
+3. Ask the user to reload Cursor MCP if tools still fail.
+
+Do not substitute `secrets/kubeconfig` unless the user explicitly wants direct (non-Tailscale) API access. See [`.cursor/rules/mcp-kubeconfig.mdc`](rules/mcp-kubeconfig.mdc).
+
 ## Servers
 
 | Server | Purpose |

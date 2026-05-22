@@ -15,4 +15,4 @@ This repo is a **Kubernetes homelab** (K3s + Tailscale + security stack: Wazuh, 
 
 **User preferences:** Clear, concise explanations; inform about changes. Full details in **CONTEXT.md** and **README.md**.
 
-**MCP (project-only):** `.cursor/mcp.json` + `.cursor/mcp.env` (`KUBECONFIG` → `secrets/kubeconfig-tailscale` via `make kubeconfig-tailscale`). Setup: `.cursor/MCP.md`.
+**MCP (project-only):** `.cursor/mcp.json` + `.cursor/mcp.env` → `secrets/kubeconfig-tailscale`. If that file is missing, run **`make kubeconfig-tailscale`** before cluster/MCP work. Details: `.cursor/MCP.md`, rule `mcp-kubeconfig.mdc`.
