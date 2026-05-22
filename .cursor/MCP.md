@@ -8,15 +8,19 @@ After editing, reload: **Command Palette → Developer: Reload Window**, then ch
 
 ## For AI agents
 
-**Grafana MCP token missing or 401:** run **`make grafana-mcp-token`** (after kubeconfig is valid). Do not ask the user to copy tokens from the UI unless the script fails.
+**Start here:** `make mcp-check` — reports what is missing (`[ok]` / `[fail]` / `[warn]`).
 
-If **`secrets/kubeconfig-tailscale`** is missing, empty, or cluster commands fail with connection/TLS errors:
+| `mcp-check` says | Agent action |
+|------------------|--------------|
+| kubeconfig missing / kubectl fails | Run **`make kubeconfig-tailscale`** |
+| Grafana token empty | Run **`make grafana-mcp-token`** (Grafana pod must be up) |
+| **uv** missing | **Tell user:** `winget install astral-sh.uv`, restart Cursor |
+| **flux-operator-mcp** missing | **Tell user:** download to `.cursor/bin/` (see `.cursor/bin/README.md`) |
+| node / kubectl / tailscale missing | **Tell user** install link or package name |
 
-1. Run from repo root: **`make kubeconfig-tailscale`** (or `scripts/kubeconfig-tailscale.ps1` on Windows without make).
-2. Verify: `kubectl --kubeconfig secrets/kubeconfig-tailscale get nodes`
-3. Ask the user to reload Cursor MCP if tools still fail.
+After fixing `.cursor/mcp.env` or kubeconfig, ask user to **reload Cursor** (Developer: Reload Window).
 
-Do not substitute `secrets/kubeconfig` unless the user explicitly wants direct (non-Tailscale) API access. See [`.cursor/rules/mcp-kubeconfig.mdc`](rules/mcp-kubeconfig.mdc).
+Full playbook: [`.cursor/rules/mcp-homelab.mdc`](rules/mcp-homelab.mdc).
 
 ## Servers
 

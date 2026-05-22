@@ -1,0 +1,73 @@
+---
+description: Homelab Cursor MCP — check prerequisites, fix secrets, inform user
+alwaysApply: true
+---
+
+# Cursor MCP (homelab)
+
+Project MCP config: `.cursor/mcp.json`. Secrets: `.cursor/mcp.env` (gitignored). Full guide: `.cursor/MCP.md`.
+
+## When to run MCP setup
+
+Run checks when:
+
+- User asks about MCP, kubectl, Grafana, or cluster access from Cursor
+- Kubernetes / Flux / Grafana MCP fails or shows disconnected in Settings → MCP
+- Starting work after **new homelab**, **Grafana reinstall**, or **new dev machine**
+
+**First command** (from repo root):
+
+```bash
+make mcp-check
+```
+
+Windows without make: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-mcp-prereqs.ps1`
+
+Read `[ok]` / `[fail]` / `[warn]` lines and act below.
+
+## What you can fix automatically (run without asking)
+
+| Missing | Action |
+|---------|--------|
+| `secrets/kubeconfig-tailscale` missing/empty or kubectl fails | `make kubeconfig-tailscale` (needs **tailscale** CLI + cluster with Tailscale operator) |
+| `GRAFANA_SERVICE_ACCOUNT_TOKEN` empty in `.cursor/mcp.env` | `make grafana-mcp-token` (needs valid kubeconfig + Grafana pod in `monitoring`) |
+| `.cursor/mcp.env` missing | Copy `.cursor/mcp.env.example` → `.cursor/mcp.env`, then run fixes above |
+
+After changing `.cursor/mcp.env` or kubeconfig, tell the user: **Developer: Reload Window** (MCP does not hot-reload).
+
+## What you must inform the user (cannot install via cluster)
+
+If `make mcp-check` or your own checks report these, **tell the user clearly** with install commands — do not silently skip:
+
+| Missing | Tell user |
+|---------|-----------|
+| **uv** / **uvx** | Grafana MCP needs uv: `winget install astral-sh.uv` (Windows) or https://docs.astral.sh/uv/getting-started/installation/ — then restart terminal and Cursor |
+| **flux-operator-mcp** | Download `flux-operator-mcp_*_windows_amd64.zip` from https://github.com/controlplaneio-fluxcd/flux-operator/releases → extract to `.cursor/bin/flux-operator-mcp.exe` (see `.cursor/bin/README.md`) |
+| **node** / **npx** | Install Node.js LTS for kubernetes, github, context7 MCP |
+| **kubectl** | Install kubectl and ensure it is on PATH |
+| **tailscale** (for kubeconfig script) | Install Tailscale client; machine must be on tailnet |
+| **GITHUB_PERSONAL_ACCESS_TOKEN** | Optional for github MCP: set Windows user env var, restart Cursor |
+
+## MCP server summary
+
+| Server | Needs |
+|--------|--------|
+| kubernetes | npx, `secrets/kubeconfig-tailscale`, `.cursor/mcp.env` |
+| flux | `flux-operator-mcp.exe`, same kubeconfig |
+| grafana | uv/uvx, `GRAFANA_URL` + token in `mcp.env` |
+| github | npx, `GITHUB_PERSONAL_ACCESS_TOKEN` (user env) |
+| context7 | npx, internet |
+
+## Order of operations (from scratch)
+
+1. User bootstraps cluster (`make bootstrap` / vagrant) — not automatic
+2. User installs **uv** + **flux-operator-mcp.exe** on dev machine — **inform if missing**
+3. Agent: `make kubeconfig-tailscale`
+4. Wait for Grafana pod; agent: `make grafana-mcp-token`
+5. `make mcp-check` → user reloads Cursor
+
+## Do not
+
+- Commit tokens, kubeconfig, or paste secrets into chat
+- Use `secrets/kubeconfig` for MCP unless user explicitly wants direct API (not Tailscale)
+- Assume MCP works without running `mcp-check` after homelab recreate

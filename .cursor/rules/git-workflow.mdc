@@ -1,0 +1,78 @@
+---
+description: Git branching + Flux deploy workflow for homelab features
+alwaysApply: true
+---
+
+# Git & Flux workflow
+
+**Deploy branch (stable):** `dev` — Flux `GitRepository` should normally track `dev`.
+**Archive branch:** `main` — merge from `dev` when stable (future prod); Flux does **not** track `main` unless explicitly changed.
+
+```
+feature/short-topic  →  PR  →  dev  →  cluster (via Flux on dev)
+                                    ↘
+                                       PR  →  main
+```
+
+## When starting a feature (K8s / Flux / homelab manifest work)
+
+1. **Base branch:** `git fetch origin && git checkout dev && git pull origin dev`
+2. **Create branch:** `feature/<short-topic>` or `fix/<short-topic>` (never commit feature work directly on `dev` or `main`).
+3. **Point Flux at this branch (in git):** edit `kubernetes/clusters/homelab/flux-system/gitrepository.yaml`:
+
+   ```yaml
+   ref:
+     branch: feature/<short-topic>
+   ```
+
+4. Commit and push the feature branch (include the gitrepository change in an early commit).
+5. **Sync cluster to the feature branch** (Flux still reads the old ref until this runs):
+
+   ```bash
+   make flux-set-branch BRANCH=feature/<short-topic>
+   ```
+
+   Or: `scripts/flux-set-branch.ps1` / `scripts/flux-set-branch.sh`
+
+6. Verify: `kubectl get gitrepository homelab-repo -n flux-system` shows the feature branch; watch Flux Kustomization reconcile.
+
+**Ansible-only / local-only changes** (no cluster GitOps): branch still recommended; **skip** gitrepository.yaml and kubectl", patch unless the user wants live cluster validation.
+
+## While working
+
+- Keep all feature commits on the feature branch.
+- Run `make mcp-check` / healthcheck as needed before declaring done.
+- Do not change `gitrepository.yaml` to track `main`.
+
+## When finishing a feature
+
+1. **Restore Flux ref in git** on the feature branch (last commit before PR):
+
+   ```yaml
+   ref:
+     branch: dev
+   ```
+
+2. **Open PR:** `feature/<short-topic>` → `dev`. Describe what was tested on the cluster.
+3. After merge to `dev`, Flux reconciles `dev` and the cluster returns to tracking `dev` automatically (gitrepository on `dev` must say `branch: dev`).
+4. **Optional:** open PR `dev` → `main` for archive / backup when the user wants a stable snapshot.
+5. Delete the feature branch after merge (local + remote) if the user agrees.
+
+If the cluster was still patched to the feature branch at merge time, confirm after merge:
+
+```bash
+kubectl get gitrepository homelab-repo -n flux-system -o jsonpath='{.spec.ref.branch}'
+```
+
+Should print `dev`. If not, patch back to `dev` and reconcile.
+
+## Do not
+
+- Leave `gitrepository.yaml` pointing at a stale feature/fix branch on `dev`.
+- Push feature work directly to `dev` or `main` without a branch + PR (unless the user explicitly asks for a hotfix on `dev`).
+- Point Flux at `main` without user approval.
+- Force-push `dev` or `main`.
+
+## File to edit
+
+`kubernetes/clusters/homelab/flux-system/gitrepository.yaml` — single source of truth for intended Flux branch (after merge, must be `dev`).

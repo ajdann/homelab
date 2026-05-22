@@ -158,13 +158,32 @@ else
 	bash scripts/kubeconfig-tailscale.sh
 endif
 
-.PHONY: grafana-mcp-token
+.PHONY: grafana-mcp-token mcp-check
+
+mcp-check:                                                 ## Check MCP host tools + kubeconfig + grafana token
+ifeq ($(OS),Windows_NT)
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-mcp-prereqs.ps1
+else
+	bash scripts/check-mcp-prereqs.sh
+endif
 
 grafana-mcp-token:                                         ## Create Grafana MCP token; update .cursor/mcp.env via kubectl
 ifeq ($(OS),Windows_NT)
 	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/grafana-mcp-token.ps1
 else
 	bash scripts/grafana-mcp-token.sh
+endif
+
+.PHONY: flux-set-branch
+
+flux-set-branch:                                           ## Point Flux GitRepository at BRANCH= (live cluster switch)
+ifndef BRANCH
+	$(error BRANCH is required, e.g. make flux-set-branch BRANCH=feature/my-topic)
+endif
+ifeq ($(OS),Windows_NT)
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/flux-set-branch.ps1 -Branch "$(BRANCH)"
+else
+	bash scripts/flux-set-branch.sh "$(BRANCH)"
 endif
 
 # ── Help ──────────────────────────────────────────────
@@ -199,6 +218,8 @@ help:
 	@echo "  \033[36mDEVELOPER\033[0m"
 	@echo "    make kubeconfig-tailscale  Write secrets/kubeconfig-tailscale for kubectl / Cursor MCP"
 	@echo "    make grafana-mcp-token     Create Grafana SA token for Cursor MCP (.cursor/mcp.env)"
+	@echo "    make mcp-check             Verify MCP prerequisites (tools, kubeconfig, token)"
+	@echo "    make flux-set-branch       Point Flux at git branch (BRANCH=feature/foo)"
 	@echo ""
 	@echo "  \033[36mWSL\033[0m"
 	@echo "    make sync                  Sync project to /mnt/d/work/homelab (auto on up/master)"

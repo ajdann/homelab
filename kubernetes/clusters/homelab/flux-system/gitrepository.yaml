@@ -7,4 +7,4 @@ spec:
   interval: 10s
   url: https://github.com/ajdann/homelab.git
   ref:
-    branch: fix/kyverno-audit-safe
+    branch: dev

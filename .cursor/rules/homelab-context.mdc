@@ -15,4 +15,6 @@ This repo is a **Kubernetes homelab** (K3s + Tailscale + security stack: Wazuh, 
 
 **User preferences:** Clear, concise explanations; inform about changes. Full details in **CONTEXT.md** and **README.md**.
 
-**MCP (project-only):** `.cursor/mcp.json` + `.cursor/mcp.env` — kubernetes/flux → `make kubeconfig-tailscale` if kubeconfig missing; grafana → `make grafana-mcp-token` if token missing (after Grafana recreate). Details: `.cursor/MCP.md`.
+**MCP:** Run `make mcp-check` when MCP/cluster tools fail. Rule: `.cursor/rules/mcp-homelab.mdc`.
+
+**Git / Flux:** Feature work uses `feature/*` or `fix/*` branches; temporarily point Flux at the feature branch for live testing, then restore `dev` before PR. Rule: `.cursor/rules/git-workflow.mdc`.
