@@ -2,7 +2,7 @@
 # Remove scale-to-zero ReplicaSets so Kyverno PolicyReports stop auditing stale pod templates.
 set -euo pipefail
 export KUBECONFIG="${KUBECONFIG:-/etc/rancher/k3s/k3s.yaml}"
-NAMESPACES="${*:-monitoring prometheus kyverno authentik reloader policy-reporter}"
+NAMESPACES="${*:-monitoring prometheus kyverno authentik reloader policy-reporter homepage headlamp}"
 
 for ns in $NAMESPACES; do
   echo "=== $ns ==="

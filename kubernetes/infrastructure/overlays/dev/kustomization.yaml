@@ -7,7 +7,7 @@ resources:
 - ../../tailscale/cluster
 - ../../reloader/overlays/dev
 - ../../headlamp/overlays/dev
-# - ../../kured/overlays/dev
+- ../../kured/overlays/dev
 # - ../../netdata/overlays/dev
 # - ../../nginx-ingress/overlays/dev
 - ../../prometheus/overlays/dev

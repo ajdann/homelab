@@ -46,6 +46,7 @@ infra/
 | Role | Purpose | Key Vars | Templates |
 |------|---------|----------|-----------|
 | `node_bootstrap` | Base packages, Python venv, kubectl, helm, Flux CLI | — | — |
+| `unattended_upgrades` | `unattended-upgrades` apt config (security origins; reboot via Kured) | `unattended_upgrades_enable`, `unattended_upgrades_auto_reboot` | `20auto-upgrades.j2`, `50unattended-upgrades.j2` |
 | `k3s_server` | Install K3s, fetch kubeconfig | `kubernetes_vip`, `kubernetes_tls_sans` | — |
 | `k8s_bootstrap` | Flux operator + Tailscale OAuth secret + flux-substitutions ConfigMap; optional K3s apiserver OIDC + Headlamp RBAC (`k3s_apiserver_oidc.yaml`) | `flux_components_path`, `secrets/.env` (Tailscale); `group_vars/all.yaml` (OIDC + RBAC) | — |
 | `tailscale_agent` | Install + OAuth-authenticate Tailscale client | `tailscale_tags`, `tailscale_hostname` | — |
@@ -59,7 +60,7 @@ infra/
 ## ROLE DEPENDENCY CHAIN
 
 ```
-node_bootstrap → k3s_server → k8s_bootstrap → cluster_health
+node_bootstrap → unattended_upgrades → k3s_server → k8s_bootstrap → cluster_health
                                     ├── tailscale (creates K8s Secret)
                                     └── flux (rsyncs manifests, applies)
 wazuh_certs (standalone, needs kubernetes.core)
@@ -73,7 +74,7 @@ nessus (standalone, runs on localhost)
 
 | Playbook | Hosts | Roles |
 |----------|-------|-------|
-| `k8s-server.yaml` | k3s_masters | node_bootstrap → k3s_server |
+| `k8s-server.yaml` | k3s_masters | node_bootstrap → unattended_upgrades → k3s_server |
 | `k8s-bootstrap.yaml` | k3s_masters | k8s_bootstrap |
 | `k8s-healthcheck.yaml` | k3s-master-1 | cluster_health |
 | `tailscale-agent.yaml` | k3s_masters | tailscale_agent |

@@ -85,7 +85,7 @@ Every Helm component follows this exact structure:
 
 ## ACTIVE COMPONENTS
 
-### Infrastructure (11 active of 17)
+### Infrastructure (12 active of 17)
 
 #### Former Core (2 of 9 active)
 
@@ -94,7 +94,7 @@ Every Helm component follows this exact structure:
 | **tailscale** | HelmRelease | 1.90.9 | Active |
 | **reloader** | HelmRelease | — | Active |
 | headlamp | HelmRelease + `ClusterRole/headlamp-server` | Tailscale ingress | UI pod SA = aggregate `view` + auth reviews (not `cluster-admin`); use a stronger bearer token in the UI for writes/exec |
-| kured | HelmRelease | — | Commented |
+| **kured** | HelmRelease | 5.x | Active (signal reboot, 03:00–05:00 UTC window) |
 | netdata | HelmRelease | — | Commented |
 | nginx-ingress | HelmRelease | — | Commented |
 | prometheus | HelmRelease | — | Commented |
