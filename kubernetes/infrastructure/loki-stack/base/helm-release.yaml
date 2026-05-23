@@ -264,7 +264,8 @@ spec:
           login_maximum_inactive_lifetime_duration: 30d
           login_maximum_lifetime_duration: 90d
         auth.basic:
-          enabled: false
+          # true: HTTP Basic for API/bootstrap (make grafana-mcp-token). UI stays OAuth-only (disable_login_form).
+          enabled: true
         auth.anonymous:
           enabled: false
         auth.generic_oauth:

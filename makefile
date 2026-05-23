@@ -158,7 +158,14 @@ else
 	bash scripts/kubeconfig-tailscale.sh
 endif
 
-.PHONY: grafana-mcp-token mcp-check
+.PHONY: grafana-mcp-token mcp-check setup-mcp
+
+setup-mcp:                                                 ## Bootstrap MCP: mcp.env, flux-operator-mcp, kubeconfig, grafana token
+ifeq ($(OS),Windows_NT)
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/setup-mcp-prereqs.ps1
+else
+	bash scripts/setup-mcp-prereqs.sh
+endif
 
 mcp-check:                                                 ## Check MCP host tools + kubeconfig + grafana token
 ifeq ($(OS),Windows_NT)
@@ -216,6 +223,8 @@ help:
 	@echo "    make healthcheck           Run healthcheck on cloud VM"
 	@echo ""
 	@echo "  \033[36mDEVELOPER\033[0m"
+	@echo "    make setup-mcp             Bootstrap MCP prerequisites (run once per machine)"
+	@echo "    make mcp-check             Verify MCP tools, kubeconfig, grafana token"
 	@echo "    make kubeconfig-tailscale  Write secrets/kubeconfig-tailscale for kubectl / Cursor MCP"
 	@echo "    make grafana-mcp-token     Create Grafana SA token for Cursor MCP (.cursor/mcp.env)"
 	@echo "    make mcp-check             Verify MCP prerequisites (tools, kubeconfig, token)"

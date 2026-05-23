@@ -18,7 +18,8 @@ Run checks when:
 **First command** (from repo root):
 
 ```bash
-make mcp-check
+make setup-mcp    # bootstrap mcp.env, flux-operator-mcp, kubeconfig, grafana token
+make mcp-check    # verify
 ```
 
 Windows without make: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-mcp-prereqs.ps1`
@@ -29,9 +30,11 @@ Read `[ok]` / `[fail]` / `[warn]` lines and act below.
 
 | Missing | Action |
 |---------|--------|
+| Multiple MCP errors / first setup | `make setup-mcp` (downloads flux-operator-mcp, writes mcp.env, kubeconfig, grafana token) |
 | `secrets/kubeconfig-tailscale` missing/empty or kubectl fails | `make kubeconfig-tailscale` (needs **tailscale** CLI + cluster with Tailscale operator) |
 | `GRAFANA_SERVICE_ACCOUNT_TOKEN` empty in `.cursor/mcp.env` | `make grafana-mcp-token` (needs valid kubeconfig + Grafana pod in `monitoring`) |
-| `.cursor/mcp.env` missing | Copy `.cursor/mcp.env.example` → `.cursor/mcp.env`, then run fixes above |
+| `.cursor/mcp.env` missing | `make setup-mcp` or copy `.cursor/mcp.env.example` → `.cursor/mcp.env` |
+| `flux-operator-mcp` missing | `make setup-mcp` (downloads to `.cursor/bin/`) |
 
 After changing `.cursor/mcp.env` or kubeconfig, tell the user: **Developer: Reload Window** (MCP does not hot-reload).
 

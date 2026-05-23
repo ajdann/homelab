@@ -1,6 +1,6 @@
 # Create Grafana service account token for Cursor MCP; update .cursor/mcp.env
-# Requires: kubectl, cluster access (secrets/kubeconfig-tailscale), Grafana pod running
-# See .cursor/MCP.md
+# Uses kubectl exec + curl inside the Grafana pod (works on Windows; no port-forward).
+# Requires auth.basic enabled on Grafana (API only; OAuth-only UI is fine).
 
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot '..')
@@ -8,8 +8,7 @@ $Kubeconfig = if ($env:KUBECONFIG) { $env:KUBECONFIG } else { Join-Path $RepoRoo
 $McpEnv = Join-Path $RepoRoot '.cursor/mcp.env'
 $Namespace = 'monitoring'
 $SecretName = 'loki-stack-grafana'
-$ServiceName = 'loki-stack-grafana'
-$LocalPort = 13030
+$DeployName = 'loki-stack-grafana'
 $SaName = 'cursor-mcp'
 $TokenName = "cursor-mcp-$(Get-Date -Format 'yyyyMMddHHmmss')"
 
@@ -17,84 +16,81 @@ if (-not (Test-Path $Kubeconfig)) {
     Write-Error "Kubeconfig not found: $Kubeconfig. Run: make kubeconfig-tailscale"
 }
 
-$kubectl = @('kubectl', '--kubeconfig', $Kubeconfig)
+function Invoke-Kubectl {
+    $argList = @('--kubeconfig', $Kubeconfig) + $args
+    & kubectl @argList
+}
+
+function Invoke-GrafanaCurl {
+    param([string]$CurlArgs)
+    $escapedUser = $adminUser -replace "'", "'\\''"
+    $escapedPass = $adminPass -replace "'", "'\\''"
+    $cmd = "curl -sS -u '${escapedUser}:${escapedPass}' $CurlArgs"
+    $out = Invoke-Kubectl exec -n $Namespace "deploy/$DeployName" -c grafana -- sh -c $cmd 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "Grafana API failed: $out" }
+    return ($out | Out-String).Trim()
+}
 
 Write-Host "Reading Grafana admin credentials from secret/$SecretName ..."
-$adminUser = (& $kubectl get secret $SecretName -n $Namespace -o jsonpath='{.data.admin-user}' 2>$null)
-if (-not $adminUser) { $adminUser = 'YWRtaW4=' } # admin
-$adminPass = & $kubectl get secret $SecretName -n $Namespace -o jsonpath='{.data.admin-password}'
-if (-not $adminPass) {
-    Write-Error "Secret $SecretName not found in $Namespace. Is Grafana deployed?"
+$adminUserB64 = Invoke-Kubectl get secret $SecretName -n $Namespace -o jsonpath='{.data.admin-user}' 2>$null
+if (-not $adminUserB64) { $adminUserB64 = 'YWRtaW4=' }
+$adminPassB64 = Invoke-Kubectl get secret $SecretName -n $Namespace -o jsonpath='{.data.admin-password}'
+if (-not $adminPassB64) {
+    Write-Error "Secret $SecretName not found. Is Grafana deployed?"
 }
-$adminUser = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($adminUser))
-$adminPass = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($adminPass))
+$adminUser = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($adminUserB64))
+$adminPass = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($adminPassB64))
 
-$pfJob = Start-Job -ScriptBlock {
-    param($K, $Ns, $Svc, $Port)
-    & kubectl --kubeconfig $K port-forward -n $Ns "svc/$Svc" "${Port}:80" 2>&1
-} -ArgumentList $Kubeconfig, $Namespace, $ServiceName, $LocalPort
-
-Start-Sleep -Seconds 3
+Write-Host "Checking Grafana API via pod exec ..."
 try {
-    $baseUri = "http://127.0.0.1:${LocalPort}"
-    $cred = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("${adminUser}:${adminPass}"))
-    $headers = @{
-        Authorization = "Basic $cred"
-        Accept        = 'application/json'
-    }
-
-    Write-Host "Checking Grafana API ..."
-    $null = Invoke-RestMethod -Uri "$baseUri/api/org" -Headers $headers -Method Get
-
-    $search = Invoke-RestMethod -Uri "$baseUri/api/serviceaccounts/search?query=$SaName" -Headers $headers -Method Get
-    $sa = $search.serviceAccounts | Where-Object { $_.name -eq $SaName } | Select-Object -First 1
-    if (-not $sa) {
-        Write-Host "Creating service account $SaName ..."
-        $body = @{ name = $SaName; role = 'Viewer'; isDisabled = $false } | ConvertTo-Json
-        $sa = Invoke-RestMethod -Uri "$baseUri/api/serviceaccounts" -Headers $headers -Method Post -Body $body -ContentType 'application/json'
-    } else {
-        Write-Host "Reusing service account $SaName (id=$($sa.id)) ..."
-        $sa = @{ id = $sa.id }
-    }
-
-    Write-Host "Creating token $TokenName ..."
-    $tokenBody = @{ name = $TokenName; secondsToLive = 0 } | ConvertTo-Json
-    $token = Invoke-RestMethod -Uri "$baseUri/api/serviceaccounts/$($sa.id)/tokens" -Headers $headers -Method Post -Body $tokenBody -ContentType 'application/json'
-    $key = $token.key
-    if (-not $key) { Write-Error 'Grafana did not return a token key' }
-
-    # Optional: set GRAFANA_URL from secrets/.env TAILSCALE_DOMAIN
-    $envFile = Join-Path $RepoRoot 'secrets/.env'
-    $grafanaUrl = $null
-    if (Test-Path $envFile) {
-        $line = Get-Content $envFile | Where-Object { $_ -match '^\s*TAILSCALE_DOMAIN\s*=' } | Select-Object -First 1
-        if ($line -match '=\s*(.+)') {
-            $domain = $Matches[1].Trim().Trim('"').Trim("'")
-            $grafanaUrl = "https://grafana.$domain"
-        }
-    }
-
-    if (-not (Test-Path $McpEnv)) {
-        Copy-Item (Join-Path $RepoRoot '.cursor/mcp.env.example') $McpEnv
-    }
-    $lines = Get-Content $McpEnv
-    $out = foreach ($line in $lines) {
-        if ($line -match '^\s*GRAFANA_SERVICE_ACCOUNT_TOKEN\s*=') {
-            "GRAFANA_SERVICE_ACCOUNT_TOKEN=$key"
-        } elseif ($grafanaUrl -and $line -match '^\s*GRAFANA_URL\s*=') {
-            "GRAFANA_URL=$grafanaUrl"
-        } else { $line }
-    }
-    if (-not ($out -match '^\s*GRAFANA_SERVICE_ACCOUNT_TOKEN\s*=')) {
-        $out += "GRAFANA_SERVICE_ACCOUNT_TOKEN=$key"
-    }
-    if ($grafanaUrl -and -not ($out -match '^\s*GRAFANA_URL\s*=')) {
-        $out += "GRAFANA_URL=$grafanaUrl"
-    }
-    Set-Content -Path $McpEnv -Value $out -Encoding utf8
-
-    Write-Host "Updated $McpEnv (token not printed). Reload Cursor MCP."
-} finally {
-    Stop-Job $pfJob -ErrorAction SilentlyContinue
-    Remove-Job $pfJob -Force -ErrorAction SilentlyContinue
+    $null = Invoke-GrafanaCurl "http://127.0.0.1:3000/api/org"
+} catch {
+    throw @"
+Grafana admin API failed. Ensure auth.basic.enabled=true on loki-stack Grafana.
+Flux: commit helm-release.yaml change and reconcile, or merge-patch auth.basic enabled.
+Manual fallback: Grafana UI (Authentik) -> Service accounts -> $SaName -> Add token -> .cursor/mcp.env
+"@
 }
+
+Write-Host "Finding or creating service account $SaName ..."
+$searchJson = Invoke-GrafanaCurl "http://127.0.0.1:3000/api/serviceaccounts/search?query=$SaName"
+$search = $searchJson | ConvertFrom-Json
+$sa = $search.serviceAccounts | Where-Object { $_.name -eq $SaName } | Select-Object -First 1
+if (-not $sa) {
+    $body = '{"name":"' + $SaName + '","role":"Viewer","isDisabled":false}'
+    $createJson = Invoke-GrafanaCurl "-X POST -H 'Content-Type: application/json' -d '$body' http://127.0.0.1:3000/api/serviceaccounts"
+    $sa = $createJson | ConvertFrom-Json
+} else {
+    Write-Host "Reusing service account $SaName (id=$($sa.id)) ..."
+}
+
+Write-Host "Creating token $TokenName ..."
+$tokenBody = "{`"name`":`"$TokenName`",`"secondsToLive`":0}"
+$tokenJson = Invoke-GrafanaCurl "-X POST -H 'Content-Type: application/json' -d '$tokenBody' http://127.0.0.1:3000/api/serviceaccounts/$($sa.id)/tokens"
+$token = $tokenJson | ConvertFrom-Json
+$key = $token.key
+if (-not $key) { Write-Error 'Grafana did not return a token key' }
+
+$grafanaUrl = 'https://grafana.example.ts.net'
+$envFile = Join-Path $RepoRoot 'secrets/.env'
+if (Test-Path $envFile) {
+    $line = Get-Content $envFile | Where-Object { $_ -match '^\s*TAILSCALE_DOMAIN\s*=' } | Select-Object -First 1
+    if ($line -match '=\s*(.+)') {
+        $domain = $Matches[1].Trim().Trim('"').Trim("'")
+        if ($domain -and $domain -ne 'example.ts.net') { $grafanaUrl = "https://grafana.$domain" }
+    }
+}
+
+if (-not (Test-Path $McpEnv)) {
+    Copy-Item (Join-Path $RepoRoot '.cursor/mcp.env.example') $McpEnv
+}
+$out = foreach ($line in (Get-Content $McpEnv)) {
+    if ($line -match '^\s*GRAFANA_SERVICE_ACCOUNT_TOKEN\s*=') { "GRAFANA_SERVICE_ACCOUNT_TOKEN=$key" }
+    elseif ($line -match '^\s*GRAFANA_URL\s*=') { "GRAFANA_URL=$grafanaUrl" }
+    else { $line }
+}
+if (-not ($out -match '^\s*GRAFANA_SERVICE_ACCOUNT_TOKEN\s*=')) { $out += "GRAFANA_SERVICE_ACCOUNT_TOKEN=$key" }
+$utf8NoBom = New-Object System.Text.UTF8Encoding $false
+[System.IO.File]::WriteAllLines($McpEnv, $out, $utf8NoBom)
+
+Write-Host "Updated $McpEnv (token not printed). Reload Cursor (Developer: Reload Window)."
