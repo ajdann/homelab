@@ -22,11 +22,27 @@ function Invoke-Kubectl {
 }
 
 function Invoke-GrafanaCurl {
-    param([string]$CurlArgs)
+    param(
+        [string]$UrlPath,
+        [ValidateSet('GET', 'POST')][string]$Method = 'GET',
+        [string]$BodyJson
+    )
     $escapedUser = $adminUser -replace "'", "'\\''"
     $escapedPass = $adminPass -replace "'", "'\\''"
-    $cmd = "curl -sS -u '${escapedUser}:${escapedPass}' $CurlArgs"
-    $out = Invoke-Kubectl exec -n $Namespace "deploy/$DeployName" -c grafana -- sh -c $cmd 2>&1
+    $url = "http://127.0.0.1:3000$UrlPath"
+    if ($Method -eq 'POST' -and $BodyJson) {
+        $bodyB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($BodyJson))
+        $cmd = "echo $bodyB64 | base64 -d | curl -sS -u '${escapedUser}:${escapedPass}' -X POST -H 'Content-Type: application/json' -d @- $url"
+    } else {
+        $cmd = "curl -sS -u '${escapedUser}:${escapedPass}' $url"
+    }
+    # Single argv for sh -c; unquoted curl args split on Windows and kubectl picks the wrong container.
+    $argList = @(
+        '--kubeconfig', $Kubeconfig,
+        'exec', '-n', $Namespace, "deploy/$DeployName",
+        '-c', 'grafana', '--', 'sh', '-c', $cmd
+    )
+    $out = & kubectl @argList 2>&1 | Where-Object { $_ -notmatch '^\s*kubectl exec' -and $_ -notmatch 'DEPRECATED' }
     if ($LASTEXITCODE -ne 0) { throw "Grafana API failed: $out" }
     return ($out | Out-String).Trim()
 }
@@ -43,7 +59,7 @@ $adminPass = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($adminP
 
 Write-Host "Checking Grafana API via pod exec ..."
 try {
-    $null = Invoke-GrafanaCurl "http://127.0.0.1:3000/api/org"
+    $null = Invoke-GrafanaCurl '/api/org'
 } catch {
     throw @"
 Grafana admin API failed. Ensure auth.basic.enabled=true on loki-stack Grafana.
@@ -53,20 +69,21 @@ Manual fallback: Grafana UI (Authentik) -> Service accounts -> $SaName -> Add to
 }
 
 Write-Host "Finding or creating service account $SaName ..."
-$searchJson = Invoke-GrafanaCurl "http://127.0.0.1:3000/api/serviceaccounts/search?query=$SaName"
+$searchJson = Invoke-GrafanaCurl "/api/serviceaccounts/search?query=$SaName"
 $search = $searchJson | ConvertFrom-Json
 $sa = $search.serviceAccounts | Where-Object { $_.name -eq $SaName } | Select-Object -First 1
 if (-not $sa) {
-    $body = '{"name":"' + $SaName + '","role":"Viewer","isDisabled":false}'
-    $createJson = Invoke-GrafanaCurl "-X POST -H 'Content-Type: application/json' -d '$body' http://127.0.0.1:3000/api/serviceaccounts"
+    $body = '{"name":"' + $SaName + '","role":"Viewer"}'
+    $createJson = Invoke-GrafanaCurl '/api/serviceaccounts' -Method POST -BodyJson $body
     $sa = $createJson | ConvertFrom-Json
+    if (-not $sa.id) { throw "Grafana service account create failed: $createJson" }
 } else {
     Write-Host "Reusing service account $SaName (id=$($sa.id)) ..."
 }
 
 Write-Host "Creating token $TokenName ..."
 $tokenBody = "{`"name`":`"$TokenName`",`"secondsToLive`":0}"
-$tokenJson = Invoke-GrafanaCurl "-X POST -H 'Content-Type: application/json' -d '$tokenBody' http://127.0.0.1:3000/api/serviceaccounts/$($sa.id)/tokens"
+$tokenJson = Invoke-GrafanaCurl "/api/serviceaccounts/$($sa.id)/tokens" -Method POST -BodyJson $tokenBody
 $token = $tokenJson | ConvertFrom-Json
 $key = $token.key
 if (-not $key) { Write-Error 'Grafana did not return a token key' }
