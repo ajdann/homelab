@@ -11,6 +11,7 @@ configMapGenerator:
     files:
       - homelab-k8s-global.json=dashboards/k8s-views-global.json
       - homelab-falco.json=dashboards/falco-loki.json
+      - homelab-kubescape.json=dashboards/kubescape-prometheus.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-node-exporter-dashboard

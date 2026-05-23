@@ -29,14 +29,19 @@ spec:
       nodeScan: enable
       vulnerabilityScan: enable
       relevancy: enable
+      prometheusExporter: enable
       # Homelab: keep runtime/malware off to reduce node-agent load.
       runtimeDetection: disable
       malwareDetection: disable
       networkPolicyService: disable
       seccompProfileService: disable
-      prometheusExporter: disable
     kubescape:
       submit: false
+      serviceMonitor:
+        enabled: true
+        interval: 60s
+        additionalLabels:
+          release: prometheus
       resources:
         requests:
           cpu: 50m
@@ -68,3 +73,12 @@ spec:
         limits:
           cpu: 500m
           memory: 512Mi
+    prometheusExporter:
+      enableWorkloadMetrics: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
