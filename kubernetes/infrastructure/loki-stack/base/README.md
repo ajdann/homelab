@@ -329,6 +329,14 @@ Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datas
    - `node_systemd_units{job="node-exporter",state="failed"}`
    - `node_processes_state{job="node-exporter"}`
 
+#### Dashboards show “No data” and browser console has 401
+
+Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Authentik access token ~8h, no refresh token). Logs show `user token not found` / `No refresh token available`.
+
+1. **Immediate:** Sign out → sign in again via Authentik, or clear site cookies for `grafana.${DOMAIN}` and re-login. Fallback: local login form (`admin` / chart password) if OAuth is broken.
+2. **Git fix:** `auth.generic_oauth` uses `use_refresh_token: true` and `offline_access` scope so Grafana refreshes tokens silently.
+3. **Not the cause:** Prometheus/Loki datasource URLs (401 is auth, not datasource).
+
 ### Alerting
 
 Configure alerts in Grafana:

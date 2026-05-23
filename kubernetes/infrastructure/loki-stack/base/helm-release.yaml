@@ -249,12 +249,14 @@ spec:
         security:
           admin_user: admin
           admin_password: admin
+          cookie_secure: true
+          cookie_samesite: lax
         users:
           allow_sign_up: false
           auto_assign_org: true
           auto_assign_org_role: Admin
         auth:
-          disable_login_form: true
+          disable_login_form: false
         auth.basic:
           # true: allows admin HTTP Basic for API/bootstrap (e.g. make grafana-mcp-token). UI still uses OAuth (disable_login_form).
           enabled: true
@@ -267,9 +269,10 @@ spec:
           client_id: grafanaHomelabK8s
           # Same secret as apps/authentik/overlays/dev/grafana-provider.secret.yaml (dev-only; rotate for prod).
           client_secret: gW9xK2mL7vQ4nR8tY1pZ5cH3fJ6sD0bN4eA8iU1oX7qM2vW9yR5tH0jL6kP8
-          scopes: openid email profile
+          scopes: openid email profile offline_access
           empty_scopes: false
           use_pkce: true
+          use_refresh_token: true
           # Authentik 2024.2+ uses global OAuth paths; client_id selects the provider (slug-prefixed /o/<slug>/authorize/ 404s).
           # Browser must use MagicDNS/public host for authorize; token + userinfo run inside the pod and cannot resolve *.ts.net (use cluster DNS).
           auth_url: https://authentik.${DOMAIN}/application/o/authorize/
