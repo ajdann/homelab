@@ -245,6 +245,7 @@ spec:
       grafana.ini:
         server:
           root_url: 'https://grafana.${DOMAIN}/'
+          domain: 'grafana.${DOMAIN}'
           serve_from_sub_path: false
         security:
           admin_user: admin
@@ -256,16 +257,21 @@ spec:
           auto_assign_org: true
           auto_assign_org_role: Admin
         auth:
-          disable_login_form: false
+          disable_login_form: true
+          oauth_auto_login: true
+          # Reduce rotate spam when browser holds a stale grafana_session cookie (logs: auth-tokens/rotate 401).
+          token_rotation_interval_minutes: 1440
+          login_maximum_inactive_lifetime_duration: 30d
+          login_maximum_lifetime_duration: 90d
         auth.basic:
-          # true: allows admin HTTP Basic for API/bootstrap (e.g. make grafana-mcp-token). UI still uses OAuth (disable_login_form).
-          enabled: true
+          enabled: false
         auth.anonymous:
           enabled: false
         auth.generic_oauth:
           enabled: true
           name: Authentik
           allow_sign_up: true
+          auto_login: true
           client_id: grafanaHomelabK8s
           # Same secret as apps/authentik/overlays/dev/grafana-provider.secret.yaml (dev-only; rotate for prod).
           client_secret: gW9xK2mL7vQ4nR8tY1pZ5cH3fJ6sD0bN4eA8iU1oX7qM2vW9yR5tH0jL6kP8

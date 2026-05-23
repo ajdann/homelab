@@ -333,9 +333,10 @@ Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datas
 
 Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Authentik access token ~8h, no refresh token). Logs show `user token not found` / `No refresh token available`.
 
-1. **Immediate:** Sign out → sign in again via Authentik, or clear site cookies for `grafana.${DOMAIN}` and re-login. Fallback: local login form (`admin` / chart password) if OAuth is broken.
-2. **Git fix:** `auth.generic_oauth` uses `use_refresh_token: true` and `offline_access` scope so Grafana refreshes tokens silently.
-3. **Not the cause:** Prometheus/Loki datasource URLs (401 is auth, not datasource).
+1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Authentik only (no local login form).
+2. **Authentik:** Grafana OAuth provider must include the `offline_access` scope mapping or refresh tokens are never issued (`No refresh token available` in logs).
+3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Authentik-only login (`disable_login_form`, `auth.basic` off).
+4. **Not the cause:** Prometheus/Loki datasource URLs (401 is session auth, not datasource).
 
 ### Alerting
 
