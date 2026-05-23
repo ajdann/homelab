@@ -30,6 +30,7 @@ spec:
             - falco
             - falcosidekick
             - kube-bench
+            - kubescape
             - monitoring
       - resources:
           namespaces:
