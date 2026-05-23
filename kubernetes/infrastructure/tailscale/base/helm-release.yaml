@@ -21,5 +21,14 @@ spec:
       # Tailscale only reuses this exact name if no other machine in the tailnet
       # already uses it (offline nodes still reserve the name → tailscale-operator-1).
       hostname: tailscale-operator
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+    proxyConfig:
+      defaultProxyClass: homelab
     apiServerProxyConfig:
       mode: "true"

@@ -2,18 +2,27 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  # - require-resource-limits.yaml
+  # Best practices (audit only — review in Policy Reporter)
   - require-labels.yaml
-# - require-security-context.yaml
-# - prevent-privileged-containers.yaml
-# - prevent-latest-tag.yaml
-# - require-network-policy.yaml
-# - auto-add-security-context.yaml
-# - verify-flux-git-repositories.yaml
-# - verify-flux-images.yaml
-# - verify-flux-sources-in-cel.yaml
-# - detect-non-flux-objects.yaml
-# - pod-security-baseline-standards.yaml
-# - pod-security-restricted.yaml
-# - podsecurity-subrule-restricted-capabilities.yaml
-# - podsecurity-subrule-restricted-seccomp.yaml
+  - require-resource-limits.yaml
+  - prevent-latest-tag.yaml
+  # Security (audit only)
+  - require-security-context.yaml
+  - prevent-privileged-containers.yaml
+  - pod-security-baseline-standards.yaml
+  # GitOps hygiene (audit only)
+  - detect-non-flux-objects.yaml
+  - verify-flux-git-repositories.yaml
+  - verify-flux-images.yaml
+  - exceptions
+  # Disabled — mutates workloads (not audit-only)
+  # - auto-add-security-context.yaml
+  # Disabled — checks a namespace label, not a NetworkPolicy resource
+  # - require-network-policy.yaml
+  # Disabled — sample policies with hardcoded nginx/redis exemptions
+  # - podsecurity-subrule-restricted-capabilities.yaml
+  # - podsecurity-subrule-restricted-seccomp.yaml
+  # Disabled — restricted PSS; enable after baseline backlog is cleared
+  # - pod-security-restricted.yaml
+  # Disabled — placeholder org (myorg); use verify-flux-git-repositories instead
+  # - verify-flux-sources-in-cel.yaml

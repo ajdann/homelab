@@ -5,6 +5,7 @@ metadata:
   name: grafana-ingress
   namespace: monitoring
   annotations:
+    tailscale.com/proxy-class: homelab
     tailscale.com/tags: tag:k8s-operator
     gethomepage.dev/enabled: 'true'
     gethomepage.dev/name: 'Grafana'
@@ -12,6 +13,9 @@ metadata:
     gethomepage.dev/group: 'Monitoring'
     gethomepage.dev/icon: 'grafana.png'
     gethomepage.dev/href: 'https://grafana.${DOMAIN}'
+    # `gethomepage.dev/app` selects pods by label app.kubernetes.io/name=<value>.
+    # Grafana pods use `grafana`, not the deployment name `loki-stack-grafana`.
+    gethomepage.dev/app: 'grafana'
 spec:
   ingressClassName: tailscale
   rules:

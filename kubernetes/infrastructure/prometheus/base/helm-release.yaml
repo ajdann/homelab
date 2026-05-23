@@ -15,8 +15,148 @@ spec:
         name: prometheus
         namespace: prometheus
   values:
+    prometheusOperator:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        privileged: false
+        runAsNonRoot: true
+        runAsUser: 65534
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+      prometheusConfigReloader:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 50m
+            memory: 64Mi
+
+    # Homelab Grafana runs in loki-stack (monitoring); only deploy metrics stack here.
+    grafana:
+      enabled: false
+
+    # dotdc Kubernetes dashboards (gnetId 15757) filter on label_values(..., cluster).
+    kube-state-metrics:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        fsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        privileged: false
+        runAsNonRoot: true
+        runAsUser: 65534
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          memory: 64Mi
+          cpu: 25m
+        limits:
+          memory: 128Mi
+          cpu: 50m
+      prometheus:
+        monitor:
+          metricRelabelings:
+            - targetLabel: cluster
+              replacement: homelab
+
+    prometheus-node-exporter:
+      # systemd collector talks to host D-Bus; K3s/containerd AppArmor blocks it without unconfined.
+      # https://github.com/prometheus-community/helm-charts/issues/2304
+      podAnnotations:
+        container.apparmor.security.beta.kubernetes.io/node-exporter: unconfined
+      # hostRootFsMount adds --path.rootfs in the chart; also listing it in extraArgs duplicates the flag and crashes node-exporter.
+      hostRootFsMount:
+        enabled: false
+      extraHostVolumeMounts:
+        - name: host-root
+          hostPath: /
+          mountPath: /host/root
+          readOnly: true
+          type: Directory
+        - name: dbus
+          hostPath: /var/run/dbus/system_bus_socket
+          mountPath: /var/run/dbus/system_bus_socket
+          type: Socket
+          readOnly: true
+        - name: systemd-private
+          hostPath: /run/systemd/private
+          mountPath: /run/systemd/private
+          type: Socket
+          readOnly: true
+      # Grafana dashboard 1860 (homelab-node-exporter-full).
+      extraArgs:
+        - --path.rootfs=/host/root
+        - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+        - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
+        - --collector.pressure
+        - --collector.processes
+        - --collector.interrupts
+        - --collector.tcpstat
+        - --collector.systemd
+      resources:
+        requests:
+          memory: 64Mi
+          cpu: 25m
+        limits:
+          memory: 128Mi
+          cpu: 50m
+      prometheus:
+        monitor:
+          relabelings:
+            # Align nodename with Kubernetes node name for dashboard variables (job → nodename → instance).
+            - sourceLabels: [__meta_kubernetes_pod_node_name]
+              targetLabel: nodename
+            - targetLabel: cluster
+              replacement: homelab
+
+    kubelet:
+      serviceMonitor:
+        cAdvisorRelabelings:
+          - action: replace
+            sourceLabels: [__metrics_path__]
+            targetLabel: metrics_path
+          - targetLabel: cluster
+            replacement: homelab
+
     prometheus:
+      # Propagates to Prometheus CR and StatefulSet (prometheusSpec.labels is pod-only).
+      labels:
+        app.kubernetes.io/name: prometheus
+      # Headlamp Prometheus plugin auto-detect (headlamp-k8s/plugins: label headlamp-prometheus=true).
+      service:
+        labels:
+          headlamp-prometheus: "true"
       prometheusSpec:
+        labels:
+          app.kubernetes.io/name: prometheus
+        podMetadata:
+          labels:
+            app.kubernetes.io/name: prometheus
+            headlamp-prometheus: "true"
         resources:
           requests:
             memory: 512Mi
@@ -24,6 +164,12 @@ spec:
           limits:
             memory: 1Gi
             cpu: 400m
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          fsGroup: 2000
+          seccompProfile:
+            type: RuntimeDefault
         storageSpec:
           volumeClaimTemplate:
             spec:
@@ -50,27 +196,3 @@ spec:
               resources:
                 requests:
                   storage: 500Mi
-    grafana:
-      resources:
-        requests:
-          memory: 256Mi
-          cpu: 100m
-        limits:
-          memory: 512Mi
-          cpu: 200m
-    kubeStateMetrics:
-      resources:
-        requests:
-          memory: 64Mi
-          cpu: 25m
-        limits:
-          memory: 128Mi
-          cpu: 50m
-    nodeExporter:
-      resources:
-        requests:
-          memory: 50Mi
-          cpu: 25m
-        limits:
-          memory: 100Mi
-          cpu: 50m

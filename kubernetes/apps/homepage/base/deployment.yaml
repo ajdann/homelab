@@ -15,12 +15,18 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: homepage
+      annotations:
+        # Reloader auto-detects mounted ConfigMaps/Secrets and rolls this
+        # Deployment when any of them change (e.g. the `homepage` ConfigMap).
+        reloader.stakater.com/auto: 'true'
     spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
         fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       serviceAccountName: homepage
       automountServiceAccountToken: true
       containers:

@@ -85,7 +85,7 @@ Every Helm component follows this exact structure:
 
 ## ACTIVE COMPONENTS
 
-### Infrastructure (11 active of 17)
+### Infrastructure (12 active of 17)
 
 #### Former Core (2 of 9 active)
 
@@ -94,7 +94,7 @@ Every Helm component follows this exact structure:
 | **tailscale** | HelmRelease | 1.90.9 | Active |
 | **reloader** | HelmRelease | — | Active |
 | headlamp | HelmRelease + `ClusterRole/headlamp-server` | Tailscale ingress | UI pod SA = aggregate `view` + auth reviews (not `cluster-admin`); use a stronger bearer token in the UI for writes/exec |
-| kured | HelmRelease | — | Commented |
+| **kured** | HelmRelease | 5.x | Active (signal reboot, 03:00–05:00 UTC window) |
 | netdata | HelmRelease | — | Commented |
 | nginx-ingress | HelmRelease | — | Commented |
 | prometheus | HelmRelease | — | Commented |
@@ -130,27 +130,26 @@ Every Helm component follows this exact structure:
 | nextcloud | HelmRelease | Commented |
 | seafile | Raw manifests | Commented |
 
-## KYVERNO POLICIES (16 available, 1 enabled)
+## KYVERNO POLICIES (16 available, 9 enabled — all Audit)
 
-| Policy | Mode | Enforces |
-|--------|------|----------|
-| **require-labels** | Audit | `app`, `environment`, `team` labels on Pods |
-| require-security-context | Audit | runAsNonRoot, capabilities, readOnlyRootFilesystem |
-| auto-add-security-context | **Enforce** (mutate) | Auto-injects security context on Pods/Deployments |
-| prevent-privileged-containers | Audit | Blocks `privileged: true` (exempts kured namespace) |
-| prevent-latest-tag | Audit | Blocks `:latest` image tags |
-| require-resource-limits | Audit | CPU + memory limits/requests required |
-| require-network-policy | Audit | Namespace must have `network-policy` label |
-| pod-security-baseline-standards | Audit | K8s PSS baseline profile |
-| pod-security-restricted | Audit | K8s PSS restricted profile |
-| podsecurity-subrule-restricted-seccomp | Audit | Restricted PSS minus seccomp |
-| podsecurity-subrule-restricted-capabilities | Audit | Restricted PSS with image exemptions |
-| verify-flux-git-repositories | Audit | GitRepository URLs must match `github.com/fluxcd/*` |
-| verify-flux-images | Audit | Cosign signature verification for Flux images |
-| verify-flux-sources-in-cel | Audit | CEL-based source validation (requires Kyverno 1.11+) |
-| detect-non-flux-objects | Audit | Flags resources missing Flux management labels |
+| Policy | Enabled | Enforces |
+|--------|---------|----------|
+| **require-labels** | yes | `app.kubernetes.io/name` on workloads |
+| **require-resource-limits** | yes | CPU + memory limits/requests on all containers |
+| **require-security-context** | yes | runAsNonRoot, drop ALL caps, readOnlyRootFS, seccomp |
+| **prevent-privileged-containers** | yes | `privileged: true` (exempts `kured` ns) |
+| **prevent-latest-tag** | yes | Disallows `:latest` image tags |
+| **pod-security-baseline-standards** | yes | K8s PSS baseline profile |
+| **detect-non-flux-objects** | yes | Flags resources missing Flux labels |
+| **verify-flux-git-repositories** | yes | `flux-system` GitRepository → `github.com/ajdann/*` |
+| **verify-flux-images** | yes | Cosign verification for Flux controller images |
+| auto-add-security-context | no | Mutates workloads (not audit-only) |
+| require-network-policy | no | Namespace label only, not a real NetworkPolicy |
+| pod-security-restricted | no | Enable after baseline backlog is cleared |
+| podsecurity-subrule-* | no | Upstream samples with hardcoded exemptions |
+| verify-flux-sources-in-cel | no | Placeholder `myorg` URLs |
 
-Enable policies by uncommenting in `infrastructure/kyverno/base/policies/kustomization.yaml`.
+Violations are reported only (`validationFailureAction: Audit`). Review in Policy Reporter UI. List in `infrastructure/kyverno/base/policies/kustomization.yaml`.
 
 ## SECRETS MANAGEMENT
 

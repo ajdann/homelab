@@ -15,6 +15,11 @@ flux_components_path: '{{ playbook_dir }}/../../../kubernetes/clusters/homelab/f
 # Host Tailscale agent (k8s-server role): join tailnet on the node for MagicDNS / OIDC JWKS.
 tailscale_agent_enable: true
 
+# Unattended Ubuntu/Debian security updates (unattended_upgrades role).
+# Installs -security packages; leaves /var/run/reboot-required for Kured (auto_reboot: false).
+unattended_upgrades_enable: true
+unattended_upgrades_auto_reboot: false
+
 # --- K3s kube-apiserver OIDC (Headlamp + Authentik) — not secrets; edit here or override per inventory ---
 # Headlamp sends the Authentik id_token to the API; without these flags you get 401 after OIDC login.
 # The apiserver process on THIS node must resolve the issuer host and fetch JWKS (HTTPS). MagicDNS

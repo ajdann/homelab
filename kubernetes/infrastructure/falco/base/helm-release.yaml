@@ -15,8 +15,35 @@ spec:
         name: falco
         namespace: falco
   values:
+    driver:
+      kind: modern_ebpf
     falco:
       json_output: true
       http_output:
         enabled: true
         url: http://falcosidekick.falcosidekick.svc.cluster.local:2801/
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 512Mi
+    falcoctl:
+      artifact:
+        install:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi
+        follow:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 200m
+              memory: 256Mi

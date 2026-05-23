@@ -11,7 +11,7 @@ metadata:
     policies.kyverno.io/description: >-
       This policy prevents the use of 'latest' image tags which can lead to unpredictable deployments and security issues.
 spec:
-  validationFailureAction: audit
+  validationFailureAction: Audit
   background: true
   rules:
     - name: check-latest-tag
@@ -20,6 +20,13 @@ spec:
           - resources:
               kinds:
                 - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
       validate:
         message: "Using 'latest' tag is not allowed. Please use a specific version tag."
         pattern:

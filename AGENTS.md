@@ -49,10 +49,16 @@ homelab/
 | Bootstrap local | `make vagrant-full` | Brings up k3s-master-1 with full provisioning |
 | Add K8s component | `kubernetes/infrastructure/<name>/` or `kubernetes/apps/<name>/` | Follow base/overlays/dev pattern |
 | Enable/disable component | `kubernetes/infrastructure/overlays/dev/kustomization.yaml` or `kubernetes/apps/overlays/dev/kustomization.yaml` | Comment/uncomment resource line |
+| Flux branch (GitOps) | `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` | Normally `dev`; feature branches temporarily — see `.cursor/rules/git-workflow.mdc` |
+| Switch live cluster to a git branch | `make flux-set-branch BRANCH=feature/foo` | **Required** after gitrepository.yaml change — patch GitRepository + reconcile |
 | Add Ansible role | `infra/ansible/roles/<name>/` | tasks/, defaults/, vars/, handlers/ |
 | Add Kyverno policy | `kubernetes/infrastructure/kyverno/base/policies/` | Then add to kustomization.yaml |
 | Tailscale OAuth | `secrets/.env` → Ansible creates K8s Secret | See `.env.example` for format |
 | Health check | `make healthcheck` | Runs cluster_health role |
+| Cursor MCP / kubectl via Tailscale | `make kubeconfig-tailscale` | Writes `secrets/kubeconfig-tailscale`; run if missing before cluster debug |
+| Cursor MCP health | `make mcp-check` | Reports missing uv, flux binary, kubeconfig, grafana token |
+| Cursor MCP kubeconfig | `make kubeconfig-tailscale` | AI can run when `mcp-check` fails kubeconfig |
+| Cursor MCP Grafana token | `make grafana-mcp-token` | AI can run when token empty; user installs uv + flux binary |
 | CI workflows | `.github/workflows/` | yamllint, kubesec, kustomize-validate, trivy, gitleaks, checkov |
 
 ## CONVENTIONS
@@ -96,6 +102,9 @@ make vagrant-full
 # Health check
 make healthcheck
 
+# Tailscale kubeconfig for kubectl / Cursor MCP (if secrets/kubeconfig-tailscale missing)
+make kubeconfig-tailscale
+
 # Tailscale agent only (Vagrant)
 make tailscale-vagrant
 
@@ -107,11 +116,34 @@ bash kubernetes/infrastructure/wazuh/base/certs/indexer_cluster/generate_certs.s
 
 # Terraform (Proxmox only)
 cd infra/terraform && terraform apply
+
+# Flux: point live cluster at a git branch (feature testing)
+make flux-set-branch BRANCH=feature/my-topic
 ```
+
+## GIT / FLUX WORKFLOW
+
+```
+feature/short-topic  →  PR  →  dev  →  cluster (Flux on dev)
+                              ↘
+                                 PR  →  main  (optional)
+```
+
+**Both steps required** for cluster-facing work:
+
+1. **Git:** edit `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` → push branch
+2. **Live cluster:** `make flux-set-branch BRANCH=...` (or kubectl / Flux MCP / flux CLI) — **YAML alone does not switch the cluster**
+
+| Phase | Git (`gitrepository.yaml`) | Live cluster |
+|-------|---------------------------|--------------|
+| Start feature | `branch: feature/foo` | `make flux-set-branch BRANCH=feature/foo` |
+| Finish | `branch: dev` in PR | After merge: `make flux-set-branch BRANCH=dev` |
+
+Full rules: `.cursor/rules/git-workflow.mdc`
 
 ## NOTES
 
-- **Flux reconciles `dev` branch** — not `main`. See `gitrepository.yaml`
+- **Flux default branch:** `dev` in `gitrepository.yaml` (feature branches are temporary)
 - **GitOps interval**: GitRepository polls every 10s, Kustomization reconciles every 1m
 - **infrastructure/ has 11 active components** (2 core: Tailscale + Reloader, 7 security, 1 monitoring: loki-stack, 1 app). Others (dashboard, traefik, prometheus, etc.) are commented out in `kubernetes/infrastructure/overlays/dev/kustomization.yaml`
 - **Only 1 app active** in `apps/`: Homepage. Others (adguard, gitea, authentik, nextcloud, seafile) commented out in `kubernetes/apps/overlays/dev/kustomization.yaml`

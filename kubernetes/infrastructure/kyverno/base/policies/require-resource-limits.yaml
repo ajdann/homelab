@@ -11,7 +11,7 @@ metadata:
     policies.kyverno.io/description: >-
       This policy ensures that all pods have resource limits and requests defined. This helps prevent resource exhaustion and ensures fair resource allocation.
 spec:
-  validationFailureAction: audit
+  validationFailureAction: Audit
   background: true
   rules:
     - name: check-resource-limits
@@ -20,6 +20,16 @@ spec:
           - resources:
               kinds:
                 - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                - kube-system
+                - kube-public
+                - kube-node-lease
+                # Tailscale operator-managed proxies; ProxyClass container resources
+                # break STS creation (pod vs container request validation).
+                - tailscale
       validate:
         message: 'Resource limits and requests are required for all containers'
         pattern:

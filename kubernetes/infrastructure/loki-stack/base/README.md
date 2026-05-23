@@ -303,13 +303,40 @@ grafana:
 
 ### Grafana Dashboards
 
-Import pre-built dashboards:
+Dashboards are provisioned via GitOps:
 
-1. Go to **Dashboards** → **Import**
-2. Enter dashboard ID or upload JSON
-3. Recommended dashboards:
-   - Loki Dashboard: `13639`
-   - Kubernetes Cluster Monitoring: `7249`
+| Dashboard | Source | Datasource |
+|-----------|--------|------------|
+| Kubernetes / Views / Global (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
+| Node Exporter Full (homelab) | ConfigMap `loki-stack-grafana-node-exporter-dashboard` | Prometheus |
+| Falco (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Loki |
+| Loki / Promtail | gnetId 13639 | Loki |
+| Loki Kubernetes Logs | gnetId 15141 | Loki |
+
+gnetId dashboards use the `default` provider. Patched homelab dashboards use ConfigMap providers (`homelab`, `homelab-node`). Falco events require **Falco → Falcosidekick → Loki** (see `falcosidekick` Helm values).
+
+Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
+
+#### Node Exporter Full — panels showing “No data”
+
+1. **Dashboard variables (top of page):** Set **Job** to `node-exporter` and **Instance** to **All** or your node (`IP:9100`). Top gauges use a **5m** rate window (not `$__rate_interval`) so instant panels work with the default 30s Prometheus scrape interval.
+2. **Collectors:** Configured in `prometheus/base/helm-release.yaml`: `pressure` (PSI), `processes`, `interrupts`, `tcpstat`, `systemd` (D-Bus socket mount + AppArmor `unconfined` on the `node-exporter` container). Reconcile the Prometheus HelmRelease after changing.
+3. **Systemd row empty:** Check node-exporter logs for `collector failed name=systemd` / AppArmor; metrics need `node_systemd_units` in Prometheus Explore.
+4. **PSI panels:** Need Linux 4.20+ with PSI (`/proc/pressure/` on the node). Enabled via `--collector.pressure` (also on by default in node_exporter).
+5. **Quick checks in Grafana → Explore (Prometheus):**
+   - `up{job="node-exporter"}`
+   - `node_pressure_cpu_waiting_seconds_total{job="node-exporter"}`
+   - `node_systemd_units{job="node-exporter",state="failed"}`
+   - `node_processes_state{job="node-exporter"}`
+
+#### Dashboards show “No data” and browser console has 401
+
+Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Authentik access token ~8h, no refresh token). Logs show `user token not found` / `No refresh token available`.
+
+1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Authentik only (no local login form).
+2. **Authentik:** Grafana OAuth provider must include the `offline_access` scope mapping or refresh tokens are never issued (`No refresh token available` in logs).
+3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Authentik-only login (`disable_login_form`, `auth.basic` off).
+4. **Not the cause:** Prometheus/Loki datasource URLs (401 is session auth, not datasource).
 
 ### Alerting
 

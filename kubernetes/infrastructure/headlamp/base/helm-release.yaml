@@ -19,6 +19,13 @@ spec:
     fullnameOverride: headlamp
     config:
       inCluster: true
+      # Prometheus plugin: bundled in the image (static-plugins). Chart 0.41.0 cannot set the plugin URL via
+      # values yet (upstream PR kubernetes-sigs/headlamp#4643: config.prometheus.endpoint). Until that merges,
+      # rely on plugin auto-detect (prometheus HelmRelease labels headlamp-prometheus=true) or per-user UI:
+      # Settings → Plugins → Prometheus → address prometheus/prometheus-kube-prometheus-prometheus:9090
+      # When chart supports it (after PR #4643 merges), uncomment:
+      # prometheus:
+      #   endpoint: http://prometheus-kube-prometheus-prometheus.prometheus.svc.cluster.local:9090
       # OIDC via Authentik (Secret headlamp-oidc). Upstream Headlamp still shows "Use a token" on the login screen;
       # there is no supported chart flag to hide it as of chart 0.41.0.
       oidc:
@@ -44,6 +51,22 @@ spec:
       port: 80
     ingress:
       enabled: false
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      runAsNonRoot: true
+      runAsUser: 1000
+      capabilities:
+        drop:
+          - ALL
+      seccompProfile:
+        type: RuntimeDefault
     resources:
       limits:
         cpu: 500m

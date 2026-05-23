@@ -12,7 +12,14 @@ spec:
     kind: GitRepository
     name: homelab-repo
   wait: true
-  timeout: 2m
+  # Helm upgrades (prometheus, loki-stack, authentik) often exceed 2m.
+  timeout: 15m
+  # Flux default health lookup used the wrong GVK for PolicyException (NotFound).
+  healthChecks:
+    - apiVersion: kyverno.io/v2
+      kind: PolicyException
+      name: host-security-workloads
+      namespace: kyverno
   postBuild:
     substituteFrom:
       - kind: ConfigMap

@@ -49,8 +49,34 @@ spec:
       error_reporting:
         enabled: true
     server:
+      # Chart maps securityContext → pod, containerSecurityContext → container.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        privileged: false
+        runAsNonRoot: true
+        runAsUser: 1000
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          # cpu limit enables Homepage % (usage / limit); sized for IdP + OIDC traffic.
+          cpu: 1000m
+          memory: 1Gi
       ingress:
         annotations:
+          tailscale.com/proxy-class: homelab
           tailscale.com/tags: tag:k8s-operator
           # Allow cluster pods to reach this Ingress via MagicDNS (OIDC discovery, callbacks).
           tailscale.com/experimental-forward-cluster-traffic-via-ingress: 'true'
@@ -60,9 +86,11 @@ spec:
           gethomepage.dev/group: 'Administration'
           gethomepage.dev/icon: 'authentik.png'
           gethomepage.dev/href: 'https://authentik.${DOMAIN}'
+          # Pods share app.kubernetes.io/name=authentik; scope to server only
+          # (worker is a separate Deployment with component=worker).
+          gethomepage.dev/pod-selector: 'app.kubernetes.io/component=server,app.kubernetes.io/name=authentik'
           # gethomepage.dev/widget.type: 'kubernetes'
           # gethomepage.dev/widget.url: 'https://authentik.${DOMAIN}'
-          # gethomepage.dev/pod-selector: 'app.kubernetes.io/name=authentik'
         ingressClassName: tailscale
         enabled: true
         https: true
@@ -71,8 +99,54 @@ spec:
           - authentik
         hosts:
         - authentik
+    worker:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containerSecurityContext:
+        allowPrivilegeEscalation: false
+        privileged: false
+        runAsNonRoot: true
+        runAsUser: 1000
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+      resources:
+        requests:
+          cpu: 100m
+          memory: 512Mi
+        limits:
+          cpu: 1000m
+          memory: 1Gi
     postgresql:
       auth:
         username: authentik
         password: 'LKz0EYm4iv'
       enabled: true
+      primary:
+        podSecurityContext:
+          runAsNonRoot: true
+          fsGroup: 1001
+          seccompProfile:
+            type: RuntimeDefault
+        containerSecurityContext:
+          allowPrivilegeEscalation: false
+          privileged: false
+          runAsNonRoot: true
+          capabilities:
+            drop:
+              - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests:
+            cpu: 100m
+            memory: 256Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi

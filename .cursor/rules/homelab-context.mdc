@@ -14,3 +14,7 @@ This repo is a **Kubernetes homelab** (K3s + Tailscale + security stack: Wazuh, 
 **Tools:** Ansible, K3s, Flux (GitOps, dev branch), Tailscale (OAuth + tag k8s-operator). YAML for config; never commit secrets.
 
 **User preferences:** Clear, concise explanations; inform about changes. Full details in **CONTEXT.md** and **README.md**.
+
+**MCP:** Run `make mcp-check` when MCP/cluster tools fail. Rule: `.cursor/rules/mcp-homelab.mdc`.
+
+**Git / Flux:** Feature work = **(1)** update `gitrepository.yaml` + push **and (2)** `make flux-set-branch` (or kubectl / Flux MCP / flux CLI) so the **live cluster** tracks the branch. YAML alone is not enough. Rule: `.cursor/rules/git-workflow.mdc`.

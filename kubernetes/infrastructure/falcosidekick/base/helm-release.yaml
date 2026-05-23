@@ -30,10 +30,14 @@ spec:
     securityContext:
       allowPrivilegeEscalation: false
       privileged: false
+      runAsNonRoot: true
+      runAsUser: 1234
       capabilities:
         drop:
           - ALL
       readOnlyRootFilesystem: true
+      seccompProfile:
+        type: RuntimeDefault
 
     # Resource limits
     resources:
@@ -46,10 +50,10 @@ spec:
 
     config:
       # Debug mode
-      debug: true
+      debug: false
       loki:
         hostport: 'http://loki-stack.monitoring.svc.cluster.local:3100'
-        minimumpriority: info
+        minimumpriority: informational
 
       # Falco event forwarding endpoint
       # This is the webhook URL where Falco will send events
