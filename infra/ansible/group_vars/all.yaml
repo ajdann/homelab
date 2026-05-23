@@ -1,4 +1,4 @@
-kubernetes_vip: 20.108.64.87
+kubernetes_vip: 192.168.1.200
 kubernetes_tls_sans: 'localhost, 127.0.0.1'
 remote_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
 

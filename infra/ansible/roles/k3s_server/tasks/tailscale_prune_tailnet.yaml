@@ -17,6 +17,7 @@
     tailscale_prune_env_file_effective: >-
       {{ tailscale_prune_env_file | default(local_env_file_path | default(playbook_dir + '/../../../secrets/.env')) }}
   delegate_to: localhost
+  become: false
   run_once: true
 
 - name: Stat K3s kubeconfig path (gate Tailscale prune to first install only)
@@ -28,10 +29,12 @@
   ansible.builtin.stat:
     path: '{{ tailscale_prune_env_file_effective }}'
   delegate_to: localhost
+  become: false
   run_once: true
   register: tailscale_prune_env_presence
 
 - name: Prune stale tailscale-operator* devices via Tailscale API
+  become: false
   when:
     - tailscale_prune_enabled | default(true) | bool
     - tailscale_prune_env_presence.stat.exists

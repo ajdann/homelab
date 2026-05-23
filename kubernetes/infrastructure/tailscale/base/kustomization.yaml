@@ -6,4 +6,3 @@ resources:
 - helm-repository.yaml
 - helm-release.yaml
 - rbac.yaml
-- dnsconfig.yaml

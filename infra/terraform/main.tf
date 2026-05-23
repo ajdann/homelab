@@ -53,10 +53,10 @@ resource "proxmox_vm_qemu" "server" {
   }
 
   # Cloud-Init settings
-  ciuser     = file("../secrets/vm_user")
-  # cipassword = file("../secrets/vm_password")
+  ciuser     = file("../../secrets/vm_user")
+  # cipassword = file("../../secrets/vm_password")
   ciupgrade  = true
-  sshkeys    = file("../secrets/vm_ssh_pub_key")
+  sshkeys    = file("../../secrets/vm_ssh_pub_key")
 
   serial {
     id   = 0

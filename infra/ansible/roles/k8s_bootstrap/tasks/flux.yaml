@@ -51,6 +51,7 @@
       - '--exclude=.git'
     set_remote_user: true
   delegate_to: localhost
+  become: false
   when: not (vagrant_run | default(false))
 
 - name: Find Flux manifests on remote

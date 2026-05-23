@@ -17,6 +17,7 @@
     - lsb-release
     - btop
     - htop
+    - rsync
 
 - name: Create venv
   command: python3 -m venv /opt/pyenv
