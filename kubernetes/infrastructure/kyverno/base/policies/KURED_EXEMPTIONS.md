@@ -31,6 +31,12 @@ Kured violations in policy reports are **expected and acceptable**. The tool is 
 2. **Command-based reboots** - Requires full privileges but is more direct
 3. **Manual node management** - Bypasses Kured entirely but requires manual intervention
 
+## Host OS (Ansible)
+
+The `unattended_upgrades` role on `k8s-server.yaml` installs security updates and sets
+`Unattended-Upgrade::Automatic-Reboot "false"` so **`/var/run/reboot-required`** is created
+for Kured to handle reboots in the Helm-configured window (03:00–05:00 UTC).
+
 ## Current Configuration
 
 - Uses signal-based reboot method (`rebootMethod: "signal"`)

@@ -10,6 +10,9 @@ age.key
 *.log
 kubeconfig
 secrets/
+.cursor/bin/*
+!.cursor/bin/README.md
+.cursor/mcp.env
 terraform/secrets.auto.tfvars
 *.tfstate
 *.tfstate.backup

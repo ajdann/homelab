@@ -14,11 +14,26 @@ spec:
         kind: HelmRepository
         name: grafana
         namespace: monitoring
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              version: v1
+              kind: StatefulSet
+              name: loki-stack
+            patch: |
+              - op: add
+                path: /metadata/labels/app.kubernetes.io~1name
+                value: loki
   values:
     # Loki configuration
     loki:
       enabled: true
       replicas: 1
+      labels:
+        app.kubernetes.io/name: loki
+      podLabels:
+        app.kubernetes.io/name: loki
 
       # Persistence for Loki
       persistence:
@@ -122,6 +137,24 @@ spec:
           cpu: 100m
           memory: 256Mi
 
+      initChownData:
+        resources:
+          requests:
+            cpu: 10m
+            memory: 16Mi
+          limits:
+            cpu: 50m
+            memory: 64Mi
+
+      downloadDashboards:
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
+
       # Persistence for Grafana
       persistence:
         enabled: true
@@ -212,16 +245,24 @@ spec:
       grafana.ini:
         server:
           root_url: 'https://grafana.${DOMAIN}/'
+          domain: 'grafana.${DOMAIN}'
           serve_from_sub_path: false
         security:
           admin_user: admin
           admin_password: admin
+          cookie_secure: true
+          cookie_samesite: lax
         users:
           allow_sign_up: false
           auto_assign_org: true
           auto_assign_org_role: Admin
         auth:
           disable_login_form: true
+          oauth_auto_login: true
+          # Reduce rotate spam when browser holds a stale grafana_session cookie (logs: auth-tokens/rotate 401).
+          token_rotation_interval_minutes: 1440
+          login_maximum_inactive_lifetime_duration: 30d
+          login_maximum_lifetime_duration: 90d
         auth.basic:
           enabled: false
         auth.anonymous:
@@ -230,12 +271,14 @@ spec:
           enabled: true
           name: Authentik
           allow_sign_up: true
+          auto_login: true
           client_id: grafanaHomelabK8s
           # Same secret as apps/authentik/overlays/dev/grafana-provider.secret.yaml (dev-only; rotate for prod).
           client_secret: gW9xK2mL7vQ4nR8tY1pZ5cH3fJ6sD0bN4eA8iU1oX7qM2vW9yR5tH0jL6kP8
-          scopes: openid email profile
+          scopes: openid email profile offline_access
           empty_scopes: false
           use_pkce: true
+          use_refresh_token: true
           # Authentik 2024.2+ uses global OAuth paths; client_id selects the provider (slug-prefixed /o/<slug>/authorize/ 404s).
           # Browser must use MagicDNS/public host for authorize; token + userinfo run inside the pod and cannot resolve *.ts.net (use cluster DNS).
           auth_url: https://authentik.${DOMAIN}/application/o/authorize/
@@ -256,7 +299,10 @@ spec:
       # Dashboard sidecar must stay off when using Helm `dashboards` (gnetId).
       # If enabled, it replaces dashboard providers and only watches /tmp/dashboards,
       # so files under /var/lib/grafana/dashboards/default are never loaded.
+      # Static datasources above; sidecar only watches labeled Secrets/ConfigMaps.
       sidecar:
+        datasources:
+          enabled: false
         dashboards:
           enabled: false
 

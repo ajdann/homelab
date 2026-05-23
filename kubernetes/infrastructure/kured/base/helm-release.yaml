@@ -15,13 +15,15 @@ spec:
         name: kured
         namespace: kured
   values:
+    # Requires host OS to set /var/run/reboot-required (e.g. Ubuntu unattended-upgrades).
     configuration:
+      useRebootSentinelHostPath: true
       startTime: '3:00'
       endTime: '5:00'
       timeZone: 'UTC'
-      rebootMethod: 'signal'
+      rebootMethod: signal
       rebootSignal: '39'
-      period: '1h'
+      period: 1h
     resources:
       limits:
         cpu: 100m

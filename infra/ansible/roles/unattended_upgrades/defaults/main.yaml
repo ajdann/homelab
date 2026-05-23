@@ -1,0 +1,16 @@
+---
+# Unattended security updates on K3s nodes. Creates /var/run/reboot-required when a
+# reboot is needed; pair with Kured (03:00–05:00 UTC) for cordon/drain/reboot.
+unattended_upgrades_enable: true
+
+# false = install patches only; Kured reboots in its maintenance window.
+unattended_upgrades_auto_reboot: false
+unattended_upgrades_reboot_time: '03:30'
+
+unattended_upgrades_origins:
+  - '${distro_id}:${distro_codename}-security'
+
+# apt periodic jobs (daily)
+unattended_upgrades_update_package_lists: '1'
+unattended_upgrades_unattended_upgrade: '1'
+unattended_upgrades_autoclean_interval: '7'

@@ -30,6 +30,8 @@ spec:
                 - kube-public
                 - kube-node-lease
                 - kured
+                # Tailscale operator proxies (privileged init, hostNetwork). See EXEMPTIONS.md.
+                - tailscale
       validate:
         podSecurity:
           level: baseline

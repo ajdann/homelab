@@ -1,25 +1,10 @@
 ---
 # Cluster-scoped; lives outside namespace-transformed base (see cluster/kustomization.yaml).
+# Container resources in ProxyClass conflict with the operator's default pod-level
+# requests (1m/1Mi) and prevent StatefulSet creation. Exempt tailscale namespace
+# from require-resource-limits until upstream supports pod-level overrides.
 apiVersion: tailscale.com/v1alpha1
 kind: ProxyClass
 metadata:
   name: homelab
-spec:
-  statefulSet:
-    pod:
-      tailscaleInitContainer:
-        resources:
-          requests:
-            cpu: 10m
-            memory: 32Mi
-          limits:
-            cpu: 100m
-            memory: 64Mi
-      tailscaleContainer:
-        resources:
-          requests:
-            cpu: 25m
-            memory: 64Mi
-          limits:
-            cpu: 200m
-            memory: 128Mi
+spec: {}

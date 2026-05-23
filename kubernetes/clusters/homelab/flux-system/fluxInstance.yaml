@@ -128,6 +128,66 @@ spec:
               limits:
                 cpu: 250m
                 memory: 128Mi
+      - target:
+          kind: Deployment
+          name: source-controller
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: source-controller
+            labels:
+              app.kubernetes.io/name: source-controller
+      - target:
+          kind: Deployment
+          name: kustomize-controller
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: kustomize-controller
+            labels:
+              app.kubernetes.io/name: kustomize-controller
+      - target:
+          kind: Deployment
+          name: helm-controller
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: helm-controller
+            labels:
+              app.kubernetes.io/name: helm-controller
+      - target:
+          kind: Deployment
+          name: notification-controller
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: notification-controller
+            labels:
+              app.kubernetes.io/name: notification-controller
+      - target:
+          kind: Deployment
+          name: image-reflector-controller
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: image-reflector-controller
+            labels:
+              app.kubernetes.io/name: image-reflector-controller
+      - target:
+          kind: Deployment
+          name: image-automation-controller
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: image-automation-controller
+            labels:
+              app.kubernetes.io/name: image-automation-controller
   # sync:
   #   kind: GitRepository
   #   interval: 1m0s

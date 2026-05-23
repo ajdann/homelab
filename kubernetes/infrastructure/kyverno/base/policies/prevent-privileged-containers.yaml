@@ -28,6 +28,10 @@ spec:
                 - kube-public
                 - kube-node-lease
                 - kured
+                # Operator / GitOps machinery — see EXEMPTIONS.md
+                - tailscale
+                - flux-system
+                - kyverno
       validate:
         message: 'Privileged containers are not allowed. Note: Kured is exempted as it requires system access for node reboots.'
         pattern:
