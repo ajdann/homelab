@@ -1,4 +1,5 @@
 # Point Flux GitRepository at a branch and trigger reconcile (live cluster switch).
+# Step 2 of git-workflow: required after editing gitrepository.yaml — see .cursor/rules/git-workflow.mdc
 param(
     [Parameter(Mandatory = $true)]
     [string]$Branch

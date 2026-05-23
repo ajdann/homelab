@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Point Flux GitRepository at a branch and trigger reconcile.
+# Point Flux GitRepository at a branch and trigger reconcile (live cluster switch).
+# Step 2 of git-workflow: required after editing gitrepository.yaml — see .cursor/rules/git-workflow.mdc
 set -euo pipefail
 BRANCH="${1:?usage: flux-set-branch.sh <branch>}"
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

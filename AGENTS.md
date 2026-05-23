@@ -50,7 +50,7 @@ homelab/
 | Add K8s component | `kubernetes/infrastructure/<name>/` or `kubernetes/apps/<name>/` | Follow base/overlays/dev pattern |
 | Enable/disable component | `kubernetes/infrastructure/overlays/dev/kustomization.yaml` or `kubernetes/apps/overlays/dev/kustomization.yaml` | Comment/uncomment resource line |
 | Flux branch (GitOps) | `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` | Normally `dev`; feature branches temporarily — see `.cursor/rules/git-workflow.mdc` |
-| Switch live cluster to a branch | `make flux-set-branch BRANCH=feature/foo` | kubectl patch + reconcile annotate |
+| Switch live cluster to a git branch | `make flux-set-branch BRANCH=feature/foo` | **Required** after gitrepository.yaml change — patch GitRepository + reconcile |
 | Add Ansible role | `infra/ansible/roles/<name>/` | tasks/, defaults/, vars/, handlers/ |
 | Add Kyverno policy | `kubernetes/infrastructure/kyverno/base/policies/` | Then add to kustomization.yaml |
 | Tailscale OAuth | `secrets/.env` → Ansible creates K8s Secret | See `.env.example` for format |
@@ -129,12 +129,17 @@ feature/short-topic  →  PR  →  dev  →  cluster (Flux on dev)
                                  PR  →  main  (optional)
 ```
 
-1. Branch from `dev`: `feature/*` or `fix/*`
-2. Set `gitrepository.yaml` → feature branch; push; `make flux-set-branch BRANCH=...`
-3. Before PR to `dev`: set `gitrepository.yaml` back to `branch: dev`
-4. Merge PR → `dev`; optional promote `dev` → `main`
+**Both steps required** for cluster-facing work:
 
-Full agent rules: `.cursor/rules/git-workflow.mdc`
+1. **Git:** edit `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` → push branch
+2. **Live cluster:** `make flux-set-branch BRANCH=...` (or kubectl / Flux MCP / flux CLI) — **YAML alone does not switch the cluster**
+
+| Phase | Git (`gitrepository.yaml`) | Live cluster |
+|-------|---------------------------|--------------|
+| Start feature | `branch: feature/foo` | `make flux-set-branch BRANCH=feature/foo` |
+| Finish | `branch: dev` in PR | After merge: `make flux-set-branch BRANCH=dev` |
+
+Full rules: `.cursor/rules/git-workflow.mdc`
 
 ## NOTES
 
