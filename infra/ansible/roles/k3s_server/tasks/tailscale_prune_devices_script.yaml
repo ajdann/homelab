@@ -1,0 +1,146 @@
+---
+# Run scripts/tailscale-prune-devices.sh on the Ansible controller (localhost).
+# Requires bash, curl, jq on the controller; secrets/.env with OAuth device-delete scope.
+#
+# tailscale_prune_script_mode:
+#   all_with_tags   — delete every device with any tag in tailscale_prune_script_tags (cold start)
+#   duplicates      — delete stale k8s-operator duplicates only (--k8s-operator-duplicates)
+#   hostname_regex  — delete hostnames matching tailscale_prune_operator_hostname_regex
+
+- name: Resolve tailscale-prune-devices.sh path on controller
+  ansible.builtin.set_fact:
+    tailscale_prune_script_path: >-
+      {{ tailscale_prune_script_path
+         | default(playbook_dir + '/../../../scripts/tailscale-prune-devices.sh') }}
+  delegate_to: localhost
+  become: false
+  run_once: true
+
+- name: Stat tailscale-prune-devices.sh on controller
+  ansible.builtin.stat:
+    path: '{{ tailscale_prune_script_path }}'
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: tailscale_prune_script_presence
+
+- name: Skip tailnet prune when script is missing on controller
+  ansible.builtin.debug:
+    msg: >-
+      Tailscale tailnet prune skipped: {{ tailscale_prune_script_path }} not found on Ansible controller.
+      Run from repo root (WSL/bash) or install scripts/tailscale-prune-devices.sh.
+  delegate_to: localhost
+  run_once: true
+  when: not tailscale_prune_script_presence.stat.exists
+
+- name: Prune tailnet devices via tailscale-prune-devices.sh
+  when:
+    - tailscale_prune_script_presence.stat.exists
+    - tailscale_prune_env_presence.stat.exists
+  block:
+    - name: Log tailscale-prune-devices mode
+      ansible.builtin.debug:
+        msg: >-
+          Running {{ tailscale_prune_script_path }}
+          (mode={{ tailscale_prune_script_mode | default('all_with_tags') }}).
+      delegate_to: localhost
+      run_once: true
+
+    - name: Run tailscale-prune-devices.sh (all tagged operator/proxy devices)
+      ansible.builtin.shell: |
+        set -euo pipefail
+        cmd=(bash "{{ tailscale_prune_script_path }}")
+        {% for tag in tailscale_prune_script_tags | default(['tag:k8s-operator', 'tag:k8s']) %}
+        cmd+=(--all-with-tag "{{ tag }}")
+        {% endfor %}
+        cmd+=(--execute --yes)
+        "${cmd[@]}"
+      args:
+        executable: /bin/bash
+      delegate_to: localhost
+      become: false
+      run_once: true
+      environment:
+        HOMELAB_ENV_FILE: '{{ tailscale_prune_env_file_effective }}'
+      register: tailscale_prune_script_all_tags
+      changed_when: "'Deleted' in (tailscale_prune_script_all_tags.stdout | default(''))"
+      failed_when: false
+      when: (tailscale_prune_script_mode | default('all_with_tags')) == 'all_with_tags'
+
+    - name: Run tailscale-prune-devices.sh (stale k8s-operator duplicates)
+      ansible.builtin.command:
+        argv:
+          - bash
+          - '{{ tailscale_prune_script_path }}'
+          - --k8s-operator-duplicates
+          - --stale-minutes
+          - '{{ tailscale_prune_script_stale_minutes | default(5) | string }}'
+          - --execute
+          - --yes
+      delegate_to: localhost
+      become: false
+      run_once: true
+      environment:
+        HOMELAB_ENV_FILE: '{{ tailscale_prune_env_file_effective }}'
+      register: tailscale_prune_script_duplicates
+      changed_when: "'Deleted' in (tailscale_prune_script_duplicates.stdout | default(''))"
+      failed_when: false
+      when: (tailscale_prune_script_mode | default('all_with_tags')) == 'duplicates'
+
+    - name: Run tailscale-prune-devices.sh (hostname regex)
+      ansible.builtin.command:
+        argv:
+          - bash
+          - '{{ tailscale_prune_script_path }}'
+          - --hostname-regex
+          - '{{ tailscale_prune_operator_hostname_regex }}'
+          - --execute
+          - --yes
+      delegate_to: localhost
+      become: false
+      run_once: true
+      environment:
+        HOMELAB_ENV_FILE: '{{ tailscale_prune_env_file_effective }}'
+      register: tailscale_prune_script_hostname
+      changed_when: "'Deleted' in (tailscale_prune_script_hostname.stdout | default(''))"
+      failed_when: false
+      when: (tailscale_prune_script_mode | default('all_with_tags')) == 'hostname_regex'
+
+    - name: Show tailscale-prune-devices output (all tags)
+      ansible.builtin.debug:
+        var: tailscale_prune_script_all_tags.stdout_lines
+      delegate_to: localhost
+      run_once: true
+      when:
+        - tailscale_prune_script_all_tags is defined
+        - not (tailscale_prune_script_all_tags.skipped | default(false))
+        - tailscale_prune_script_all_tags.stdout_lines | default([]) | length > 0
+
+    - name: Show tailscale-prune-devices output (duplicates)
+      ansible.builtin.debug:
+        var: tailscale_prune_script_duplicates.stdout_lines
+      delegate_to: localhost
+      run_once: true
+      when:
+        - tailscale_prune_script_duplicates is defined
+        - not (tailscale_prune_script_duplicates.skipped | default(false))
+        - tailscale_prune_script_duplicates.stdout_lines | default([]) | length > 0
+
+    - name: Show tailscale-prune-devices output (hostname regex)
+      ansible.builtin.debug:
+        var: tailscale_prune_script_hostname.stdout_lines
+      delegate_to: localhost
+      run_once: true
+      when:
+        - tailscale_prune_script_hostname is defined
+        - not (tailscale_prune_script_hostname.skipped | default(false))
+        - tailscale_prune_script_hostname.stdout_lines | default([]) | length > 0
+
+  rescue:
+    - name: tailscale-prune-devices.sh failed — continuing play
+      ansible.builtin.debug:
+        msg: >-
+          Tailscale tailnet prune script failed: {{ ansible_failed_result.msg | default('unknown') }}.
+          Clear stale devices manually: scripts/tailscale-prune-devices.sh (see Makefile).
+      delegate_to: localhost
+      run_once: true

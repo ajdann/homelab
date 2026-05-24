@@ -41,7 +41,7 @@
     dest: '{{ remote_flux_manifest_dir }}/'
   when: vagrant_run | default(false)
 
-- name: Sync Flux manifests (cloud — rsync over SSH)
+- name: Sync Flux manifests (remote — rsync over SSH)
   synchronize:
     src: '{{ flux_components_path }}/'
     dest: '{{ remote_flux_manifest_dir }}/'

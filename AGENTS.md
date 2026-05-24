@@ -6,7 +6,7 @@
 
 ## OVERVIEW
 
-Kubernetes homelab: K3s cluster with Flux GitOps, Tailscale VPN, and defense-in-depth security stack (Wazuh SIEM, Falco, Kyverno, Kubescape, Nessus). Supports two workflows: cloud VM (Ansible) and local Vagrant.
+Kubernetes homelab: K3s cluster with Flux GitOps, Tailscale VPN, and defense-in-depth security stack (Wazuh SIEM, Falco, Kyverno, Kubescape, Nessus). Supports two workflows: remote node (Ansible over SSH) and local Vagrant.
 
 ## STRUCTURE
 
@@ -45,7 +45,7 @@ homelab/
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Bootstrap cloud VM | `make bootstrap` | Runs k8s-server.yaml then k8s-bootstrap.yaml |
+| Bootstrap remote cluster | `make bootstrap` | Runs k8s-server.yaml then k8s-bootstrap.yaml |
 | Bootstrap local | `make vagrant-full` | Brings up k3s-master-1 with full provisioning |
 | Add K8s component | `kubernetes/infrastructure/<name>/` or `kubernetes/apps/<name>/` | Follow base/overlays/dev pattern |
 | Enable/disable component | `kubernetes/infrastructure/overlays/dev/kustomization.yaml` or `kubernetes/apps/overlays/dev/kustomization.yaml` | Comment/uncomment resource line |
@@ -69,7 +69,7 @@ homelab/
 - **K8s security context**: `runAsNonRoot: true`, UID 1000, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`
 - **Kustomize**: Every component follows `base/` + `overlays/dev/` pattern
 - **Helm**: Namespace-scoped HelmRepository + HelmRelease per component
-- **Inventory selection**: `single-node.yaml` (cloud), `vagrant.yaml` (local). `hosts.yaml` = Proxmox multi-node
+- **Inventory selection**: `single-node.yaml` (remote), `vagrant.yaml` (local). `hosts.yaml` = Proxmox multi-node
 - **Vagrant detection**: `vagrant_run: true` in inventory skips secrets lookups, uses `vagrant` user
 
 ## ANTI-PATTERNS (THIS PROJECT)
@@ -83,7 +83,7 @@ homelab/
 
 ## UNIQUE STYLES
 
-- **Dual workflow**: Same Ansible playbooks serve both cloud VM and Vagrant. Detected via `vagrant_run` flag
+- **Dual workflow**: Same Ansible playbooks serve both remote node and Vagrant. Detected via `vagrant_run` flag
 - **Ansible bootstraps Flux**: Rsyncs manifests to node then applies (not `flux bootstrap`). Unusual but intentional
 - **Vagrant uses `ansible_local`**: Ansible runs inside VM, not from host. Playbooks accessed via `/vagrant` synced folder
 - **FluxInstance CR** (not `flux bootstrap`): Uses Flux Operator pattern with `fluxInstance.yaml`
@@ -93,7 +93,7 @@ homelab/
 ## COMMANDS
 
 ```bash
-# Cloud VM bootstrap (K3s + Flux)
+# Remote cluster bootstrap (K3s + Flux)
 make bootstrap
 
 # Local Vagrant (full provisioning)

@@ -5,7 +5,7 @@
 #   make              Show all available commands
 #   make master       Start k3s-master-1 (sync + Tailscale tailnet prune if VM down + full provisioning)
 #   make up           Start all enabled VMs
-#   make bootstrap    Bootstrap cloud VM (K3s + Flux)
+#   make bootstrap    Bootstrap remote K3s node (K3s + Flux)
 #
 #   VM targeting:     make halt VM=k3s-master-1
 #   VM config:        infra/vagrant/config/vm_resources.rb
@@ -18,7 +18,7 @@
 
 VAGRANT_DIR       := infra
 PLAYBOOK_DIR      := infra/ansible/playbooks
-INVENTORY_CLOUD   := infra/ansible/inventory/single-node.yaml
+INVENTORY_REMOTE  := infra/ansible/inventory/single-node.yaml
 INVENTORY_VAGRANT := infra/ansible/inventory/vagrant.yaml
 ANSIBLE_FLAGS     := -v
 
@@ -133,18 +133,18 @@ tailscale-diag: sync                                       ## Deep Tailscale dia
 	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
 	  "cd /vagrant && sudo bash scripts/tailscale-diag.sh"
 
-# ── Cloud VM ──────────────────────────────────────────
-# Target: remote VM defined in inventory/single-node.yaml.
+# ── Remote cluster ────────────────────────────────────
+# Ansible over SSH to inventory/single-node.yaml (Proxmox, VPS, bare metal, …).
 # Requires secrets/ dir (vm_user, vm_ssh_private_key, .env).
 
 .PHONY: bootstrap healthcheck
 
-bootstrap:                                                 ## Bootstrap cloud VM — K3s install, then Flux + Tailscale
-	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_CLOUD) $(PLAYBOOK_DIR)/k8s-server.yaml
-	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_CLOUD) $(PLAYBOOK_DIR)/k8s-bootstrap.yaml
+bootstrap:                                                 ## Bootstrap remote K3s node — K3s install, then Flux + Tailscale
+	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_REMOTE) $(PLAYBOOK_DIR)/k8s-server.yaml
+	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_REMOTE) $(PLAYBOOK_DIR)/k8s-bootstrap.yaml
 
-healthcheck:                                               ## Run healthcheck on cloud VM
-	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_CLOUD) $(PLAYBOOK_DIR)/k8s-healthcheck.yaml
+healthcheck:                                               ## Run healthcheck on remote cluster
+	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_REMOTE) $(PLAYBOOK_DIR)/k8s-healthcheck.yaml
 
 # ── Developer (kubeconfig / MCP) ─────────────────────
 
@@ -218,9 +218,9 @@ help:
 	@echo "    make healthcheck-vagrant   Run healthcheck (in-VM)"
 	@echo "    make tailscale-diag        Deep Tailscale diagnostic (certs, API, ACLs)"
 	@echo ""
-	@echo "  \033[36mCLOUD VM\033[0m  (requires secrets/ dir)"
-	@echo "    make bootstrap             Bootstrap cloud VM (K3s + Flux)"
-	@echo "    make healthcheck           Run healthcheck on cloud VM"
+	@echo "  \033[36mREMOTE\033[0m  (SSH inventory; requires secrets/ dir)"
+	@echo "    make bootstrap             Bootstrap remote K3s node (K3s + Flux)"
+	@echo "    make healthcheck           Run healthcheck on remote cluster"
 	@echo ""
 	@echo "  \033[36mDEVELOPER\033[0m"
 	@echo "    make setup-mcp             Bootstrap MCP prerequisites (run once per machine)"

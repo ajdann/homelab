@@ -50,9 +50,9 @@ graph TB
     KY --> APP2
 ```
 
-## Demo Setup: K3s Cluster with Flux (Cloud VM or Vagrant)
+## Demo Setup: K3s Cluster with Flux (Remote or Vagrant)
 
-The main workflow uses a **cloud VM** as the target; inventory and secrets are in `infra/ansible/inventory/single-node.yaml` and `secrets/`. For a **local** demo, Vagrant can be used. Both use **Ansible** and a **Makefile**.
+The **remote** workflow uses Ansible over SSH to your cluster node (Proxmox VM, home server, VPS, etc.); inventory and secrets are in `infra/ansible/inventory/single-node.yaml` and `secrets/`. For a **local** demo, Vagrant can be used. Both use **Ansible** and a **Makefile**.
 
 ---
 
@@ -82,9 +82,9 @@ Make sure the following tools are installed on your host machine:
   - Tailscale Client Secret
   - Tailscale Domain
 
-#### 2. Start the VM (local only) or use your cloud VM
+#### 2. Start the VM (local only) or use your remote node
 
-- **Cloud VM:** Ensure the VM is running and that `secrets/` (vm_user, vm_ssh_private_key, etc.) and inventory (`ansible_host`) are set. Skip to step 3.
+- **Remote node:** Ensure the machine is running and that `secrets/` (vm_user, vm_ssh_private_key, etc.) and inventory (`ansible_host`) are set. Skip to step 3.
 - **Local (Vagrant):**
   ```bash
   make master       # Start k3s-master-1 with full provisioning (K3s + Flux + Wazuh)
@@ -92,7 +92,7 @@ Make sure the following tools are installed on your host machine:
   make up           # Start all enabled VMs (see infra/vagrant/config/vm_resources.rb)
   ```
 
-#### 3. Bootstrap the cluster (cloud VM only)
+#### 3. Bootstrap the cluster (remote workflow only)
 
 ```bash
 make bootstrap
@@ -116,7 +116,7 @@ make ssh VM=nessus       # SSH into a specific VM
 make provision           # Re-run provisioners on k3s-master-1
 make halt                # Stop all VMs
 make destroy VM=name     # Destroy a specific VM
-make healthcheck         # Run healthcheck (cloud VM)
+make healthcheck         # Run healthcheck (remote cluster)
 make healthcheck-vagrant # Run healthcheck (Vagrant VM)
 ```
 

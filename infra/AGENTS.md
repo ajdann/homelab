@@ -37,7 +37,7 @@ infra/
 | Add role | `ansible/roles/<name>/` | tasks/main.yaml required. Optional: defaults/, vars/, handlers/, templates/ |
 | Change VM resources | `vagrant/config/vm_resources.rb` | Toggle `enabled: true/false`, set CPU/memory/IPs |
 | Add Vagrant VM | `vagrant/vms/<name>.rb` | Define `configure_<name>(config)`, add call in `Vagrantfile` |
-| Change inventory | `ansible/inventory/` | `single-node.yaml` for cloud, `vagrant.yaml` for local |
+| Change inventory | `ansible/inventory/` | `single-node.yaml` for remote, `vagrant.yaml` for local |
 | Headlamp / K3s apiserver OIDC toggles | `ansible/group_vars/all.yaml` | `k3s_apiserver_oidc_enable`, `headlamp_oidc_k8s_group`, `headlamp_oidc_k8s_user_emails`, … |
 | Proxmox VMs | `terraform/main.tf` + `terraform.tfvars` | `terraform apply` from `infra/terraform/` |
 
