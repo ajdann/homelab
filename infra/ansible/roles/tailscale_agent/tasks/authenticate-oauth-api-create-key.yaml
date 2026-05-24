@@ -1,0 +1,64 @@
+---
+# Create a one-time Tailscale auth key via OAuth (included from authenticate-oauth-api.yaml).
+
+- name: Validate required OAuth credentials
+  ansible.builtin.assert:
+    that:
+      - env_vars[item] is defined
+      - env_vars[item] | length > 0
+    fail_msg: 'Missing or empty {{ item }} in {{ local_env_file_path }}'
+  loop:
+    - TAILSCALE_CLIENT_ID
+    - TAILSCALE_CLIENT_SECRET
+
+- name: Exchange OAuth client credentials for access token
+  ansible.builtin.uri:
+    url: '{{ tailscale_api_endpoint }}/oauth/token'
+    method: POST
+    body_format: form-urlencoded
+    body:
+      client_id: '{{ env_vars.TAILSCALE_CLIENT_ID }}'
+      client_secret: '{{ env_vars.TAILSCALE_CLIENT_SECRET }}'
+      grant_type: client_credentials
+    status_code: 200
+  register: tailscale_oauth_token
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Create auth key via Tailscale API
+  ansible.builtin.uri:
+    url: '{{ tailscale_api_endpoint }}/tailnet/-/keys'
+    method: POST
+    headers:
+      Authorization: 'Bearer {{ tailscale_oauth_token.json.access_token }}'
+    body_format: json
+    body:
+      capabilities:
+        devices:
+          create:
+            reusable: false
+            ephemeral: false
+            preauthorized: true
+            tags: '{{ tailscale_tags }}'
+      expirySeconds: 3600
+      description: 'ansible-{{ tailscale_hostname }}-{{ ansible_date_time.date }}'
+  register: tailscale_key_response
+  failed_when: tailscale_key_response.status != 200
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Save auth key to file for retries
+  ansible.builtin.copy:
+    content: '{{ tailscale_key_response.json.key }}'
+    dest: '{{ tailscale_auth_key_file }}'
+    mode: '0600'
+  delegate_to: localhost
+  become: false
+  no_log: true
+
+- name: Set auth key from API response
+  ansible.builtin.set_fact:
+    tailscale_auth_key: '{{ tailscale_key_response.json.key }}'
+    tailscale_key_source: api

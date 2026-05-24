@@ -63,7 +63,7 @@ If `make mcp-check` or your own checks report these, **tell the user clearly** w
 
 ## Order of operations (from scratch)
 
-1. User bootstraps cluster (`make bootstrap` / vagrant) — not automatic
+1. User bootstraps cluster (`make remote-cluster` / `make vagrant-cluster`) — not automatic
 2. User installs **uv** + **flux-operator-mcp.exe** on dev machine — **inform if missing**
 3. Agent: `make kubeconfig-tailscale`
 4. Wait for Grafana pod; agent: `make grafana-mcp-token`

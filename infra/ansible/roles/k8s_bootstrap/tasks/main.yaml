@@ -39,6 +39,9 @@
 - name: Flux bootstrap tasks
   ansible.builtin.import_tasks: flux.yaml
 
+- name: Wait for homelab GitOps stack (Helm remediation on cold start)
+  ansible.builtin.import_tasks: flux-homelab-wait.yaml
+
 # After Flux applies infrastructure (incl. tailscale DNSConfig), wire CoreDNS stub for *.ts.net MagicDNS.
 - name: CoreDNS stub for in-cluster Tailscale MagicDNS resolution
   ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
@@ -80,6 +83,15 @@
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
 
+# kube-apiserver runs on the node; issuer host must resolve via host Tailscale MagicDNS.
+- name: Ensure host Tailscale is online before OIDC issuer discovery
+  ansible.builtin.import_tasks: ../../tailscale_agent/tasks/ensure-online.yaml
+  when: tailscale_agent_enable | default(true) | bool
+
 # Headlamp OIDC id_tokens are only accepted by kube-apiserver when OIDC flags are set (see .env.example).
 - name: K3s kube-apiserver OIDC for Authentik (Headlamp)
   ansible.builtin.import_tasks: k3s_apiserver_oidc.yaml
+
+- name: Fetch kubeconfig to controller secrets/
+  ansible.builtin.import_tasks: ../../k3s_server/tasks/kubeconfig.yaml
+  when: inventory_hostname == groups['k3s_masters'][0]

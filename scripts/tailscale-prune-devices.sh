@@ -18,7 +18,7 @@
 #   ./scripts/tailscale-prune-devices.sh --execute
 #   ./scripts/tailscale-prune-devices.sh --execute --yes
 #
-# Typical workflow: `make master` runs this automatically (via Makefile) when the Vagrant VM
+# Typical workflow: `make vagrant-cluster` runs this automatically (via Makefile) when the Vagrant VM
 # is not running, before `vagrant up`. You can still invoke this script by hand if needed.
 set -euo pipefail
 

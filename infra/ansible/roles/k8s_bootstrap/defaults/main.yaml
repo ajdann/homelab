@@ -4,3 +4,7 @@ flux_components_path: '{{ playbook_dir }}/../../../kubernetes/clusters/homelab/f
 remote_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
 bootstrap_kubeconfig_path: /tmp/k3s-kubeconfig.yaml
 remote_flux_manifest_dir: /tmp/flux-manifests
+
+# Cold-start single-node clusters: Helm installs often exceed Flux default wait.
+k8s_bootstrap_helm_reconcile_max_passes: 6
+k8s_bootstrap_homelab_pass_wait_timeout: 300

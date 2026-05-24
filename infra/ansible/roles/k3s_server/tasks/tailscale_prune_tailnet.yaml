@@ -9,7 +9,7 @@
 #   - K3s cluster config is not present yet (first install / new disk), or
 #   - tailscale_prune_before_operator_apply (k8s-bootstrap: tailscale namespace absent)
 #
-# Default mode all_with_tags matches make master / make bootstrap cold-start behavior.
+# Default mode all_with_tags matches make vagrant-cluster / make remote-cluster cold-start behavior.
 - name: Resolve .env path for tailnet prune (works when included from other roles)
   ansible.builtin.set_fact:
     tailscale_prune_env_file_effective: >-
@@ -36,4 +36,4 @@
     - tailscale_prune_enabled | default(true) | bool
     - tailscale_prune_env_presence.stat.exists
     - (not k3s_kubeconfig_presence.stat.exists) or (tailscale_prune_before_operator_apply | default(false) | bool)
-  ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/k3s_server/tasks/tailscale_prune_devices_script.yaml"
+  ansible.builtin.include_tasks: tailscale_prune_devices_script.yaml

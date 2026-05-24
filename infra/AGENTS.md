@@ -132,8 +132,8 @@ VirtualBox shared folders require host paths on a DrvFs-mounted filesystem (e.g.
 ### Commands (from repo root in WSL)
 
 ```bash
-make master          # Sync + create k3s-master-1 with full provisioning
-make master-vm       # Sync + create VM only (no provisioning)
+make vagrant-cluster   # Sync + create k3s-master-1 with full provisioning
+make vagrant-vm        # Sync + create VM only (no provisioning)
 make provision       # Sync + re-run all provisioners
 make status          # Show VM status (no sync needed)
 make ssh             # SSH into k3s-master-1
@@ -159,11 +159,11 @@ The Vagrant provisioners pass `vagrant_run: true` via `extra_vars`. Ansible role
 
 Recreating the VM leaves **offline** operator devices on your tailnet; the next operator registers as `tailscale-operator-1`, etc.
 
-**Automatic (host):** Before `vagrant up`, **`make master`** runs `scripts/tailscale-prune-devices.sh` with tags `tag:k8s-operator` and `tag:k8s` **only when the target VM is not already running** (so live cluster devices are not deleted). Requires `secrets/.env` with OAuth that can **remove devices**; failures are ignored so bring-up still proceeds. On Windows hosts, the Makefile invokes the script via **WSL** (`/mnt/d/work/homelab`); override tags with `make master TAILSCALE_PRUNE_TAGS="tag:a tag:b"` if needed.
+**Automatic (host):** Before `vagrant up`, **`make vagrant-cluster`** runs `scripts/tailscale-prune-devices.sh` with tags `tag:k8s-operator` and `tag:k8s` **only when the target VM is not already running** (so live cluster devices are not deleted). Requires `secrets/.env` with OAuth that can **remove devices**; failures are ignored so bring-up still proceeds. On Windows hosts, the Makefile invokes the script via **WSL** (`/mnt/d/work/homelab`); override tags with `make vagrant-cluster TAILSCALE_PRUNE_TAGS="tag:a tag:b"` if needed.
 
 **Automatic (in-cluster):** The `k3s_server` role runs the Tailscale API prune when **`/etc/rancher/k3s/k3s.yaml` is not present yet** (first K3s install). On **Vagrant**, `k8s_bootstrap` runs the same prune **before** Tailscale manifests when **`vagrant_run`** is true **and** the **`tailscale` namespace does not exist yet** (typical right after VM recreate, while K3s already exists — so the first-install prune did not run). That clears stale `tailscale-operator*` so the operator can reclaim the base hostname. Skips on later `vagrant provision` once the namespace exists so the live operator device is not deleted. Uses `secrets/.env` on the guest (`/vagrant/...` with `delegate_to: localhost`). Set `tailscale_prune_enabled: false` to disable. OAuth must allow **device removal**; otherwise the playbook logs and continues.
 
-**Manual:** Run `scripts/tailscale-prune-devices.sh` (see `--help`) with `bash`, `curl`, `jq`, and `secrets/.env` if you need a one-off outside `make master`.
+**Manual:** Run `scripts/tailscale-prune-devices.sh` (see `--help`) with `bash`, `curl`, `jq`, and `secrets/.env` if you need a one-off outside `make vagrant-cluster`.
 
 ### Known issues
 

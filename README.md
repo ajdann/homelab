@@ -87,16 +87,18 @@ Make sure the following tools are installed on your host machine:
 - **Remote node:** Ensure the machine is running and that `secrets/` (vm_user, vm_ssh_private_key, etc.) and inventory (`ansible_host`) are set. Skip to step 3.
 - **Local (Vagrant):**
   ```bash
-  make master       # Start k3s-master-1 with full provisioning (K3s + Flux + Wazuh)
+  make vagrant-cluster   # VirtualBox: Vagrant up + in-VM provisioning (K3s, Flux, …)
   # or
-  make up           # Start all enabled VMs (see infra/vagrant/config/vm_resources.rb)
+  make up                # Start all enabled VMs (see infra/vagrant/config/vm_resources.rb)
   ```
 
 #### 3. Bootstrap the cluster (remote workflow only)
 
 ```bash
-make bootstrap
+make remote-cluster      # SSH Ansible: K3s + Flux/GitOps + OIDC + healthcheck
 ```
+
+**Proxmox fresh install:** `make proxmox-cluster` (terraform apply + remote-cluster).
 
 #### 4. Access the Home Page
 
@@ -117,7 +119,7 @@ make provision           # Re-run provisioners on k3s-master-1
 make halt                # Stop all VMs
 make destroy VM=name     # Destroy a specific VM
 make healthcheck         # Run healthcheck (remote cluster)
-make healthcheck-vagrant # Run healthcheck (Vagrant VM)
+make vagrant-healthcheck # Run healthcheck (Vagrant in-VM)
 ```
 
 ### Tailscale Setup

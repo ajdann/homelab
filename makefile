@@ -2,10 +2,12 @@
 # Homelab Infrastructure
 # ─────────────────────────────────────────────────────────
 #
-#   make              Show all available commands
-#   make master       Start k3s-master-1 (sync + Tailscale tailnet prune if VM down + full provisioning)
-#   make up           Start all enabled VMs
-#   make bootstrap    Bootstrap remote K3s node (K3s + Flux)
+#   make help              Show all commands
+#
+#   WORKFLOWS (pick one):
+#     make vagrant-cluster   Local VirtualBox: Vagrant up + in-VM Ansible (K3s, Flux, …)
+#     make remote-cluster    Remote SSH node: Ansible k8s-server + k8s-bootstrap + healthcheck
+#     make proxmox-cluster   Proxmox: terraform apply + remote-cluster
 #
 #   VM targeting:     make halt VM=k3s-master-1
 #   VM config:        infra/vagrant/config/vm_resources.rb
@@ -37,7 +39,7 @@ endif
 
 # Before a cold `vagrant up`, remove stale tag:k8s-operator / tag:k8s devices so MagicDNS names are free.
 # Skipped when the target VM is already running (avoids deleting live operator/proxy devices).
-# Override tags: make master TAILSCALE_PRUNE_TAGS="tag:foo tag:bar"
+# Override tags: make vagrant-cluster TAILSCALE_PRUNE_TAGS="tag:foo tag:bar"
 TAILSCALE_PRUNE_TAGS ?= tag:k8s-operator tag:k8s
 ifeq ($(OS),Windows_NT)
   HOMELAB_WSL_ROOT ?= /mnt/d/work/homelab
@@ -56,23 +58,23 @@ else
 	@echo "Not running in WSL — nothing to sync."
 endif
 
-# ── Vagrant: Quick Start ──────────────────────────────
+# ── Vagrant (local VirtualBox demo) ───────────────────
 
-.PHONY: master master-vm up prune-tailscale-before-master
+.PHONY: vagrant-cluster vagrant-vm up prune-tailscale-before-vagrant
 
-master: sync prune-tailscale-before-master                 ## Start k3s-master-1 (full provisioning: K3s + Flux + Wazuh)
+vagrant-cluster: sync prune-tailscale-before-vagrant              ## Local: Vagrant up k3s-master-1 + in-VM provisioning (K3s, Flux, …)
 	cd $(VAGRANT_CWD) && $(VAGRANT) up k3s-master-1
 
-# Not listed in help — runs automatically from `make master` when the VM is not running.
+# Not listed in help — runs automatically from vagrant-cluster when the VM is not running.
 ifeq ($(OS),Windows_NT)
-prune-tailscale-before-master:
+prune-tailscale-before-vagrant:
 	@wsl -e bash -lc 'VM="$(or $(VM),k3s-master-1)"; HOMELAB="$(HOMELAB_WSL_ROOT)"; PRUNE_TAGS="$(TAILSCALE_PRUNE_TAGS)"; \
 	if cd "$$HOMELAB/infra" && vagrant.exe status "$$VM" 2>/dev/null | grep "$$VM" | grep -q running; then echo "Tailscale tailnet prune skipped ($$VM already running)."; exit 0; fi; \
 	echo "Tailscale tailnet prune (stale k8s operator/proxy tags) before bring-up..."; \
 	set --; for t in $$PRUNE_TAGS; do set -- "$$@" --all-with-tag "$$t"; done; \
 	cd "$$HOMELAB" && bash scripts/tailscale-prune-devices.sh "$$@" --execute --yes || true'
 else
-prune-tailscale-before-master:
+prune-tailscale-before-vagrant:
 	@VM='$(or $(VM),k3s-master-1)'; \
 	if cd $(VAGRANT_CWD) && $(VAGRANT) status "$$VM" 2>/dev/null | grep "$$VM" | grep -q running; then \
 	  echo "Tailscale tailnet prune skipped ($$VM already running)."; \
@@ -82,7 +84,7 @@ prune-tailscale-before-master:
 	fi
 endif
 
-master-vm: sync                                            ## Start k3s-master-1 (VM only, no provisioning)
+vagrant-vm: sync                                                 ## Local: Vagrant up k3s-master-1 only (skip provisioners)
 	cd $(VAGRANT_CWD) && $(VAGRANT) up k3s-master-1 --no-provision
 
 up: sync                                                   ## Start all enabled VMs (see vm_resources.rb)
@@ -117,34 +119,66 @@ provision: sync                                            ## Re-run provisioner
 
 # ── Vagrant: In-VM Ansible ────────────────────────────
 # These run Ansible inside the VM via vagrant ssh.
-# The VM must already be running (make master-vm first).
+# The VM must already be running (make vagrant-vm first).
 
-.PHONY: tailscale-vagrant healthcheck-vagrant tailscale-diag
+.PHONY: vagrant-tailscale vagrant-healthcheck vagrant-tailscale-diag
 
-tailscale-vagrant: sync                                    ## Run Tailscale agent playbook against Vagrant VM
+vagrant-tailscale: sync                                    ## Vagrant in-VM: Tailscale agent playbook
 	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
 	  "cd /vagrant && sudo ansible-playbook -i infra/ansible/inventory/vagrant.yaml infra/ansible/playbooks/tailscale-agent.yaml --connection=local"
 
-healthcheck-vagrant: sync                                  ## Run healthcheck against Vagrant VM
+vagrant-healthcheck: sync                                  ## Vagrant in-VM: cluster healthcheck
 	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
 	  "cd /vagrant && sudo ansible-playbook -i infra/ansible/inventory/vagrant.yaml infra/ansible/playbooks/k8s-healthcheck.yaml --connection=local"
 
-tailscale-diag: sync                                       ## Deep Tailscale diagnostic (operator, certs, API, ACLs)
+vagrant-tailscale-diag: sync                               ## Vagrant in-VM: deep Tailscale diagnostic
 	cd $(VAGRANT_CWD) && $(VAGRANT) ssh $(or $(VM),k3s-master-1) -c \
 	  "cd /vagrant && sudo bash scripts/tailscale-diag.sh"
 
-# ── Remote cluster ────────────────────────────────────
-# Ansible over SSH to inventory/single-node.yaml (Proxmox, VPS, bare metal, …).
-# Requires secrets/ dir (vm_user, vm_ssh_private_key, .env).
+# ── Remote cluster (SSH Ansible: Proxmox, VPS, bare metal) ──
+# Inventory: infra/ansible/inventory/single-node.yaml
+# Requires secrets/ (vm_user, vm_ssh_private_key, .env).
+#
+# WSL: copies secrets/vm_ssh_private_key to ~/.ssh/homelab_vm_key (DrvFs keys are often mode 0777).
 
-.PHONY: bootstrap healthcheck
+TERRAFORM_DIR       := infra/terraform
+VM_SSH_KEY_SRC      := $(CURDIR)/secrets/vm_ssh_private_key
+VM_SSH_KEY_WSL      := $(HOME)/.ssh/homelab_vm_key
+export ANSIBLE_HOST_KEY_CHECKING := False
 
-bootstrap:                                                 ## Bootstrap remote K3s node — K3s install, then Flux + Tailscale
-	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_REMOTE) $(PLAYBOOK_DIR)/k8s-server.yaml
-	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_REMOTE) $(PLAYBOOK_DIR)/k8s-bootstrap.yaml
+ifdef WSL_DISTRO_NAME
+  ANSIBLE_SSH_PREP    := @mkdir -p $(HOME)/.ssh && cp -f '$(HOMELAB_WSL_ROOT)/secrets/vm_ssh_private_key' '$(VM_SSH_KEY_WSL)' && chmod 600 '$(VM_SSH_KEY_WSL)'
+  ANSIBLE_SSH_KEY     := $(VM_SSH_KEY_WSL)
+else
+  ANSIBLE_SSH_PREP    :=
+  ANSIBLE_SSH_KEY     := $(VM_SSH_KEY_SRC)
+endif
 
-healthcheck:                                               ## Run healthcheck on remote cluster
-	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_REMOTE) $(PLAYBOOK_DIR)/k8s-healthcheck.yaml
+define RUN_ANSIBLE_REMOTE
+	$(ANSIBLE_SSH_PREP)
+	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_REMOTE) \
+	  -e ansible_ssh_private_key_file=$(ANSIBLE_SSH_KEY) $(1)
+endef
+
+.PHONY: remote-cluster remote-k3s-server remote-k3s-bootstrap healthcheck
+.PHONY: proxmox-apply proxmox-cluster
+
+remote-k3s-server:                                         ## Remote: install K3s + host Tailscale (k8s-server.yaml)
+	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-server.yaml)
+
+remote-k3s-bootstrap:                                      ## Remote: Flux, GitOps stack, CoreDNS, OIDC (k8s-bootstrap.yaml)
+	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-bootstrap.yaml)
+
+remote-cluster: remote-k3s-server remote-k3s-bootstrap       ## Remote: full stack (K3s + Flux/GitOps + OIDC + healthcheck)
+	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-healthcheck.yaml)
+
+healthcheck:                                               ## Remote: cluster health report (k8s-healthcheck.yaml)
+	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-healthcheck.yaml)
+
+proxmox-apply:                                             ## Proxmox: terraform apply (create/update k3s-master VM)
+	cd $(TERRAFORM_DIR) && terraform apply -auto-approve
+
+proxmox-cluster: proxmox-apply remote-cluster             ## Proxmox: terraform apply + remote-cluster
 
 # ── Developer (kubeconfig / MCP) ─────────────────────
 
@@ -201,38 +235,40 @@ help:
 	@echo ""
 	@echo "  \033[1mHomelab Infrastructure\033[0m"
 	@echo ""
-	@echo "  \033[36mVAGRANT \342\200\224 Quick Start\033[0m"
-	@echo "    make master                Start k3s-master-1 (includes Tailscale tailnet prune when VM is down)"
-	@echo "    make master-vm             Start k3s-master-1 (VM only, skip provisioning)"
-	@echo "    make up                    Start all enabled VMs"
+	@echo "  \033[36mWORKFLOWS\033[0m  (pick one path to a running cluster)"
+	@echo "    make vagrant-cluster       Local VirtualBox: Vagrant + in-VM Ansible (K3s, Flux, …)"
+	@echo "    make remote-cluster        Remote SSH node: Ansible K3s + Flux/GitOps + OIDC + healthcheck"
+	@echo "    make proxmox-cluster       Proxmox: terraform apply + remote-cluster"
 	@echo ""
-	@echo "  \033[36mVAGRANT \342\200\224 VM Management\033[0m"
+	@echo "  \033[36mVAGRANT\033[0m  (local VirtualBox — see infra/vagrant/config/vm_resources.rb)"
+	@echo "    make vagrant-vm            Start k3s-master-1 VM only (skip provisioners)"
+	@echo "    make up                    Start all enabled VMs"
 	@echo "    make status                Show VM status"
 	@echo "    make ssh [VM=name]         SSH into VM (default: k3s-master-1)"
-	@echo "    make provision [VM=name]   Re-run provisioners (default: k3s-master-1)"
-	@echo "    make halt [VM=name]        Stop VM(s) \342\200\224 omit VM to stop all"
-	@echo "    make destroy [VM=name]     Destroy VM(s) \342\200\224 omit VM to destroy all"
+	@echo "    make provision [VM=name]   Re-run Vagrant provisioners"
+	@echo "    make halt [VM=name]        Stop VM(s)"
+	@echo "    make destroy [VM=name]     Destroy VM(s)"
 	@echo ""
-	@echo "  \033[36mVAGRANT \342\200\224 In-VM Ansible\033[0m  (VM must be running)"
-	@echo "    make tailscale-vagrant     Run Tailscale agent playbook (in-VM)"
-	@echo "    make healthcheck-vagrant   Run healthcheck (in-VM)"
-	@echo "    make tailscale-diag        Deep Tailscale diagnostic (certs, API, ACLs)"
+	@echo "  \033[36mREMOTE\033[0m  (SSH — inventory single-node.yaml, requires secrets/)"
+	@echo "    make remote-k3s-server     K3s install + host Tailscale only"
+	@echo "    make remote-k3s-bootstrap  Flux + GitOps + CoreDNS + OIDC only"
+	@echo "    make healthcheck           Health report only"
+	@echo "    make proxmox-apply           Terraform apply only (no Ansible)"
 	@echo ""
-	@echo "  \033[36mREMOTE\033[0m  (SSH inventory; requires secrets/ dir)"
-	@echo "    make bootstrap             Bootstrap remote K3s node (K3s + Flux)"
-	@echo "    make healthcheck           Run healthcheck on remote cluster"
+	@echo "  \033[36mVAGRANT IN-VM\033[0m  (VM must be running — make vagrant-vm first)"
+	@echo "    make vagrant-tailscale       Tailscale agent playbook (in-VM)"
+	@echo "    make vagrant-healthcheck     Healthcheck (in-VM)"
+	@echo "    make vagrant-tailscale-diag  Deep Tailscale diagnostic (in-VM)"
 	@echo ""
 	@echo "  \033[36mDEVELOPER\033[0m"
-	@echo "    make setup-mcp             Bootstrap MCP prerequisites (run once per machine)"
+	@echo "    make setup-mcp             Bootstrap MCP prerequisites"
 	@echo "    make mcp-check             Verify MCP tools, kubeconfig, grafana token"
-	@echo "    make kubeconfig-tailscale  Write secrets/kubeconfig-tailscale for kubectl / Cursor MCP"
-	@echo "    make grafana-mcp-token     Create Grafana SA token for Cursor MCP (.cursor/mcp.env)"
-	@echo "    make mcp-check             Verify MCP prerequisites (tools, kubeconfig, token)"
+	@echo "    make kubeconfig-tailscale  Write secrets/kubeconfig-tailscale"
+	@echo "    make grafana-mcp-token     Create Grafana SA token for Cursor MCP"
 	@echo "    make flux-set-branch       Point Flux at git branch (BRANCH=feature/foo)"
 	@echo ""
 	@echo "  \033[36mWSL\033[0m"
-	@echo "    make sync                  Sync project to /mnt/d/work/homelab (auto on up/master)"
+	@echo "    make sync                  Sync project to /mnt/d/work/homelab (auto on vagrant-cluster)"
 	@echo ""
 	@echo "  \033[2mVM names: k3s-master-1 | k3s-worker{1-3} | haproxy{1,2} | pfsense | nessus\033[0m"
-	@echo "  \033[2mEnable/disable VMs:  infra/vagrant/config/vm_resources.rb\033[0m"
 	@echo ""

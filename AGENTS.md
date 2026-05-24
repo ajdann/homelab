@@ -45,8 +45,9 @@ homelab/
 
 | Task | Location | Notes |
 |------|----------|-------|
-| Bootstrap remote cluster | `make bootstrap` | Runs k8s-server.yaml then k8s-bootstrap.yaml |
-| Bootstrap local | `make vagrant-full` | Brings up k3s-master-1 with full provisioning |
+| Remote cluster (SSH) | `make remote-cluster` | k8s-server + k8s-bootstrap + healthcheck |
+| Proxmox fresh install | `make proxmox-cluster` | terraform apply + remote-cluster |
+| Local Vagrant cluster | `make vagrant-cluster` | Vagrant up + in-VM provisioning |
 | Add K8s component | `kubernetes/infrastructure/<name>/` or `kubernetes/apps/<name>/` | Follow base/overlays/dev pattern |
 | Enable/disable component | `kubernetes/infrastructure/overlays/dev/kustomization.yaml` or `kubernetes/apps/overlays/dev/kustomization.yaml` | Comment/uncomment resource line |
 | Flux branch (GitOps) | `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` | Normally `dev`; feature branches temporarily — see `.cursor/rules/git-workflow.mdc` |
@@ -93,11 +94,14 @@ homelab/
 ## COMMANDS
 
 ```bash
-# Remote cluster bootstrap (K3s + Flux)
-make bootstrap
+# Remote cluster (SSH: Proxmox, VPS, bare metal)
+make remote-cluster
 
-# Local Vagrant (full provisioning)
-make vagrant-full
+# Proxmox: VM + remote cluster
+make proxmox-cluster
+
+# Local Vagrant (VirtualBox)
+make vagrant-cluster
 
 # Health check
 make healthcheck
@@ -105,8 +109,8 @@ make healthcheck
 # Tailscale kubeconfig for kubectl / Cursor MCP (if secrets/kubeconfig-tailscale missing)
 make kubeconfig-tailscale
 
-# Tailscale agent only (Vagrant)
-make tailscale-vagrant
+# Tailscale agent only (Vagrant in-VM)
+make vagrant-tailscale
 
 # Vagrant VMs up (no provision)
 make up
