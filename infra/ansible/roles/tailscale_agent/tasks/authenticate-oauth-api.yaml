@@ -22,6 +22,8 @@
         tailscale_status.rc != 0
         or tailscale_status.stdout | length == 0
         or (tailscale_status.stdout | from_json).BackendState | default('') != 'Running'
+        or not ((tailscale_status.stdout | from_json).Self.Online | default(false))
+        or ((tailscale_status.stdout | from_json).Self.AuthURL | default('') | length) > 0
       }}
 
 - name: Already authenticated — nothing to do

@@ -43,6 +43,43 @@
 - name: CoreDNS stub for in-cluster Tailscale MagicDNS resolution
   ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
 
+# Authentik (Tailscale ingress + OIDC issuer) must be Ready before apiserver OIDC discovery on the node.
+- name: Wait for Authentik HelmRelease to be Ready
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+    name: authentik
+    namespace: authentik
+    wait: true
+    wait_condition:
+      type: Ready
+      status: 'True'
+    wait_timeout: 1200
+  register: authentik_hr_ready
+  failed_when: authentik_hr_ready.resources | default([]) | length == 0
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Wait for Authentik server Deployment to be Available
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: apps/v1
+    kind: Deployment
+    name: authentik-server
+    namespace: authentik
+    wait: true
+    wait_condition:
+      type: Available
+      status: 'True'
+    wait_timeout: 1200
+  register: authentik_server_ready
+  failed_when: authentik_server_ready.resources | default([]) | length == 0
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
 # Headlamp OIDC id_tokens are only accepted by kube-apiserver when OIDC flags are set (see .env.example).
 - name: K3s kube-apiserver OIDC for Authentik (Headlamp)
   ansible.builtin.import_tasks: k3s_apiserver_oidc.yaml

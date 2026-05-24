@@ -36,4 +36,4 @@
     - tailscale_prune_enabled | default(true) | bool
     - tailscale_prune_env_presence.stat.exists
     - (not k3s_kubeconfig_presence.stat.exists) or (tailscale_prune_before_operator_apply | default(false) | bool)
-  ansible.builtin.include_tasks: tailscale_prune_devices_script.yaml
+  ansible.builtin.include_tasks: "{{ playbook_dir }}/../roles/k3s_server/tasks/tailscale_prune_devices_script.yaml"

@@ -85,9 +85,9 @@
     wait_condition:
       type: Ready
       status: 'True'
-    wait_timeout: 120
+    wait_timeout: 600
   register: fluxinstance_status
-  failed_when: fluxinstance_status.resources | length == 0
+  failed_when: fluxinstance_status.resources | default([]) | length == 0
   vars:
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
