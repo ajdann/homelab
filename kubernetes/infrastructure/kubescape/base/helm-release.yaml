@@ -1,3 +1,4 @@
+---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -5,6 +6,10 @@ metadata:
   namespace: kubescape
 spec:
   interval: 5m
+  install:
+    disableWait: true
+  upgrade:
+    disableWait: true
   chart:
     spec:
       chart: kubescape-operator
@@ -14,6 +19,66 @@ spec:
         name: kubescape
         namespace: kubescape
   values:
-    clusterName: 'homelab'
+    clusterName: homelab
+    global:
+      # K3s: node-agent must find runc under rancher path (/host = chart mount prefix).
+      overrideRuntimePath: /host/var/lib/rancher/k3s/data/current/bin/runc
     capabilities:
-      continuousScan: 'enable'
+      configurationScan: enable
+      continuousScan: enable
+      nodeScan: enable
+      vulnerabilityScan: enable
+      relevancy: enable
+      prometheusExporter: enable
+      # Homelab: keep runtime/malware off to reduce node-agent load.
+      runtimeDetection: disable
+      malwareDetection: disable
+      networkPolicyService: disable
+      seccompProfileService: disable
+    kubescape:
+      submit: false
+      serviceMonitor:
+        enabled: true
+        interval: 60s
+        additionalLabels:
+          release: prometheus
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+    operator:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+    nodeAgent:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+    kubevuln:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 512Mi
+    prometheusExporter:
+      enableWorkloadMetrics: true
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi

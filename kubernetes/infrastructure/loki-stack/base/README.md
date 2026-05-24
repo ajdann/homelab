@@ -310,6 +310,7 @@ Dashboards are provisioned via GitOps:
 | Kubernetes / Views / Global (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
 | Node Exporter Full (homelab) | ConfigMap `loki-stack-grafana-node-exporter-dashboard` | Prometheus |
 | Falco (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Loki |
+| Kubescape (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
 | Loki / Promtail | gnetId 13639 | Loki |
 | Loki Kubernetes Logs | gnetId 15141 | Loki |
 

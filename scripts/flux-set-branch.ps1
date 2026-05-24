@@ -13,7 +13,8 @@ if (-not (Test-Path $Kubeconfig)) {
     Write-Error "Kubeconfig not found: $Kubeconfig. Run: make kubeconfig-tailscale"
 }
 
-$patch = @{ spec = @{ ref = @{ branch = $Branch } } } | ConvertTo-Json -Compress
+# ConvertTo-Json breaks kubectl patch on Windows (unquoted keys). Use literal JSON.
+$patch = '{"spec":{"ref":{"branch":"' + ($Branch -replace '\\', '\\\\' -replace '"', '\"') + '"}}}'
 & kubectl --kubeconfig $Kubeconfig patch gitrepository homelab-repo -n flux-system --type merge -p $patch
 $ts = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 & kubectl --kubeconfig $Kubeconfig annotate gitrepository homelab-repo -n flux-system `

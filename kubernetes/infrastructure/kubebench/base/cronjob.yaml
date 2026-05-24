@@ -18,9 +18,16 @@ spec:
             app.kubernetes.io/name: kube-bench
         spec:
           containers:
-            - command: ['kube-bench']
+            - name: kube-bench
               image: docker.io/aquasec/kube-bench:v0.12.0
-              name: kube-bench
+              # K3s homelab: use k3s CIS profile (not generic cis-1.x auto-detect).
+              command:
+                - kube-bench
+                - run
+                - --benchmark
+                - k3s-cis-1.24
+                - --targets
+                - master,node,etcd,policies
               resources:
                 requests:
                   cpu: 50m

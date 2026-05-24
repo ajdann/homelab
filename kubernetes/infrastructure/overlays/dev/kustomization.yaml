@@ -16,7 +16,7 @@ resources:
 
 # --- Security ---
 # - ../../wazuh/overlays/dev
-# - ../../kubescape/overlays/dev
+- ../../kubescape/overlays/dev
 - ../../falco/overlays/dev
 - ../../falcosidekick/overlays/dev
 - ../../kubebench/overlays/dev
