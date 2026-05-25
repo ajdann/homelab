@@ -25,7 +25,12 @@ data:
         import bcrypt
         import yaml
     except ImportError:
-        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "bcrypt", "pyyaml"])
+        pip_dir = "/tmp/pip-packages"
+        os.makedirs(pip_dir, exist_ok=True)
+        subprocess.check_call(
+            [sys.executable, "-m", "pip", "install", "-q", "--target", pip_dir, "bcrypt", "pyyaml"]
+        )
+        sys.path.insert(0, pip_dir)
         import bcrypt
         import yaml
 
