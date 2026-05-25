@@ -160,14 +160,17 @@ define RUN_ANSIBLE_REMOTE
 	  -e ansible_ssh_private_key_file=$(ANSIBLE_SSH_KEY) $(1)
 endef
 
-.PHONY: remote-cluster remote-k3s-server remote-k3s-bootstrap healthcheck
+.PHONY: remote-cluster remote-k3s-server remote-k3s-bootstrap remote-k3s-bootstrap-full healthcheck
 .PHONY: proxmox-apply proxmox-cluster
 
 remote-k3s-server:                                         ## Remote: install K3s + host Tailscale (k8s-server.yaml)
 	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-server.yaml)
 
-remote-k3s-bootstrap:                                      ## Remote: Flux, GitOps stack, CoreDNS, OIDC (k8s-bootstrap.yaml)
+remote-k3s-bootstrap:                                      ## Remote: fast bootstrap (Flux waves in background; k8s-bootstrap.yaml)
 	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-bootstrap.yaml)
+
+remote-k3s-bootstrap-full:                                 ## Remote: wait for full homelab Ready + Helm remediation
+	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-bootstrap.yaml -e k8s_bootstrap_fast=false)
 
 remote-cluster: remote-k3s-server remote-k3s-bootstrap       ## Remote: full stack (K3s + Flux/GitOps + OIDC + healthcheck)
 	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-healthcheck.yaml)

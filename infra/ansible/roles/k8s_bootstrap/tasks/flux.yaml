@@ -188,7 +188,7 @@
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
 
-- name: Validate homelab Kustomization readiness
+- name: Probe homelab Flux Kustomization (created after manifest apply)
   kubernetes.core.k8s_info:
     kubeconfig: '{{ bootstrap_kubeconfig_path }}'
     api_version: kustomize.toolkit.fluxcd.io/v1
@@ -201,12 +201,10 @@
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
 
-- name: Report homelab Kustomization status
-  debug:
+- name: Report homelab Flux Kustomization status
+  ansible.builtin.debug:
     msg:
-      - 'Kustomization found: {{ flux_kustomization_status.resources | length > 0 }}'
-      # - "Kustomization Ready: {{ (flux_kustomization_status.resources[0].status.conditions | default([]) | selectattr('type', 'equalto', 'Ready') | selectattr('status', 'equalto', 'True') | list | length) > 0 if flux_kustomization_status.resources | length > 0 else false }}"
-      # - 'Managed objects: {{ (flux_kustomization_status.resources[0].status.inventory.entries | default([]) | length) if flux_kustomization_status.resources | length > 0 else 0 }}'
+      - 'homelab Kustomization present: {{ flux_kustomization_status.resources | length > 0 }}'
       - "Last status message: {{ ((flux_kustomization_status.resources[0].status.conditions | last).message | default('n/a')) if (flux_kustomization_status.resources | length > 0 and (flux_kustomization_status.resources[0].status.conditions | default([]) | length) > 0) else 'n/a' }}"
 
 - name: Summary

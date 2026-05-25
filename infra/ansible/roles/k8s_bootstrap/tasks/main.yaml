@@ -42,14 +42,20 @@
 - name: Flux bootstrap tasks
   ansible.builtin.import_tasks: flux.yaml
 
-- name: Wait for homelab GitOps stack (Helm remediation on cold start)
-  ansible.builtin.import_tasks: flux-homelab-wait.yaml
+- name: Fast bootstrap — tailscale-cluster only; homelab reconciles in background
+  ansible.builtin.import_tasks: flux-homelab-fast.yaml
+  when: k8s_bootstrap_fast | default(true) | bool
 
-# After Flux applies infrastructure (incl. tailscale DNSConfig), wire CoreDNS stub for *.ts.net MagicDNS.
+- name: Full bootstrap — wait for homelab Kustomization + Helm remediation
+  ansible.builtin.import_tasks: flux-homelab-wait.yaml
+  when: not (k8s_bootstrap_fast | default(true) | bool)
+
+# In-cluster *.ts.net DNS (pods). Optional; host OIDC does not need this. Skipped when DNSConfig not ready yet.
 - name: CoreDNS stub for in-cluster Tailscale MagicDNS resolution
   ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
+  when: k8s_bootstrap_coredns_magicdns | default(true) | bool
 
-# Authentik (Tailscale ingress + OIDC issuer) must be Ready before apiserver OIDC discovery on the node.
+# Best-effort Authentik readiness before OIDC (homelab may still be reconciling).
 - name: Wait for Authentik HelmRelease to be Ready
   kubernetes.core.k8s_info:
     kubeconfig: '{{ bootstrap_kubeconfig_path }}'
@@ -61,9 +67,10 @@
     wait_condition:
       type: Ready
       status: 'True'
-    wait_timeout: 1200
+    wait_timeout: '{{ k8s_bootstrap_authentik_hr_wait_timeout | default(600) }}'
   register: authentik_hr_ready
-  failed_when: authentik_hr_ready.resources | default([]) | length == 0
+  failed_when: false
+  when: k8s_bootstrap_wait_for_authentik | default(false) | bool
   vars:
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
@@ -79,9 +86,10 @@
     wait_condition:
       type: Available
       status: 'True'
-    wait_timeout: 1200
+    wait_timeout: '{{ k8s_bootstrap_authentik_deploy_wait_timeout | default(600) }}'
   register: authentik_server_ready
-  failed_when: authentik_server_ready.resources | default([]) | length == 0
+  failed_when: false
+  when: k8s_bootstrap_wait_for_authentik | default(false) | bool
   vars:
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
