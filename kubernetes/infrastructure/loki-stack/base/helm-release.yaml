@@ -54,10 +54,6 @@ spec:
           retention_period: 72h
         limits_config:
           retention_period: 72h
-        compactor:
-          retention_enabled: true
-          delete_request_store: filesystem
-          retention_delete_delay: 2h
 
       # Security context
       podSecurityContext:
