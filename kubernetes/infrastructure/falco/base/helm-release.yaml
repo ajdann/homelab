@@ -32,11 +32,11 @@ spec:
         url: http://falcosidekick.falcosidekick.svc.cluster.local:2801/
     resources:
       requests:
-        cpu: 100m
-        memory: 256Mi
+        cpu: 50m
+        memory: 192Mi
       limits:
-        cpu: 1000m
-        memory: 512Mi
+        cpu: 500m
+        memory: 384Mi
     falcoctl:
       artifact:
         install:

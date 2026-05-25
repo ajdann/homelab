@@ -42,18 +42,18 @@ spec:
     # Resource limits
     resources:
       limits:
-        cpu: 500m
-        memory: 512Mi
+        cpu: 200m
+        memory: 256Mi
       requests:
-        cpu: 100m
-        memory: 128Mi
+        cpu: 25m
+        memory: 64Mi
 
     config:
       # Debug mode
       debug: false
       loki:
         hostport: 'http://loki-stack.monitoring.svc.cluster.local:3100'
-        minimumpriority: informational
+        minimumpriority: warning
 
       # Falco event forwarding endpoint
       # This is the webhook URL where Falco will send events

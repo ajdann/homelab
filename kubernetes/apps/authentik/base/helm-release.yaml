@@ -69,12 +69,11 @@ spec:
           type: RuntimeDefault
       resources:
         requests:
-          cpu: 100m
-          memory: 512Mi
+          cpu: 50m
+          memory: 384Mi
         limits:
-          # cpu limit enables Homepage % (usage / limit); sized for IdP + OIDC traffic.
-          cpu: 1000m
-          memory: 1Gi
+          cpu: 500m
+          memory: 768Mi
       ingress:
         annotations:
           tailscale.com/proxy-class: homelab
@@ -119,11 +118,11 @@ spec:
           type: RuntimeDefault
       resources:
         requests:
-          cpu: 100m
-          memory: 512Mi
+          cpu: 50m
+          memory: 256Mi
         limits:
-          cpu: 1000m
-          memory: 1Gi
+          cpu: 500m
+          memory: 512Mi
     postgresql:
       auth:
         username: authentik
@@ -147,8 +146,8 @@ spec:
             type: RuntimeDefault
         resources:
           requests:
-            cpu: 100m
-            memory: 256Mi
+            cpu: 50m
+            memory: 192Mi
           limits:
-            cpu: 500m
-            memory: 512Mi
+            cpu: 300m
+            memory: 384Mi

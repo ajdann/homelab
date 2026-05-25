@@ -87,9 +87,20 @@ spec:
           cpu: 50m
       prometheus:
         monitor:
+          interval: 120s
           metricRelabelings:
             - targetLabel: cluster
               replacement: homelab
+
+    # K3s single-node: skip control-plane components Prometheus cannot scrape.
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeEtcd:
+      enabled: false
+    kubeProxy:
+      enabled: false
 
     prometheus-node-exporter:
       # systemd collector talks to host D-Bus; K3s/containerd AppArmor blocks it without unconfined.
@@ -105,26 +116,12 @@ spec:
           mountPath: /host/root
           readOnly: true
           type: Directory
-        - name: dbus
-          hostPath: /var/run/dbus/system_bus_socket
-          mountPath: /var/run/dbus/system_bus_socket
-          type: Socket
-          readOnly: true
-        - name: systemd-private
-          hostPath: /run/systemd/private
-          mountPath: /run/systemd/private
-          type: Socket
-          readOnly: true
-      # Grafana dashboard 1860 (homelab-node-exporter-full).
+      # Homelab low-resource: core metrics + PSI only (drops processes/interrupts/tcpstat/systemd).
       extraArgs:
         - --path.rootfs=/host/root
         - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
         - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
         - --collector.pressure
-        - --collector.processes
-        - --collector.interrupts
-        - --collector.tcpstat
-        - --collector.systemd
       resources:
         requests:
           memory: 64Mi
@@ -134,6 +131,7 @@ spec:
           cpu: 50m
       prometheus:
         monitor:
+          interval: 120s
           relabelings:
             # Align nodename with Kubernetes node name for dashboard variables (job → nodename → instance).
             - sourceLabels: [__meta_kubernetes_pod_node_name]
@@ -143,6 +141,7 @@ spec:
 
     kubelet:
       serviceMonitor:
+        interval: 120s
         cAdvisorRelabelings:
           - action: replace
             sourceLabels: [__metrics_path__]
@@ -167,11 +166,11 @@ spec:
             headlamp-prometheus: "true"
         resources:
           requests:
-            memory: 512Mi
-            cpu: 200m
+            memory: 384Mi
+            cpu: 100m
           limits:
-            memory: 1Gi
-            cpu: 400m
+            memory: 768Mi
+            cpu: 300m
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
@@ -183,11 +182,10 @@ spec:
             spec:
               resources:
                 requests:
-                  storage: 2Gi
-        retention: 7d
-        # scrape interval adjustment
-        scrapeInterval: 60s
-        evaluationInterval: 60s
+                  storage: 1Gi
+        retention: 3d
+        scrapeInterval: 120s
+        evaluationInterval: 120s
     alertmanager:
       enabled: false
       alertmanagerSpec:
