@@ -7,3 +7,6 @@ resources:
   - deployment.yaml
   - service.yaml
   - ingress.yaml
+  - oidc-sync-rbac.yaml
+  - oidc-sync-configmap.yaml
+  - oidc-sync-cronjob.yaml

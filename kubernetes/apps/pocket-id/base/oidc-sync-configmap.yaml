@@ -1,0 +1,164 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pocket-id-oidc-sync
+  namespace: pocket-id
+  labels:
+    app.kubernetes.io/name: pocket-id
+    app.kubernetes.io/component: oidc-sync
+data:
+  sync.py: |
+    #!/usr/bin/env python3
+    """Sync OIDC clients from clients.yaml into Pocket ID (API metadata + SQLite secrets)."""
+    import json
+    import os
+    import shutil
+    import sqlite3
+    import subprocess
+    import sys
+    import time
+    import urllib.error
+    import urllib.request
+
+    try:
+        import bcrypt
+        import yaml
+    except ImportError:
+        subprocess.check_call([sys.executable, "-m", "pip", "install", "-q", "bcrypt", "pyyaml"])
+        import bcrypt
+        import yaml
+
+    NS = os.environ.get("POCKET_ID_NAMESPACE", "pocket-id")
+    DEPLOY = os.environ.get("POCKET_ID_DEPLOYMENT", "pocket-id")
+    BASE = os.environ.get("POCKET_ID_URL", "http://pocket-id.pocket-id.svc.cluster.local:1411").rstrip("/")
+    API_KEY = os.environ["STATIC_API_KEY"]
+    DB_PATH = os.environ.get("POCKET_ID_DB_PATH", "/data/pocket-id.db")
+    CLIENTS_FILE = os.environ.get("CLIENTS_FILE", "/config/clients.yaml")
+
+
+    def ensure_tools():
+        if not shutil.which("kubectl"):
+            subprocess.check_call(["apk", "add", "--no-cache", "kubectl"])
+
+
+    def kubectl(*args):
+        cmd = ["kubectl", "-n", NS, *args]
+        return subprocess.run(cmd, check=True, capture_output=True, text=True)
+
+
+    def api(method, path, body=None):
+        req = urllib.request.Request(
+            f"{BASE}{path}",
+            method=method,
+            headers={"X-API-KEY": API_KEY, "Content-Type": "application/json"},
+            data=json.dumps(body).encode() if body is not None else None,
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                raw = resp.read()
+                return resp.status, json.loads(raw) if raw else None
+        except urllib.error.HTTPError as exc:
+            raw = exc.read()
+            try:
+                payload = json.loads(raw) if raw else None
+            except json.JSONDecodeError:
+                payload = raw.decode() if raw else None
+            return exc.code, payload
+
+
+    def wait_http():
+        for _ in range(60):
+            try:
+                with urllib.request.urlopen(f"{BASE}/healthz", timeout=5):
+                    return
+            except Exception:
+                time.sleep(2)
+        raise SystemExit("Pocket ID healthz not ready")
+
+
+    def scale(replicas):
+        kubectl("scale", f"deployment/{DEPLOY}", f"--replicas={replicas}")
+        if replicas == 0:
+            for _ in range(60):
+                out = kubectl("get", "pods", "-l", "app.kubernetes.io/name=pocket-id", "-o", "jsonpath={.items[*].status.phase}")
+                if not out.stdout.strip():
+                    return
+                time.sleep(2)
+        else:
+            kubectl("rollout", "status", f"deployment/{DEPLOY}", "--timeout=180s")
+
+
+    def upsert_secret(client_id, plaintext_secret):
+        hashed = bcrypt.hashpw(plaintext_secret.encode(), bcrypt.gensalt()).decode()
+        con = sqlite3.connect(DB_PATH)
+        try:
+            cur = con.execute("SELECT id FROM oidc_clients WHERE id = ?", (client_id,))
+            if cur.fetchone() is None:
+                raise SystemExit(f"client {client_id} missing from DB after API sync")
+            con.execute("UPDATE oidc_clients SET secret = ? WHERE id = ?", (hashed, client_id))
+            con.commit()
+        finally:
+            con.close()
+
+
+    def sync_client(client):
+        cid = client["id"]
+        body = {
+            "id": cid,
+            "name": client["name"],
+            "callbackURLs": client["callbackURLs"],
+            "logoutCallbackURLs": client.get("logoutCallbackURLs", []),
+            "isPublic": False,
+            "pkceEnabled": bool(client.get("pkceEnabled", False)),
+            "isGroupRestricted": False,
+            "requiresReauthentication": False,
+            "credentials": {"federatedIdentities": []},
+        }
+        status, _ = api("GET", f"/api/oidc/clients/{cid}")
+        if status == 404:
+            code, _ = api("POST", "/api/oidc/clients", body)
+            if code not in (200, 201):
+                raise SystemExit(f"create {cid} failed: HTTP {code}")
+            print(f"created client {cid}")
+        elif status == 200:
+            code, _ = api("PUT", f"/api/oidc/clients/{cid}", body)
+            if code not in (200, 201):
+                raise SystemExit(f"update {cid} failed: HTTP {code}")
+            print(f"updated client {cid}")
+        else:
+            raise SystemExit(f"get {cid} failed: HTTP {status}")
+
+
+    def main():
+        ensure_tools()
+        with open(CLIENTS_FILE, encoding="utf-8") as fh:
+            manifest = yaml.safe_load(fh)
+        clients = manifest.get("clients") or []
+        if not clients:
+            print("no clients in manifest")
+            return
+
+        wait_http()
+        for client in clients:
+            sync_client(client)
+
+        print("scaling Pocket ID down for secret sync")
+        scale(0)
+        try:
+            for client in clients:
+                upsert_secret(client["id"], client["secret"])
+                print(f"synced secret for {client['id']}")
+        finally:
+            print("scaling Pocket ID back up")
+            scale(1)
+
+        for client in clients:
+            status, _ = api("GET", f"/api/oidc/clients/{client['id']}/meta")
+            if status != 200:
+                raise SystemExit(f"verify {client['id']} failed: HTTP {status}")
+        print("oidc client sync complete")
+
+
+    if __name__ == "__main__":
+        main()

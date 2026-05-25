@@ -2,23 +2,36 @@
 
 Lightweight OIDC provider with **passkey-only** login. Replaces Authentik in the dev overlay.
 
+## GitOps OIDC clients (Authentik blueprint equivalent)
+
+Client definitions live in **`overlays/dev/oidc-clients.secret.yaml`** — same idea as `kubernetes/apps/authentik/overlays/dev/*-provider.secret.yaml`. Each entry sets:
+
+- `id` / `secret` — must match Grafana, Headlamp, and Policy Reporter Helm values
+- `callbackURLs` — use `${DOMAIN}` (Flux substitution)
+- `pkceEnabled` — `true` for Grafana and Headlamp
+
+The **`pocket-id-oidc-sync`** CronJob (every 15m) applies that manifest via Pocket ID’s API and writes bcrypt-hashed secrets into the SQLite DB. It uses `STATIC_API_KEY` from `pocket-id-env` (declarative admin API access).
+
+Trigger a one-off sync after changing clients:
+
+```bash
+kubectl -n pocket-id create job --from=cronjob/pocket-id-oidc-sync pocket-id-oidc-sync-manual
+kubectl -n pocket-id logs -f job/pocket-id-oidc-sync-manual
+```
+
 ## First-time setup (after Flux deploy)
 
-1. Open `https://pocket-id.${DOMAIN}/setup` and create the admin account.
-2. Register at least one **passkey** (add a second as backup).
-3. Create user group **`admin`** (required for Headlamp + K3s apiserver OIDC RBAC).
-4. Add your user to the `admin` group.
-5. In **Settings → OIDC Clients**, create clients (enable **PKCE** for Grafana/Headlamp, **Unrestricted** or allow `admin` group):
+1. Open `https://pocket-id.${DOMAIN}/setup` — create admin account + **passkey** (required; not configurable via Git).
+2. Register a second passkey as backup.
+3. Create user group **`admin`** and add your user (Headlamp + K3s apiserver RBAC).
+4. Wait for `pocket-id-oidc-sync` (or run the manual job above) so Grafana/Headlamp/Policy Reporter clients exist.
+5. Re-run Ansible apiserver OIDC if K3s still points at Authentik (`make remote-k3s-bootstrap` or OIDC task).
 
-| Client name | Callback URL | Client ID (keep in sync with Git) |
-|-------------|--------------|-----------------------------------|
-| Grafana | `https://grafana.${DOMAIN}/login/generic_oauth` | `grafanaHomelabK8s` |
-| Headlamp | `https://headlamp.${DOMAIN}/oidc-callback` | `headlampHomelabK8s` |
-| Policy Reporter | `https://policy-reporter.${DOMAIN}/callback` | `policyReporterHomelabK8s` |
+## Adding a client
 
-6. Copy each client secret into the matching Helm values / Secret in Git if you rotate them from the dev defaults.
-
-7. Re-run Ansible apiserver OIDC (or `make bootstrap`) so K3s trusts `https://pocket-id.${DOMAIN}/` as issuer.
+1. Add an entry to `oidc-clients.secret.yaml`.
+2. Point the app’s Helm values / Secret at the same `client_id` and `secret`.
+3. Reconcile Flux and run the manual sync job.
 
 ## Rollback to Authentik
 
