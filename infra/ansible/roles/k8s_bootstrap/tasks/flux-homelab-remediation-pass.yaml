@@ -81,6 +81,9 @@
       status: 'True'
     wait_timeout: '{{ k8s_bootstrap_homelab_pass_wait_timeout | default(300) }}'
   register: homelab_kustomization_wait
+  until: homelab_kustomization_wait is succeeded
+  retries: 5
+  delay: 20
   failed_when: false
   vars:
     ansible_python_interpreter: /opt/pyenv/bin/python3
@@ -94,6 +97,9 @@
     name: homelab
     namespace: flux-system
   register: homelab_kustomization_status
+  until: homelab_kustomization_status is succeeded
+  retries: 12
+  delay: 15
   vars:
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true

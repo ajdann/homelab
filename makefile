@@ -147,7 +147,7 @@ VM_SSH_KEY_WSL      := $(HOME)/.ssh/homelab_vm_key
 export ANSIBLE_HOST_KEY_CHECKING := False
 
 ifdef WSL_DISTRO_NAME
-  ANSIBLE_SSH_PREP    := @mkdir -p $(HOME)/.ssh && cp -f '$(HOMELAB_WSL_ROOT)/secrets/vm_ssh_private_key' '$(VM_SSH_KEY_WSL)' && chmod 600 '$(VM_SSH_KEY_WSL)'
+  ANSIBLE_SSH_PREP    := @mkdir -p $(HOME)/.ssh && cp -f '$(VM_SSH_KEY_SRC)' '$(VM_SSH_KEY_WSL)' && chmod 600 '$(VM_SSH_KEY_WSL)'
   ANSIBLE_SSH_KEY     := $(VM_SSH_KEY_WSL)
 else
   ANSIBLE_SSH_PREP    :=
