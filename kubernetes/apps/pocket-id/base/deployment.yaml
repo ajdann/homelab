@@ -15,6 +15,8 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: pocket-id
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       securityContext:
         runAsNonRoot: true
