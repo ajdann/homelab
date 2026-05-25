@@ -2,6 +2,9 @@
 # Wait for the homelab Kustomization and remediate cold-start Helm install timeouts
 # (single-node clusters often exceed Flux's default install wait).
 
+- name: Wait for K3s API server before homelab remediation
+  ansible.builtin.include_tasks: wait-k3s-apiserver.yaml
+
 - name: Reconcile and wait for homelab GitOps stack
   ansible.builtin.include_tasks: flux-homelab-remediation-pass.yaml
   loop: "{{ range(1, (k8s_bootstrap_helm_reconcile_max_passes | default(6) | int) + 1) | list }}"

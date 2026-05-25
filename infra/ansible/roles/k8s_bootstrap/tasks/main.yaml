@@ -14,6 +14,9 @@
     mode: '0644'
   become: true
 
+- name: Wait for K3s API server before cluster operations
+  ansible.builtin.include_tasks: wait-k3s-apiserver.yaml
+
 # Remote + Vagrant: prune stale tailnet operator/proxy devices before first Tailscale manifests apply.
 # Skip when tailscale namespace already exists so re-bootstrap does not delete live ingress proxies.
 - name: Probe for tailscale namespace
