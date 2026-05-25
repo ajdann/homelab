@@ -27,8 +27,17 @@ k3s_api_check_delay: 15
 # Fail-fast behavior
 k3s_any_errors_fatal: true
 
-# Tailscale tailnet prune (before first K3s install on this host) — frees hostname tailscale-operator
-# Paths are on the Ansible controller. Set tailscale_prune_enabled: false to skip (e.g. shared CI).
+# Tailscale tailnet prune (before first K3s install or first in-cluster Tailscale apply).
+# Runs scripts/tailscale-prune-devices.sh on the Ansible controller (requires bash, curl, jq).
+# Set tailscale_prune_enabled: false to skip (e.g. shared CI).
 tailscale_prune_enabled: true
 tailscale_prune_env_file: '{{ playbook_dir }}/../../../secrets/.env'
+# all_with_tags: cold start — frees MagicDNS for authentik, headlamp, homepage, operator, etc.
+# duplicates: conservative — stale k8s-operator duplicates only
+# hostname_regex: legacy operator-only regex (tailscale_prune_operator_hostname_regex)
+tailscale_prune_script_mode: all_with_tags
+tailscale_prune_script_tags:
+  - tag:k8s-operator
+  - tag:k8s
+tailscale_prune_script_stale_minutes: 5
 tailscale_prune_operator_hostname_regex: '^tailscale-operator(-[0-9]+)?$'

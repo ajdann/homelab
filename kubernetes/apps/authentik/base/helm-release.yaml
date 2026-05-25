@@ -25,22 +25,23 @@ spec:
       security:
         allowInsecureImages: true
     blueprints:
-      configMaps:
-      - gitea-app
-      - gitea-property-mappings
-      - gitea-groups
-      - nextcloud-property-mappings
-      - nextcloud-app
-      - headlamp-app
-      - headlamp-property-mappings
-      - grafana-app
-      - policy-reporter-app
+      # Providers (secrets) before applications (configMaps) so !Find resolves on first apply.
       secrets:
       - gitea-provider
       - nextcloud-provider
       - headlamp-provider
       - grafana-provider
       - policy-reporter-provider
+      configMaps:
+      - gitea-property-mappings
+      - gitea-groups
+      - nextcloud-property-mappings
+      - gitea-app
+      - nextcloud-app
+      - headlamp-property-mappings
+      - headlamp-app
+      - grafana-app
+      - policy-reporter-app
     authentik:
       secret_key: 'PleaseGenerateASecureKey'
       postgresql:
@@ -68,12 +69,11 @@ spec:
           type: RuntimeDefault
       resources:
         requests:
-          cpu: 100m
-          memory: 512Mi
+          cpu: 50m
+          memory: 384Mi
         limits:
-          # cpu limit enables Homepage % (usage / limit); sized for IdP + OIDC traffic.
-          cpu: 1000m
-          memory: 1Gi
+          cpu: 500m
+          memory: 768Mi
       ingress:
         annotations:
           tailscale.com/proxy-class: homelab
@@ -118,15 +118,16 @@ spec:
           type: RuntimeDefault
       resources:
         requests:
-          cpu: 100m
-          memory: 512Mi
+          cpu: 50m
+          memory: 256Mi
         limits:
-          cpu: 1000m
-          memory: 1Gi
+          cpu: 500m
+          memory: 512Mi
     postgresql:
       auth:
         username: authentik
         password: 'LKz0EYm4iv'
+        database: authentik
       enabled: true
       primary:
         podSecurityContext:
@@ -145,8 +146,8 @@ spec:
             type: RuntimeDefault
         resources:
           requests:
-            cpu: 100m
-            memory: 256Mi
+            cpu: 50m
+            memory: 192Mi
           limits:
-            cpu: 500m
-            memory: 512Mi
+            cpu: 300m
+            memory: 384Mi

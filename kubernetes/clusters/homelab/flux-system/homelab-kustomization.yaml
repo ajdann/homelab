@@ -1,20 +1,23 @@
+---
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: homelab
   namespace: flux-system
 spec:
-  interval: 1m0s
+  interval: 2m0s
   path: ./kubernetes/clusters/homelab
   prune: true
   force: true
   sourceRef:
     kind: GitRepository
     name: homelab-repo
-  wait: true
-  # Helm upgrades (prometheus, loki-stack, authentik) often exceed 2m.
+  dependsOn:
+    - name: tailscale-cluster
+    - name: kyverno-policies
+  # Ansible fast bootstrap does not wait for Ready; Flux reconciles in background.
+  wait: false
   timeout: 15m
-  # Flux default health lookup used the wrong GVK for PolicyException (NotFound).
   healthChecks:
     - apiVersion: kyverno.io/v2
       kind: PolicyException

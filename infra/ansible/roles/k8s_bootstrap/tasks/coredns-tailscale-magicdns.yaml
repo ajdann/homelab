@@ -11,8 +11,8 @@
   until: >
     (dnsconfig_status.resources | default([]) | length) > 0 and
     ((dnsconfig_status.resources[0].status | default({})).nameserver | default({})).ip | default('') | length > 0
-  retries: 45
-  delay: 15
+  retries: '{{ k8s_bootstrap_coredns_dnsconfig_retries | default(45) }}'
+  delay: '{{ k8s_bootstrap_coredns_dnsconfig_delay | default(15) }}'
   failed_when: false
   changed_when: false
   vars:

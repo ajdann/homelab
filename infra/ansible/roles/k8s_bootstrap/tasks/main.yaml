@@ -14,8 +14,11 @@
     mode: '0644'
   become: true
 
-# Vagrant + fresh Tailscale in cluster: prune stale tailnet operator devices before manifests apply.
-# Skip when tailscale namespace already exists so `vagrant provision` does not delete a live operator device.
+- name: Wait for K3s API server before cluster operations
+  ansible.builtin.include_tasks: wait-k3s-apiserver.yaml
+
+# Remote + Vagrant: prune stale tailnet operator/proxy devices before first Tailscale manifests apply.
+# Skip when tailscale namespace already exists so re-bootstrap does not delete live ingress proxies.
 - name: Probe for tailscale namespace
   kubernetes.core.k8s_info:
     api_version: v1
@@ -25,13 +28,17 @@
   failed_when: false
   environment:
     KUBECONFIG: '{{ bootstrap_kubeconfig_path }}'
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
 
-- name: Prune stale tailscale-operator devices before Tailscale manifests (Vagrant, first Tailscale install only)
+- name: Prune stale Tailscale tailnet devices before Tailscale manifests (first install only)
   ansible.builtin.include_tasks: ../k3s_server/tasks/tailscale_prune_tailnet.yaml
   vars:
     tailscale_prune_before_operator_apply: true
+    tailscale_prune_script_mode: all_with_tags
   when:
-    - vagrant_run | default(false) | bool
+    - tailscale_ns_probe.api_found | default(false) | bool
     - (tailscale_ns_probe.resources | default([]) | length) == 0
 
 - name: Tailscale configuration tasks
@@ -40,10 +47,67 @@
 - name: Flux bootstrap tasks
   ansible.builtin.import_tasks: flux.yaml
 
-# After Flux applies infrastructure (incl. tailscale DNSConfig), wire CoreDNS stub for *.ts.net MagicDNS.
+- name: Fast bootstrap — tailscale-cluster only; homelab reconciles in background
+  ansible.builtin.import_tasks: flux-homelab-fast.yaml
+  when: k8s_bootstrap_fast | default(true) | bool
+
+- name: Full bootstrap — wait for homelab Kustomization + Helm remediation
+  ansible.builtin.import_tasks: flux-homelab-wait.yaml
+  when: not (k8s_bootstrap_fast | default(true) | bool)
+
+# In-cluster *.ts.net DNS (pods). Optional; host OIDC does not need this. Skipped when DNSConfig not ready yet.
 - name: CoreDNS stub for in-cluster Tailscale MagicDNS resolution
   ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
+  when: k8s_bootstrap_coredns_magicdns | default(true) | bool
+
+# Best-effort Authentik readiness before OIDC (homelab may still be reconciling).
+- name: Wait for Authentik HelmRelease to be Ready
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+    name: authentik
+    namespace: authentik
+    wait: true
+    wait_condition:
+      type: Ready
+      status: 'True'
+    wait_timeout: '{{ k8s_bootstrap_authentik_hr_wait_timeout | default(600) }}'
+  register: authentik_hr_ready
+  failed_when: false
+  when: k8s_bootstrap_wait_for_authentik | default(false) | bool
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Wait for Authentik server Deployment to be Available
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: apps/v1
+    kind: Deployment
+    name: authentik-server
+    namespace: authentik
+    wait: true
+    wait_condition:
+      type: Available
+      status: 'True'
+    wait_timeout: '{{ k8s_bootstrap_authentik_deploy_wait_timeout | default(600) }}'
+  register: authentik_server_ready
+  failed_when: false
+  when: k8s_bootstrap_wait_for_authentik | default(false) | bool
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+# kube-apiserver runs on the node; issuer host must resolve via host Tailscale MagicDNS.
+- name: Ensure host Tailscale is online before OIDC issuer discovery
+  ansible.builtin.import_tasks: ../../tailscale_agent/tasks/ensure-online.yaml
+  when: tailscale_agent_enable | default(true) | bool
 
 # Headlamp OIDC id_tokens are only accepted by kube-apiserver when OIDC flags are set (see .env.example).
 - name: K3s kube-apiserver OIDC for Authentik (Headlamp)
   ansible.builtin.import_tasks: k3s_apiserver_oidc.yaml
+
+- name: Fetch kubeconfig to controller secrets/
+  ansible.builtin.import_tasks: ../../k3s_server/tasks/kubeconfig.yaml
+  when: inventory_hostname == groups['k3s_masters'][0]

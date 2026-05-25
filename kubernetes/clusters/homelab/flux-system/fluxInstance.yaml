@@ -33,10 +33,10 @@ spec:
         patch: |
           - op: add
             path: /spec/template/spec/containers/0/args/-
-            value: --concurrent=10
+            value: --concurrent=2
           - op: add
             path: /spec/template/spec/containers/0/args/-
-            value: --requeue-dependency=5s
+            value: --requeue-dependency=30s
       - target:
           kind: Deployment
           name: flux-operator

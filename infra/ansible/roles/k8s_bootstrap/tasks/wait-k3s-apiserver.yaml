@@ -1,0 +1,14 @@
+---
+# K3s can restart under load during cold-start Helm installs; retry until the API accepts requests.
+- name: Wait for K3s API server to accept requests
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: v1
+    kind: Node
+  register: k3s_apiserver_probe
+  until: k3s_apiserver_probe is succeeded
+  retries: '{{ k8s_bootstrap_apiserver_ready_retries | default(24) }}'
+  delay: '{{ k8s_bootstrap_apiserver_ready_delay | default(15) }}'
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true

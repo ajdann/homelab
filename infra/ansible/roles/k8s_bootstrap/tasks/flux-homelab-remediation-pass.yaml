@@ -1,0 +1,136 @@
+---
+- name: 'Helm remediation pass {{ reconcile_pass }} — force reconcile homelab Kustomization'
+  kubernetes.core.k8s:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    name: homelab
+    namespace: flux-system
+    merge_type: merge
+    definition:
+      metadata:
+        annotations:
+          reconcile.fluxcd.io/requestedAt: '{{ ansible_date_time.epoch }}'
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: 'Helm remediation pass {{ reconcile_pass }} — list HelmReleases'
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+  register: bootstrap_helmreleases
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: 'Helm remediation pass {{ reconcile_pass }} — build reconcile target list'
+  ansible.builtin.set_fact:
+    bootstrap_helmreleases_to_reconcile: >-
+      {% set out = [] -%}
+      {% for hr in bootstrap_helmreleases.resources | default([]) -%}
+        {% set ready = (
+          hr.status.conditions | default([])
+          | selectattr('type', 'equalto', 'Ready')
+          | selectattr('status', 'equalto', 'True')
+          | list
+          | length
+        ) > 0 -%}
+        {% if not ready -%}
+          {% set _ = out.append({'name': hr.metadata.name, 'namespace': hr.metadata.namespace}) -%}
+        {% endif -%}
+      {% endfor -%}
+      {{ out }}
+
+- name: 'Helm remediation pass {{ reconcile_pass }} — force reconcile not-Ready HelmReleases'
+  kubernetes.core.k8s:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: helm.toolkit.fluxcd.io/v2
+    kind: HelmRelease
+    name: '{{ item.name }}'
+    namespace: '{{ item.namespace }}'
+    merge_type: merge
+    definition:
+      metadata:
+        annotations:
+          reconcile.fluxcd.io/requestedAt: '{{ ansible_date_time.epoch }}'
+  loop: '{{ bootstrap_helmreleases_to_reconcile | default([]) }}'
+  when: bootstrap_helmreleases_to_reconcile | default([]) | length > 0
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: 'Helm remediation pass {{ reconcile_pass }} — report reconciled releases'
+  ansible.builtin.debug:
+    msg: >-
+      Pass {{ reconcile_pass }}: forced reconcile on
+      {{ bootstrap_helmreleases_to_reconcile | default([]) | length }} HelmRelease(s).
+  when: bootstrap_helmreleases_to_reconcile | default([]) | length > 0
+
+- name: 'Helm remediation pass {{ reconcile_pass }} — wait for homelab Kustomization Ready'
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    name: homelab
+    namespace: flux-system
+    wait: true
+    wait_condition:
+      type: Ready
+      status: 'True'
+    wait_timeout: '{{ k8s_bootstrap_homelab_pass_wait_timeout | default(300) }}'
+  register: homelab_kustomization_wait
+  until: homelab_kustomization_wait is succeeded
+  retries: 5
+  delay: 20
+  failed_when: false
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: 'Helm remediation pass {{ reconcile_pass }} — read homelab Kustomization status'
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    name: homelab
+    namespace: flux-system
+  register: homelab_kustomization_status
+  until: homelab_kustomization_status is succeeded
+  retries: 12
+  delay: 15
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: 'Helm remediation pass {{ reconcile_pass }} — compute homelab readiness facts'
+  ansible.builtin.set_fact:
+    homelab_kustomization_ready: >-
+      {{
+        (homelab_kustomization_status.resources | default([]) | length > 0)
+        and (
+          homelab_kustomization_status.resources[0].status.conditions | default([])
+          | selectattr('type', 'equalto', 'Ready')
+          | selectattr('status', 'equalto', 'True')
+          | list
+          | length
+        ) > 0
+      }}
+    homelab_kustomization_message: >-
+      {{
+        (
+          homelab_kustomization_status.resources[0].status.conditions | default([])
+          | selectattr('type', 'equalto', 'Ready')
+          | map(attribute='message')
+          | first
+          | default('n/a')
+        )
+        if (homelab_kustomization_status.resources | default([]) | length > 0)
+        else 'homelab Kustomization not found'
+      }}
+
+- name: 'Helm remediation pass {{ reconcile_pass }} — homelab Ready'
+  ansible.builtin.debug:
+    msg: 'homelab Kustomization is Ready (pass {{ reconcile_pass }}).'
+  when: homelab_kustomization_ready | default(false) | bool

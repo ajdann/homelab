@@ -1,3 +1,6 @@
 ---
 remote_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
 fail_on_issues: false
+cluster_health_tailscale_diag: true
+tailscale_api_endpoint: https://api.tailscale.com/api/v2
+local_env_file_path: '{{ playbook_dir }}/../../../secrets/.env'

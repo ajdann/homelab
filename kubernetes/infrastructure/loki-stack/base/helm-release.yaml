@@ -6,6 +6,14 @@ metadata:
   namespace: monitoring
 spec:
   interval: 5m
+  install:
+    timeout: 20m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 20m
+    remediation:
+      retries: 3
   chart:
     spec:
       chart: loki-stack
@@ -35,10 +43,21 @@ spec:
       podLabels:
         app.kubernetes.io/name: loki
 
-      # Persistence for Loki
+      # Persistence for Loki (homelab low-resource: smaller disk + shorter retention)
       persistence:
         enabled: true
-        size: 10Gi
+        size: 5Gi
+
+      config:
+        table_manager:
+          retention_deletes_enabled: true
+          retention_period: 72h
+        limits_config:
+          retention_period: 72h
+        compactor:
+          retention_enabled: true
+          delete_request_store: filesystem
+          retention_delete_delay: 2h
 
       # Security context
       podSecurityContext:
@@ -57,14 +76,14 @@ spec:
           - ALL
         readOnlyRootFilesystem: true
 
-      # Resource limits
+      # Resource limits (homelab low-resource)
       resources:
         limits:
-          cpu: 500m
-          memory: 1Gi
-        requests:
-          cpu: 100m
+          cpu: 300m
           memory: 512Mi
+        requests:
+          cpu: 50m
+          memory: 256Mi
 
       # Service configuration
       service:
@@ -91,14 +110,14 @@ spec:
           - ALL
         readOnlyRootFilesystem: true
 
-      # Resource limits
+      # Resource limits (homelab low-resource)
       resources:
         limits:
-          cpu: 200m
-          memory: 256Mi
-        requests:
           cpu: 100m
           memory: 128Mi
+        requests:
+          cpu: 25m
+          memory: 64Mi
 
     # Grafana configuration
     grafana:
@@ -128,14 +147,14 @@ spec:
           - ALL
         readOnlyRootFilesystem: false # Grafana needs write access for plugins
 
-      # Resource limits
+      # Resource limits (homelab low-resource)
       resources:
         limits:
-          cpu: 500m
-          memory: 512Mi
+          cpu: 300m
+          memory: 384Mi
         requests:
-          cpu: 100m
-          memory: 256Mi
+          cpu: 50m
+          memory: 192Mi
 
       initChownData:
         resources:
@@ -159,7 +178,7 @@ spec:
       persistence:
         enabled: true
         type: pvc
-        size: 5Gi
+        size: 2Gi
 
       # Service configuration
       service:
@@ -230,10 +249,6 @@ spec:
         default:
           loki-stack:
             gnetId: 13639
-            revision: 1
-            datasource: Loki
-          loki-k8s-logs:
-            gnetId: 15141
             revision: 1
             datasource: Loki
 

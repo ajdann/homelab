@@ -1,6 +1,10 @@
 - name: Create Debian 12 Cloud-Init Template on Proxmox
   hosts: proxmox
   gather_facts: no
+  vars:
+    proxmox_api_password: "{{ lookup('file', playbook_dir + '/../../../secrets/proxmox_api_password') }}"
+    vm_user: "{{ lookup('file', playbook_dir + '/../../../secrets/vm_user') }}"
+    vm_ssh_pub_key: "{{ lookup('file', playbook_dir + '/../../../secrets/vm_ssh_pub_key') }}"
   roles:
     - role: ../roles/proxmox
   vars_files:

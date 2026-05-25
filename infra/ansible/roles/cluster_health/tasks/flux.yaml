@@ -10,7 +10,7 @@
   failed_when: false
   become: true
 
-- name: Get Kustomization status
+- name: Get homelab Kustomization status
   kubernetes.core.k8s_info:
     kubeconfig: '{{ remote_kubeconfig_path }}'
     api_version: kustomize.toolkit.fluxcd.io/v1

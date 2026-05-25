@@ -8,6 +8,10 @@ Small, **manual** helpers for homelab troubleshooting. Run from your machine or 
 | `check-oidc-discovery.sh` | Quick **curl** of Authentik Headlamp issuer `.well-known/openid-configuration` from the node (uses `TAILSCALE_DOMAIN` from `secrets/.env` on Vagrant `/vagrant` paths). |
 | `inspect-view-nodes.sh` | Prints **which rules** in a `ClusterRole` (default `view`) mention `nodes` — useful when debugging **403** on `/api/v1/nodes`. |
 | `apply-headlamp-oidc-nodes-rbac.sh` + `headlamp-oidc-nodes-rbac.yaml` | **Manual** apply of the view + nodes RBAC (same idea as Flux/Ansible); use if GitOps is broken and you need a one-off fix. Prefer Flux as source of truth. |
+| `analyze-cluster-resources.sh` | Prometheus instant queries + `kubectl top` snapshot (load, CPU by mode, top pods) — run on the node via SSH pipe. |
+| `apply-low-resource-profile.sh` / `verify-low-resource-apply.sh` | Force Flux reconcile and check Kubescape prune + HelmRelease status after low-resource Git changes. |
+| `check-authentik-grafana-app.sh` / `test-grafana-oauth.sh` | Verify Grafana OAuth provider is linked to an Application; test authorize redirect from inside the cluster. |
+| `restore-authentik-provider-secrets.sh` | Emergency restore of Authentik provider blueprint Secrets (Gitea/Nextcloud) if a bad patch wiped `stringData`. |
 
 **Example (inside `k3s-master-1`):**
 

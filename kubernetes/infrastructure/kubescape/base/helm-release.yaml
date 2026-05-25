@@ -24,12 +24,13 @@ spec:
       # K3s: node-agent must find runc under rancher path (/host = chart mount prefix).
       overrideRuntimePath: /host/var/lib/rancher/k3s/data/current/bin/runc
     capabilities:
+      # Homelab low-resource: manual/on-demand scans only; disable continuous + vuln (kubevuln is heavy on CPU/RAM/disk).
       configurationScan: enable
-      continuousScan: enable
-      nodeScan: enable
-      vulnerabilityScan: enable
-      relevancy: enable
-      prometheusExporter: enable
+      continuousScan: disable
+      nodeScan: disable
+      vulnerabilityScan: disable
+      relevancy: disable
+      prometheusExporter: disable
       # Homelab: keep runtime/malware off to reduce node-agent load.
       runtimeDetection: disable
       malwareDetection: disable
@@ -38,47 +39,44 @@ spec:
     kubescape:
       submit: false
       serviceMonitor:
-        enabled: true
-        interval: 60s
-        additionalLabels:
-          release: prometheus
+        enabled: false
       resources:
         requests:
-          cpu: 50m
-          memory: 128Mi
-        limits:
-          cpu: 500m
-          memory: 256Mi
-    operator:
-      resources:
-        requests:
-          cpu: 50m
-          memory: 128Mi
-        limits:
-          cpu: 500m
-          memory: 256Mi
-    nodeAgent:
-      resources:
-        requests:
-          cpu: 50m
-          memory: 128Mi
-        limits:
-          cpu: 500m
-          memory: 256Mi
-    kubevuln:
-      resources:
-        requests:
-          cpu: 50m
-          memory: 128Mi
-        limits:
-          cpu: 500m
-          memory: 512Mi
-    prometheusExporter:
-      enableWorkloadMetrics: true
-      resources:
-        requests:
-          cpu: 50m
+          cpu: 25m
           memory: 64Mi
         limits:
           cpu: 200m
           memory: 128Mi
+    operator:
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+    nodeAgent:
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+    kubevuln:
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 256Mi
+    prometheusExporter:
+      enableWorkloadMetrics: false
+      resources:
+        requests:
+          cpu: 25m
+          memory: 32Mi
+        limits:
+          cpu: 100m
+          memory: 64Mi

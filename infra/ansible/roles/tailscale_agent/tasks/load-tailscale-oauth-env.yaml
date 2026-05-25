@@ -3,8 +3,9 @@
 - name: Stat Tailscale OAuth .env
   ansible.builtin.stat:
     path: "{{ local_env_file_path }}"
-  register: tailscale_dotenv_stat
+  delegate_to: localhost
   become: false
+  register: tailscale_dotenv_stat
 
 - name: Parse Tailscale OAuth .env into env_vars
   when: tailscale_dotenv_stat.stat.exists | default(false)
