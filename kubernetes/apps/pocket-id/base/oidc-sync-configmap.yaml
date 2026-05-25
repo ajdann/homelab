@@ -13,8 +13,8 @@ data:
     """Sync OIDC clients from clients.yaml into Pocket ID (API metadata + SQLite secrets)."""
     import json
     import os
-    import shutil
     import sqlite3
+    import ssl
     import subprocess
     import sys
     import time
@@ -42,14 +42,56 @@ data:
     CLIENTS_FILE = os.environ.get("CLIENTS_FILE", "/config/clients.yaml")
 
 
-    def ensure_tools():
-        if not shutil.which("kubectl"):
-            subprocess.check_call(["apk", "add", "--no-cache", "kubectl"])
+    SA_TOKEN = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+    SA_CA = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    SA_NS = "/var/run/secrets/kubernetes.io/serviceaccount/namespace"
 
 
-    def kubectl(*args):
-        cmd = ["kubectl", "-n", NS, *args]
-        return subprocess.run(cmd, check=True, capture_output=True, text=True)
+    def k8s_request(method, path, body=None, content_type="application/merge-patch+json"):
+        with open(SA_TOKEN, encoding="utf-8") as fh:
+            token = fh.read()
+        with open(SA_NS, encoding="utf-8") as fh:
+            namespace = fh.read().strip()
+        url = f"https://kubernetes.default.svc{path.format(ns=namespace, deploy=DEPLOY)}"
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(
+            url,
+            method=method,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": content_type},
+            data=data,
+        )
+        ctx = ssl.create_default_context(cafile=SA_CA)
+        with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else None
+
+
+    def scale(replicas):
+        k8s_request(
+            "PATCH",
+            "/apis/apps/v1/namespaces/{ns}/deployments/{deploy}/scale",
+            {"spec": {"replicas": replicas}},
+        )
+        if replicas == 0:
+            for _ in range(60):
+                dep = k8s_request(
+                    "GET",
+                    "/apis/apps/v1/namespaces/{ns}/deployments/{deploy}",
+                )
+                if dep.get("status", {}).get("replicas", 1) == 0:
+                    return
+                time.sleep(2)
+        else:
+            for _ in range(90):
+                dep = k8s_request(
+                    "GET",
+                    "/apis/apps/v1/namespaces/{ns}/deployments/{deploy}",
+                )
+                status = dep.get("status", {})
+                if status.get("readyReplicas", 0) >= 1:
+                    return
+                time.sleep(2)
+            raise SystemExit("pocket-id deployment did not become ready")
 
 
     def api(method, path, body=None):
@@ -80,18 +122,6 @@ data:
             except Exception:
                 time.sleep(2)
         raise SystemExit("Pocket ID healthz not ready")
-
-
-    def scale(replicas):
-        kubectl("scale", f"deployment/{DEPLOY}", f"--replicas={replicas}")
-        if replicas == 0:
-            for _ in range(60):
-                out = kubectl("get", "pods", "-l", "app.kubernetes.io/name=pocket-id", "-o", "jsonpath={.items[*].status.phase}")
-                if not out.stdout.strip():
-                    return
-                time.sleep(2)
-        else:
-            kubectl("rollout", "status", f"deployment/{DEPLOY}", "--timeout=180s")
 
 
     def upsert_secret(client_id, plaintext_secret):
@@ -136,7 +166,6 @@ data:
 
 
     def main():
-        ensure_tools()
         with open(CLIENTS_FILE, encoding="utf-8") as fh:
             manifest = yaml.safe_load(fh)
         clients = manifest.get("clients") or []
