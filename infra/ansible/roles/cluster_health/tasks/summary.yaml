@@ -8,7 +8,19 @@
          and (helmrelease_failed | length == 0)
          and not (disk_warning | bool)
          and (ts_operator_ready | bool)
-         and (ts_cert_errors | int == 0) }}
+         and (ts_cert_errors | int == 0)
+         and (not (cluster_health_tailscale_diag | default(true) | bool)
+              or (
+                (ts_host_online | default(false) | bool)
+                and (ts_oauth_secret_present | default(false) | bool)
+                and (ts_tailnet_api_skipped | default(true) | bool
+                     or (
+                       (ts_tailnet_api_ok | default(false) | bool)
+                       and (ts_host_on_tailnet | default(false) | bool)
+                       and (ts_operator_on_tailnet | default(false) | bool)
+                       and (ts_magicdns_enabled | default(false) | bool)
+                     ))
+              )) }}
 
 - name: Build report lines
   ansible.builtin.set_fact:
@@ -48,18 +60,73 @@
       {% set _ = lines.append('  ' + (disk_usage_line | default('n/a'))) -%}
       {% set _ = lines.append('  Status: ' + ('WARNING (>=' + (disk_warn_pct | string) + '%)' if disk_warning | bool else 'OK')) -%}
       {% set _ = lines.append('') -%}
-      {% set _ = lines.append('--- Tailscale ---') -%}
-      {% set _ = lines.append('  Operator:  ' + ('OK' if ts_operator_ready | bool else 'DOWN')) -%}
-      {% set _ = lines.append('  Proxies:   ' + (ts_proxies_running | string) + '/' + (ts_proxies_total | string) + ' running') -%}
+      {% set _ = lines.append('--- Tailscale (cluster) ---') -%}
+      {% set _ = lines.append('  Operator:       ' + ('OK' if ts_operator_ready | bool else 'DOWN')) -%}
+      {% set _ = lines.append('  Proxies:        ' + (ts_proxies_running | string) + '/' + (ts_proxies_total | string) + ' running') -%}
+      {% set _ = lines.append('  operator-oauth: ' + ('OK' if ts_oauth_secret_present | default(false) | bool else 'MISSING')) -%}
+      {% set _ = lines.append('  DNSConfig CR:   ' + ('OK' if ts_dnsconfig_present | default(false) | bool else 'MISSING')) -%}
       {% if ts_cert_errors | int > 0 -%}
-        {% set _ = lines.append('  [WARN] TLS cert errors detected (' + (ts_cert_errors | string) + ' in last 20 log lines)') -%}
+        {% set _ = lines.append('  [WARN] TLS cert errors (' + (ts_cert_errors | string) + ' in last 50 log lines)') -%}
         {% set _ = lines.append('         Fix: kubectl delete secret -n tailscale operator && kubectl delete pod -n tailscale -l app.kubernetes.io/name=operator') -%}
+      {% endif -%}
+      {% if ts_acme_errors | default(0) | int > 0 -%}
+        {% set _ = lines.append('  [WARN] ACME deadline timeouts (' + (ts_acme_errors | string) + ') — restart operator if certs stale') -%}
       {% endif -%}
       {% for proxy in ts_proxy_statuses | default([]) -%}
         {% if not proxy.ready -%}
-          {% set _ = lines.append('  [FAIL] ' + proxy.name + '  restarts=' + (proxy.restarts | string)) -%}
+          {% set _ = lines.append('  [FAIL] proxy ' + proxy.name + '  restarts=' + (proxy.restarts | string)) -%}
         {% endif -%}
       {% endfor -%}
+      {% if cluster_health_tailscale_diag | default(true) | bool -%}
+        {% set _ = lines.append('') -%}
+        {% set _ = lines.append('--- Tailscale (host agent) ---') -%}
+        {% if ts_host_status_ok | default(false) | bool -%}
+          {% set _ = lines.append('  DNS name:  ' + (ts_host_dns | default('n/a'))) -%}
+          {% set _ = lines.append('  Online:    ' + ('yes' if ts_host_online | default(false) | bool else 'NO')) -%}
+          {% set _ = lines.append('  Backend:   ' + (ts_host_backend | default('unknown'))) -%}
+          {% if ts_host_health_msgs | default([]) | length > 0 -%}
+            {% set _ = lines.append('  Health:    ' + (ts_host_health_msgs | join('; '))) -%}
+          {% endif -%}
+        {% else -%}
+          {% set _ = lines.append('  [FAIL] tailscale status unavailable on host') -%}
+          {% set _ = lines.append('         Fix: systemctl status tailscaled && tailscale up on ' + inventory_hostname) -%}
+        {% endif -%}
+        {% set _ = lines.append('') -%}
+        {% set _ = lines.append('--- Tailscale (tailnet API) ---') -%}
+        {% if ts_tailnet_api_skipped | default(true) | bool -%}
+          {% set _ = lines.append('  Skipped: TAILSCALE_CLIENT_ID/SECRET not in secrets/.env on controller') -%}
+        {% elif ts_tailnet_api_ok | default(false) | bool -%}
+          {% set _ = lines.append('  OAuth:         OK') -%}
+          {% set _ = lines.append('  MagicDNS:      ' + ('enabled' if ts_magicdns_enabled | default(false) | bool else 'DISABLED (HTTPS certs need MagicDNS)')) -%}
+          {% set _ = lines.append('  Devices:       ' + (ts_tailnet_device_count | default(0) | string) + ' on tailnet') -%}
+          {% set _ = lines.append('  Host node:     ' + ('registered' if ts_host_on_tailnet | default(false) | bool else 'NOT FOUND in admin console')) -%}
+          {% set _ = lines.append('  Operator dev:  ' + ('registered' if ts_operator_on_tailnet | default(false) | bool else 'NOT FOUND — check operator-oauth + operator logs')) -%}
+          {% for dev_line in ts_tailnet_device_lines | default([]) -%}
+            {% set _ = lines.append('    ' + dev_line) -%}
+          {% endfor -%}
+          {% if (ts_proxies_running | default(0) | int) > 0 and (ts_k8s_tagged_device_count | default(0) | int) == 0 -%}
+            {% set _ = lines.append('  [FAIL] Proxy pods running but no tag:k8s devices on tailnet — *.ts.net services unreachable') -%}
+            {% set _ = lines.append('         Fix: kubectl logs deployment/operator -n tailscale; restart operator after verifying operator-oauth') -%}
+          {% elif (ts_k8s_tagged_device_count | default(0) | int) > 0 -%}
+            {% set _ = lines.append('  k8s proxies:   ' + (ts_k8s_tagged_device_count | string) + ' tag:k8s device(s) on tailnet') -%}
+          {% endif -%}
+          {% if ts_tailnet_device_count | default(0) | int == 0 -%}
+            {% set _ = lines.append('  [FAIL] No devices visible via API — wrong OAuth client or empty tailnet') -%}
+          {% endif -%}
+        {% else -%}
+          {% set _ = lines.append('  [FAIL] Tailnet API unreachable or OAuth token exchange failed') -%}
+          {% set _ = lines.append('         Fix: verify TAILSCALE_CLIENT_ID/SECRET in secrets/.env') -%}
+        {% endif -%}
+        {% set _ = lines.append('') -%}
+        {% set _ = lines.append('--- Tailscale ingress (*.ts.net) ---') -%}
+        {% if ts_ingress_hosts | default([]) | length > 0 -%}
+          {% for ing in ts_ingress_hosts | default([]) -%}
+            {% set _ = lines.append('  ' + ing.host + '  (' + ing.namespace + '/' + ing.name + ')') -%}
+          {% endfor -%}
+        {% else -%}
+          {% set _ = lines.append('  No Ingress resources with tailscale.com/* annotations') -%}
+        {% endif -%}
+      {% endif -%}
       {% if problematic_pods | length > 0 -%}
         {% set _ = lines.append('') -%}
         {% set _ = lines.append('--- Problematic Pods (' + (problematic_pods | length | string) + ') ---') -%}
@@ -83,5 +150,7 @@
       HelmReleases failed={{ helmrelease_failed | length }},
       Problematic pods={{ problematic_pods | length }},
       Node pressure={{ any_node_pressure }},
-      Disk warning={{ disk_warning }}
+      Disk warning={{ disk_warning }},
+      Tailscale host online={{ ts_host_online | default('n/a') }},
+      Tailscale tailnet API={{ ts_tailnet_api_ok | default('n/a') }}
   when: fail_on_issues | bool and not (overall_ok | bool)

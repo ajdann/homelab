@@ -40,8 +40,8 @@
     - name: Prune stale tailnet devices with this hostname (idempotent re-provision)
       ansible.builtin.include_tasks: prune-tailnet-stale-hostname.yaml
 
-    - name: Detect logged-out Tailscale state on host
-      ansible.builtin.command: tailscale status
+    - name: Detect logged-out or invalid-key Tailscale state on host
+      ansible.builtin.command: tailscale status --json
       register: tailscale_logged_out_probe
       changed_when: false
       failed_when: false
@@ -55,6 +55,7 @@
       when: >-
         'logged out' in (tailscale_logged_out_probe.stdout | default('') | lower)
         or 'not valid' in (tailscale_logged_out_probe.stdout | default('') | lower)
+        or 'invalid key' in (tailscale_logged_out_probe.stdout | default('') | lower)
 
     # ── 1. Try to reuse a previously saved key ───────────────────────
     - name: Check for saved auth key on control node

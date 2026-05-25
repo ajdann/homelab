@@ -28,13 +28,18 @@
   failed_when: false
   environment:
     KUBECONFIG: '{{ bootstrap_kubeconfig_path }}'
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
 
 - name: Prune stale Tailscale tailnet devices before Tailscale manifests (first install only)
   ansible.builtin.include_tasks: ../k3s_server/tasks/tailscale_prune_tailnet.yaml
   vars:
     tailscale_prune_before_operator_apply: true
     tailscale_prune_script_mode: all_with_tags
-  when: (tailscale_ns_probe.resources | default([]) | length) == 0
+  when:
+    - tailscale_ns_probe.api_found | default(false) | bool
+    - (tailscale_ns_probe.resources | default([]) | length) == 0
 
 - name: Tailscale configuration tasks
   ansible.builtin.import_tasks: tailscale.yaml

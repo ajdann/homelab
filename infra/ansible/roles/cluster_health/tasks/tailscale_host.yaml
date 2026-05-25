@@ -1,0 +1,36 @@
+---
+# Host Tailscale agent (MagicDNS, OIDC JWKS) — separate from in-cluster operator/proxies.
+
+- name: Get host Tailscale JSON status
+  ansible.builtin.command: tailscale status --json
+  register: ts_host_status_raw
+  changed_when: false
+  failed_when: false
+
+- name: Parse host Tailscale status
+  ansible.builtin.set_fact:
+    ts_host_status: >-
+      {{ (ts_host_status_raw.stdout | default('{}') | from_json)
+         if (ts_host_status_raw.rc | default(1)) == 0
+           and (ts_host_status_raw.stdout | default('') | length) > 0
+         else {} }}
+    ts_host_status_ok: >-
+      {{ (ts_host_status_raw.rc | default(1)) == 0
+         and (ts_host_status_raw.stdout | default('') | length) > 0 }}
+
+- name: Compute host Tailscale health facts
+  ansible.builtin.set_fact:
+    ts_host_online: "{{ ts_host_status.Self.Online | default(false) | bool }}"
+    ts_host_backend: "{{ ts_host_status.BackendState | default('unknown') }}"
+    ts_host_dns: >-
+      {{ (ts_host_status.Self.DNSName | default('') | trim('.') | trim)
+         if ts_host_status_ok | bool else 'n/a' }}
+    ts_host_health_msgs: "{{ ts_host_status.Health | default([]) }}"
+    ts_host_magicdns_suffix: "{{ ts_host_status.MagicDNSSuffix | default('') }}"
+
+- name: Get human-readable host Tailscale status
+  ansible.builtin.command: tailscale status
+  register: ts_host_status_text
+  changed_when: false
+  failed_when: false
+  when: ts_host_status_ok | bool

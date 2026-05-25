@@ -9,6 +9,8 @@
   register: ts_operator_deploy
   failed_when: false
   become: true
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
 
 - name: Get Tailscale proxy pods
   kubernetes.core.k8s_info:
@@ -21,22 +23,53 @@
   register: ts_proxy_pods
   failed_when: false
   become: true
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
 
-- name: Get Tailscale operator logs (last 20 lines)
+- name: Get Tailscale operator OAuth secret
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ remote_kubeconfig_path }}'
+    api_version: v1
+    kind: Secret
+    name: operator-oauth
+    namespace: tailscale
+  register: ts_operator_oauth_secret
+  failed_when: false
+  become: true
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+
+- name: Get Tailscale DNSConfig
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ remote_kubeconfig_path }}'
+    api_version: tailscale.com/v1alpha1
+    kind: DNSConfig
+    namespace: tailscale
+  register: ts_dnsconfig
+  failed_when: false
+  become: true
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+
+- name: Get Tailscale operator logs (last 50 lines)
   ansible.builtin.command:
-    cmd: k3s kubectl logs deployment/operator -n tailscale --tail=20
+    cmd: k3s kubectl logs deployment/operator -n tailscale --tail=50
   register: ts_operator_logs
   changed_when: false
   failed_when: false
   become: true
 
-- name: Compute Tailscale health facts
+- name: Compute in-cluster Tailscale health facts
   ansible.builtin.set_fact:
     ts_operator_ready: >-
       {% set deploy = ts_operator_deploy.resources | default([]) -%}
       {{ deploy | length > 0 and (deploy[0].status.readyReplicas | default(0)) > 0 }}
+    ts_oauth_secret_present: '{{ (ts_operator_oauth_secret.resources | default([]) | length) > 0 }}'
+    ts_dnsconfig_present: '{{ (ts_dnsconfig.resources | default([]) | length) > 0 }}'
     ts_cert_errors: >-
       {{ ts_operator_logs.stdout | default('') | regex_findall('TLS handshake error') | length }}
+    ts_acme_errors: >-
+      {{ ts_operator_logs.stdout | default('') | regex_findall('context deadline exceeded') | length }}
     ts_proxy_statuses: >-
       {% set result = [] -%}
       {% for pod in ts_proxy_pods.resources | default([]) -%}
@@ -50,3 +83,15 @@
     ts_proxies_total: '{{ ts_proxy_pods.resources | default([]) | length }}'
     ts_proxies_running: >-
       {{ ts_proxy_pods.resources | default([]) | selectattr('status.phase', 'equalto', 'Running') | list | length }}
+
+- name: Host Tailscale agent diagnostics
+  ansible.builtin.include_tasks: tailscale_host.yaml
+  when: cluster_health_tailscale_diag | default(true) | bool
+
+- name: Tailnet API diagnostics
+  ansible.builtin.include_tasks: tailscale_tailnet_api.yaml
+  when: cluster_health_tailscale_diag | default(true) | bool
+
+- name: Tailscale Ingress hostnames
+  ansible.builtin.include_tasks: tailscale_ingress.yaml
+  when: cluster_health_tailscale_diag | default(true) | bool

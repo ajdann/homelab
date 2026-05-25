@@ -1,0 +1,182 @@
+---
+# Tailnet admin API checks (devices, MagicDNS) — runs on Ansible controller with secrets/.env OAuth.
+
+- name: Stat Tailscale OAuth .env on controller
+  ansible.builtin.stat:
+    path: "{{ local_env_file_path }}"
+  delegate_to: localhost
+  become: false
+  register: ts_health_dotenv_stat
+  vars:
+    ansible_python_interpreter: auto
+
+- name: Parse Tailscale OAuth .env into env_vars
+  when: ts_health_dotenv_stat.stat.exists | default(false)
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_python_interpreter: auto
+  block:
+    - name: Reset env_vars before parsing .env
+      ansible.builtin.set_fact:
+        env_vars: {}
+
+    - name: Read .env file
+      ansible.builtin.set_fact:
+        env_file_raw: "{{ lookup('file', local_env_file_path) }}"
+      no_log: true
+
+    - name: Parse key=value lines from .env
+      ansible.builtin.set_fact:
+        env_vars: >-
+          {{ env_vars | default({}) | combine({
+               item.split('=', 1)[0] | trim :
+               item.split('=', 1)[1] | default('') | trim
+          }) }}
+      loop: "{{ env_file_raw.split('\n') }}"
+      when:
+        - item | trim | length > 0
+        - "'=' in item"
+        - not (item | trim) is match('^#')
+      no_log: true
+
+- name: Initialize empty env_vars when .env absent
+  ansible.builtin.set_fact:
+    env_vars: {}
+  when: not (ts_health_dotenv_stat.stat.exists | default(false))
+
+- name: Skip tailnet API when OAuth credentials absent
+  ansible.builtin.set_fact:
+    ts_tailnet_api_skipped: true
+    ts_tailnet_api_ok: false
+    ts_tailnet_device_count: 0
+    ts_tailnet_device_lines: []
+    ts_magicdns_enabled: false
+    ts_host_on_tailnet: false
+    ts_operator_on_tailnet: false
+    ts_k8s_tagged_device_count: 0
+  when: >-
+    env_vars.get('TAILSCALE_CLIENT_ID', '') | default('', true) | trim | length == 0
+    or env_vars.get('TAILSCALE_CLIENT_SECRET', '') | default('', true) | trim | length == 0
+
+- name: Tailnet API diagnostics
+  when: >-
+    env_vars.get('TAILSCALE_CLIENT_ID', '') | default('', true) | trim | length > 0
+    and env_vars.get('TAILSCALE_CLIENT_SECRET', '') | default('', true) | trim | length > 0
+  block:
+    - name: Exchange OAuth credentials for tailnet API token
+      ansible.builtin.uri:
+        url: '{{ tailscale_api_endpoint }}/oauth/token'
+        method: POST
+        body_format: form-urlencoded
+        body:
+          client_id: '{{ env_vars.TAILSCALE_CLIENT_ID }}'
+          client_secret: '{{ env_vars.TAILSCALE_CLIENT_SECRET }}'
+          grant_type: client_credentials
+        status_code: 200
+      register: ts_health_oauth
+      delegate_to: localhost
+      become: false
+      no_log: true
+      failed_when: false
+      vars:
+        ansible_python_interpreter: auto
+
+    - name: Fetch tailnet device list
+      ansible.builtin.uri:
+        url: '{{ tailscale_api_endpoint }}/tailnet/-/devices'
+        method: GET
+        headers:
+          Authorization: 'Bearer {{ ts_health_oauth.json.access_token }}'
+        status_code: 200
+      register: ts_tailnet_devices_resp
+      delegate_to: localhost
+      become: false
+      when: ts_health_oauth is succeeded
+      failed_when: false
+      vars:
+        ansible_python_interpreter: auto
+
+    - name: Fetch tailnet DNS preferences (MagicDNS)
+      ansible.builtin.uri:
+        url: '{{ tailscale_api_endpoint }}/tailnet/-/dns/preferences'
+        method: GET
+        headers:
+          Authorization: 'Bearer {{ ts_health_oauth.json.access_token }}'
+        status_code: 200
+      register: ts_tailnet_dns_prefs
+      delegate_to: localhost
+      become: false
+      when: ts_health_oauth is succeeded
+      failed_when: false
+      vars:
+        ansible_python_interpreter: auto
+
+    - name: Compute tailnet API health facts
+      ansible.builtin.set_fact:
+        ts_tailnet_api_skipped: false
+        ts_tailnet_api_ok: >-
+          {{ ts_health_oauth is succeeded
+             and (ts_tailnet_devices_resp is succeeded) }}
+        ts_magicdns_enabled: >-
+          {{ (ts_tailnet_dns_prefs.json.magicDNS | default(false) | bool)
+             if (ts_tailnet_dns_prefs is succeeded)
+             else false }}
+        ts_tailnet_device_count: >-
+          {{ (ts_tailnet_devices_resp.json.devices | default([]) | length)
+             if (ts_tailnet_devices_resp is succeeded)
+             else 0 }}
+        ts_host_on_tailnet: >-
+          {{
+            (
+              ts_tailnet_devices_resp.json.devices | default([])
+              | selectattr('hostname', 'equalto', inventory_hostname)
+              | list | length > 0
+            ) or (
+              ts_tailnet_devices_resp.json.devices | default([])
+              | map(attribute='name') | default([])
+              | select('match', '^' + inventory_hostname + '\\.')
+              | list | length > 0
+            )
+            if (ts_tailnet_devices_resp is succeeded)
+            else false
+          }}
+        ts_operator_on_tailnet: >-
+          {{
+            ts_tailnet_devices_resp.json.devices | default([])
+            | selectattr('hostname', 'match', '^tailscale-operator')
+            | list | length > 0
+            if (ts_tailnet_devices_resp is succeeded)
+            else false
+          }}
+        ts_k8s_tagged_device_count: >-
+          {%- set count = 0 -%}
+          {%- if ts_tailnet_devices_resp is succeeded -%}
+          {%- for d in ts_tailnet_devices_resp.json.devices | default([]) -%}
+          {%- if 'tag:k8s' in (d.tags | default([]) | join(',')) -%}
+          {%- set count = count + 1 -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- endif -%}
+          {{ count }}
+        ts_tailnet_device_lines: >-
+          {%- set lines = [] -%}
+          {%- if ts_tailnet_devices_resp is succeeded -%}
+          {%- for d in ts_tailnet_devices_resp.json.devices | default([]) | sort(attribute='hostname') -%}
+          {%- set tags = (d.tags | default([]) | join(',')) -%}
+          {%- set hn = d.hostname | default('?') -%}
+          {%- set ls = (d.lastSeen | default('') | string)[:19] -%}
+          {%- set domain = env_vars.get('TAILSCALE_DOMAIN', '') -%}
+          {%- set interesting = (
+                hn == inventory_hostname
+                or hn.startswith('tailscale-operator')
+                or 'tag:k8s' in tags
+                or 'tag:k8s-operator' in tags
+                or (domain and domain in (d.name | default('')))
+              ) -%}
+          {%- if interesting -%}
+          {%- set _ = lines.append(hn + '  lastSeen=' + (ls if ls else 'never') + (('  tags=' + tags) if tags else '')) -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {%- endif -%}
+          {{ lines }}

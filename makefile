@@ -255,7 +255,7 @@ help:
 	@echo "  \033[36mREMOTE\033[0m  (SSH — inventory single-node.yaml, requires secrets/)"
 	@echo "    make remote-k3s-server     K3s install + host Tailscale only"
 	@echo "    make remote-k3s-bootstrap  Flux + GitOps + CoreDNS + OIDC only"
-	@echo "    make healthcheck           Health report only"
+	@echo "    make healthcheck           Health report (Flux, Helm, Tailscale host + tailnet API)"
 	@echo "    make proxmox-apply           Terraform apply only (no Ansible)"
 	@echo ""
 	@echo "  \033[36mVAGRANT IN-VM\033[0m  (VM must be running — make vagrant-vm first)"
