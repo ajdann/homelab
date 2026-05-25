@@ -332,12 +332,18 @@ Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datas
 
 #### Dashboards show “No data” and browser console has 401
 
-Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Authentik access token ~8h, no refresh token). Logs show `user token not found` / `No refresh token available`.
+Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Pocket ID access token, no refresh). Logs show `user token not found` / `No refresh token available`.
 
-1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Authentik only (no local login form).
-2. **Authentik:** Grafana OAuth provider must include the `offline_access` scope mapping or refresh tokens are never issued (`No refresh token available` in logs).
-3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Authentik-only login (`disable_login_form`, `auth.basic` off).
+1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Pocket ID only (no local login form).
+2. **Pocket ID:** Grafana OIDC client must allow **PKCE** and scopes `openid email profile offline_access` for refresh tokens.
+3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Pocket ID-only login (`disable_login_form`; HTTP Basic stays on for API/bootstrap).
 4. **Not the cause:** Prometheus/Loki datasource URLs (401 is session auth, not datasource).
+
+### Grafana OAuth (Pocket ID)
+
+Login flow: browser → `https://pocket-id.${DOMAIN}/authorize` (passkey) → callback → Grafana exchanges code at in-cluster `http://pocket-id.pocket-id.svc.cluster.local:1411/api/oidc/token`.
+
+First-time IdP setup: `kubernetes/apps/pocket-id/README.md`. Debug: `scripts/debugging/test-grafana-oauth.sh`, `scripts/debugging/check-pocket-id-oidc.sh`.
 
 ### Alerting
 

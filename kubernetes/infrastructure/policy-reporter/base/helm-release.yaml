@@ -60,9 +60,9 @@ spec:
       openIDConnect:
         enabled: true
         callbackUrl: https://policy-reporter.${DOMAIN}/callback
-        discoveryUrl: https://authentik.${DOMAIN}/application/o/policy-reporter-app/
+        discoveryUrl: https://pocket-id.${DOMAIN}/.well-known/openid-configuration
         clientId: policyReporterHomelabK8s
-        # Same secret as apps/authentik/overlays/dev/policy-reporter-provider.secret.yaml (dev-only; rotate for prod).
+        # Dev-only; rotate after creating the Pocket ID OIDC client (see kubernetes/apps/pocket-id/README.md).
         clientSecret: pR3sT8uV2wX6yZ0aB4cD7eF1gH5jK9lM2nO6pQ1rS5tU9vW3xY7zA1bC5d
         scopes:
           - openid
