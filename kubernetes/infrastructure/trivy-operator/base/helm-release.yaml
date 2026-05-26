@@ -22,14 +22,13 @@ spec:
     serviceMonitor:
       enabled: true
       interval: 120s
-    operator:
-      resources:
-        requests:
-          cpu: 25m
-          memory: 64Mi
-        limits:
-          cpu: 200m
-          memory: 256Mi
+    resources:
+      requests:
+        cpu: 25m
+        memory: 64Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi
     trivyOperator:
       # CIS/compliance first; enable vulnerabilityScanner later if needed.
       clusterComplianceEnabled: true
