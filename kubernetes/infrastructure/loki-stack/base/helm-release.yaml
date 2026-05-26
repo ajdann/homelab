@@ -198,6 +198,10 @@ spec:
               access: proxy
               isDefault: true
               url: http://prometheus-kube-prometheus-prometheus.prometheus.svc.cluster.local:9090
+              # Homelab scrapeInterval is 120s (prometheus HelmRelease). Without this, $__rate_interval
+              # stays ~30s and rate() panels (CPU utilization, etc.) show no data.
+              jsonData:
+                timeInterval: 120s
             - name: Loki
               uid: loki
               type: loki
