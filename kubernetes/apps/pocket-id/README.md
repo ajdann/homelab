@@ -23,8 +23,8 @@ kubectl -n pocket-id logs -f job/pocket-id-oidc-sync-manual
 
 1. Open `https://pocket-id.${DOMAIN}/setup` — create admin account + **passkey** (required; not configurable via Git).
 2. Register a second passkey as backup.
-3. Create user group **`admin`** and add your user (Headlamp + K3s apiserver RBAC).
-4. Wait for `pocket-id-oidc-sync` (or run the manual job above) so Grafana/Headlamp/Policy Reporter clients exist.
+3. Wait for `pocket-id-oidc-sync` (or run the manual job above) so OIDC clients and the **`admin`** group (see `oidc-clients.secret.yaml` → `groups`) are applied.
+4. Sign out of Headlamp and sign in again so the id_token includes `groups: ["admin"]` (required for cluster RBAC).
 5. Re-run Ansible apiserver OIDC if K3s still points at Authentik (`make remote-k3s-bootstrap` or OIDC task).
 
 ## Adding a client

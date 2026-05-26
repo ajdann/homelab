@@ -137,6 +137,39 @@ data:
             con.close()
 
 
+    def find_user_id(username):
+        status, payload = api("GET", "/api/users?pagination[limit]=100")
+        if status != 200:
+            raise SystemExit(f"list users failed: HTTP {status}")
+        for user in payload.get("data") or []:
+            if user.get("username") == username:
+                return user["id"]
+        raise SystemExit(f"user {username} not found in Pocket ID")
+
+
+    def sync_group(group):
+        name = group["name"]
+        status, payload = api("GET", "/api/user-groups?pagination[limit]=100")
+        if status != 200:
+            raise SystemExit(f"list groups failed: HTTP {status}")
+        existing = next((g for g in (payload.get("data") or []) if g.get("name") == name), None)
+        if existing:
+            gid = existing["id"]
+            print(f"found group {name}")
+        else:
+            body = {"name": name, "friendlyName": group.get("friendlyName", name)}
+            code, created = api("POST", "/api/user-groups", body)
+            if code not in (200, 201):
+                raise SystemExit(f"create group {name} failed: HTTP {code}")
+            gid = created["id"]
+            print(f"created group {name}")
+        user_ids = [find_user_id(u) for u in group.get("memberUsernames") or []]
+        code, _ = api("PUT", f"/api/user-groups/{gid}/users", {"userIds": user_ids})
+        if code not in (200, 201):
+            raise SystemExit(f"update group {name} members failed: HTTP {code}")
+        print(f"synced group {name} members: {group.get('memberUsernames', [])}")
+
+
     def sync_client(client):
         cid = client["id"]
         body = {
@@ -174,6 +207,10 @@ data:
             return
 
         wait_http()
+        groups = manifest.get("groups") or []
+        for group in groups:
+            sync_group(group)
+
         for client in clients:
             sync_client(client)
 
