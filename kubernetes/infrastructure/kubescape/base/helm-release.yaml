@@ -36,6 +36,10 @@ spec:
       malwareDetection: disable
       networkPolicyService: disable
       seccompProfileService: disable
+    # Run periodic (non-continuous) configuration scans via the chart's scheduler CronJob.
+    kubescapeScheduler:
+      # Weekly Sunday 03:00 (cluster local time).
+      scanSchedule: "0 3 * * 0"
     kubescape:
       submit: false
       serviceMonitor:
