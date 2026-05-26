@@ -12,7 +12,7 @@ So Pocket ID proves *who the user is*; the cluster decides *what they may do* vi
 The **kube-apiserver** must trust the same issuer and audience as Headlamp:
 
 - **Ansible** (`infra/ansible/roles/k8s_bootstrap/tasks/k3s_apiserver_oidc.yaml`) writes K3s `kube-apiserver-arg` OIDC settings (issuer URL, client id, username claim, optional groups claim). Toggles and defaults live in `infra/ansible/group_vars/all.yaml` (`k3s_apiserver_oidc_*`, `headlamp_oidc_k8s_group`).
-- Default issuer when `k3s_apiserver_oidc_issuer_url` is empty: `https://pocket-id.<TAILSCALE_DOMAIN>/` (trailing slash required).
+- Default issuer when `k3s_apiserver_oidc_issuer_url` is empty: `https://pocket-id.<TAILSCALE_DOMAIN>` (no trailing slash; must match Pocket ID discovery `issuer`).
 - The **node** must resolve the issuer host and reach JWKS (e.g. Tailscale MagicDNS on the host when using `*.ts.net` names).
 
 Client id in Pocket ID, Headlamp’s OIDC secret, and `k3s_apiserver_oidc_client_id` should stay aligned (default: `headlampHomelabK8s`).

@@ -51,7 +51,7 @@
           {{
             (k3s_apiserver_oidc_issuer_input | trim)
             if (k3s_apiserver_oidc_issuer_input | trim | length) > 0
-            else ('https://pocket-id.' ~ env_vars.TAILSCALE_DOMAIN ~ '/')
+            else ('https://pocket-id.' ~ env_vars.TAILSCALE_DOMAIN)
           }}
 
     # kube-apiserver runs on the node (not in-cluster DNS). *.ts.net only resolves with Tailscale MagicDNS
@@ -65,7 +65,7 @@
           - -sfS
           - --max-time
           - '25'
-          - '{{ k3s_apiserver_oidc_issuer_effective }}.well-known/openid-configuration'
+          - '{{ k3s_apiserver_oidc_issuer_effective | regex_replace("/$", "") }}/.well-known/openid-configuration'
           - -o
           - /dev/null
       register: k3s_apiserver_oidc_reachability
@@ -89,7 +89,7 @@
         content: |
           # Managed by Ansible (k8s_bootstrap k3s_apiserver_oidc). Merge other keys here manually if needed.
           kube-apiserver-arg:
-            - "oidc-issuer-url={{ k3s_apiserver_oidc_issuer_effective }}"
+            - "oidc-issuer-url={{ k3s_apiserver_oidc_issuer_effective | regex_replace('/$', '') }}"
             - "oidc-client-id={{ k3s_apiserver_oidc_client_id_effective }}"
             - "oidc-username-claim={{ k3s_apiserver_oidc_username_claim | default('sub') }}"
             - "oidc-username-prefix=-"

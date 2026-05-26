@@ -12,8 +12,8 @@ if [[ -z "${DOMAIN}" ]]; then
   exit 1
 fi
 
-ISSUER="https://pocket-id.${DOMAIN}/"
-DISCOVERY="${ISSUER}.well-known/openid-configuration"
+ISSUER="https://pocket-id.${DOMAIN}"
+DISCOVERY="${ISSUER}/.well-known/openid-configuration"
 
 echo "=== Pocket ID pods ==="
 $K get pods -n pocket-id -o wide 2>&1 || echo "(namespace pocket-id not found yet)"

@@ -35,7 +35,7 @@ k3s_apiserver_oidc_username_claim: sub
 k3s_apiserver_oidc_skip_reachability_check: false
 k3s_apiserver_oidc_discovery_retries: 30
 k3s_apiserver_oidc_discovery_delay: 15
-# Empty = derive https://pocket-id.<TAILSCALE_DOMAIN>/ from secrets/.env at bootstrap.
+# Empty = derive https://pocket-id.<TAILSCALE_DOMAIN> from secrets/.env at bootstrap.
 k3s_apiserver_oidc_issuer_url: ''
 k3s_apiserver_oidc_client_id: headlampHomelabK8s
 # Kubernetes RBAC Group subject (not the built-in ClusterRole "admin"); default requested name:
