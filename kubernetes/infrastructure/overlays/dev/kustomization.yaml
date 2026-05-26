@@ -19,7 +19,7 @@ resources:
 #   kubebench — periodic CIS benchmark Jobs (spike CPU/disk when they run).
 # - ../../wazuh/overlays/dev
 # Temporarily disabled (homelab low-resource); re-enable when you need compliance/vuln scans.
-# - ../../kubescape/overlays/dev
+- ../../kubescape/overlays/dev
 - ../../falco/overlays/dev
 - ../../falcosidekick/overlays/dev
 - ../../kubebench/overlays/dev
