@@ -225,15 +225,23 @@ spec:
             # Separate provider avoids duplicate dashboards-default volume with gnetId downloads.
             - name: homelab
               orgId: 1
-              folder: ''
+              folder: Monitoring
               type: file
               disableDeletion: true
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab
+            - name: homelab-security
+              orgId: 1
+              folder: Security
+              type: file
+              disableDeletion: true
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab-security
             - name: homelab-node
               orgId: 1
-              folder: ''
+              folder: Monitoring
               type: file
               disableDeletion: true
               allowUiUpdates: false
@@ -244,6 +252,7 @@ spec:
       # modern dashboards that use datasource uid objects (e.g. ${ds_prometheus}).
       dashboardsConfigMaps:
         homelab: loki-stack-grafana-homelab-dashboard
+        homelab-security: loki-stack-grafana-homelab-security-dashboard
         homelab-node: loki-stack-grafana-node-exporter-dashboard
       dashboards:
         default:

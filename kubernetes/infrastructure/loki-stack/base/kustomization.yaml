@@ -10,8 +10,13 @@ configMapGenerator:
   - name: loki-stack-grafana-homelab-dashboard
     files:
       - homelab-k8s-global.json=dashboards/k8s-views-global.json
+    options:
+      disableNameSuffixHash: true
+  - name: loki-stack-grafana-homelab-security-dashboard
+    files:
       - homelab-falco.json=dashboards/falco-loki.json
       - homelab-kubescape.json=dashboards/kubescape-prometheus.json
+      - homelab-trivy-operator.json=dashboards/trivy-operator.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-node-exporter-dashboard
