@@ -2,7 +2,7 @@
 set -euo pipefail
 KEY="${HOME}/.ssh/homelab_vm_key"
 HOST="azureuser@192.168.1.200"
-BRANCH="feature/proxmox-fresh-setup"
+BRANCH="feature/pocket-id-migration"
 SSH=(ssh -o StrictHostKeyChecking=no -i "$KEY" "$HOST")
 
 "${SSH[@]}" "sudo k3s kubectl patch gitrepository homelab-repo -n flux-system --type merge -p '{\"spec\":{\"ref\":{\"branch\":\"${BRANCH}\"}}}'"

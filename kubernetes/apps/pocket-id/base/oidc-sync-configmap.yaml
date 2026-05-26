@@ -1,0 +1,235 @@
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pocket-id-oidc-sync
+  namespace: pocket-id
+  labels:
+    app.kubernetes.io/name: pocket-id
+    app.kubernetes.io/component: oidc-sync
+data:
+  sync.py: |
+    #!/usr/bin/env python3
+    """Sync OIDC clients from clients.yaml into Pocket ID (API metadata + SQLite secrets)."""
+    import json
+    import os
+    import sqlite3
+    import ssl
+    import subprocess
+    import sys
+    import time
+    import urllib.error
+    import urllib.request
+
+    try:
+        import bcrypt
+        import yaml
+    except ImportError:
+        pip_dir = "/tmp/pip-packages"
+        os.makedirs(pip_dir, exist_ok=True)
+        subprocess.check_call(
+            [sys.executable, "-m", "pip", "install", "-q", "--target", pip_dir, "bcrypt", "pyyaml"]
+        )
+        sys.path.insert(0, pip_dir)
+        import bcrypt
+        import yaml
+
+    NS = os.environ.get("POCKET_ID_NAMESPACE", "pocket-id")
+    DEPLOY = os.environ.get("POCKET_ID_DEPLOYMENT", "pocket-id")
+    BASE = os.environ.get("POCKET_ID_URL", "http://pocket-id.pocket-id.svc.cluster.local:1411").rstrip("/")
+    API_KEY = os.environ["STATIC_API_KEY"]
+    DB_PATH = os.environ.get("POCKET_ID_DB_PATH", "/data/pocket-id.db")
+    CLIENTS_FILE = os.environ.get("CLIENTS_FILE", "/config/clients.yaml")
+
+
+    SA_TOKEN = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+    SA_CA = "/var/run/secrets/kubernetes.io/serviceaccount/ca.crt"
+    SA_NS = "/var/run/secrets/kubernetes.io/serviceaccount/namespace"
+
+
+    def k8s_request(method, path, body=None, content_type="application/merge-patch+json"):
+        with open(SA_TOKEN, encoding="utf-8") as fh:
+            token = fh.read()
+        with open(SA_NS, encoding="utf-8") as fh:
+            namespace = fh.read().strip()
+        url = f"https://kubernetes.default.svc{path.format(ns=namespace, deploy=DEPLOY)}"
+        data = json.dumps(body).encode() if body is not None else None
+        req = urllib.request.Request(
+            url,
+            method=method,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": content_type},
+            data=data,
+        )
+        ctx = ssl.create_default_context(cafile=SA_CA)
+        with urllib.request.urlopen(req, context=ctx, timeout=30) as resp:
+            raw = resp.read()
+            return json.loads(raw) if raw else None
+
+
+    def scale(replicas):
+        k8s_request(
+            "PATCH",
+            "/apis/apps/v1/namespaces/{ns}/deployments/{deploy}/scale",
+            {"spec": {"replicas": replicas}},
+        )
+        if replicas == 0:
+            for _ in range(60):
+                dep = k8s_request(
+                    "GET",
+                    "/apis/apps/v1/namespaces/{ns}/deployments/{deploy}",
+                )
+                if dep.get("status", {}).get("replicas", 1) == 0:
+                    return
+                time.sleep(2)
+        else:
+            for _ in range(90):
+                dep = k8s_request(
+                    "GET",
+                    "/apis/apps/v1/namespaces/{ns}/deployments/{deploy}",
+                )
+                status = dep.get("status", {})
+                if status.get("readyReplicas", 0) >= 1:
+                    return
+                time.sleep(2)
+            raise SystemExit("pocket-id deployment did not become ready")
+
+
+    def api(method, path, body=None):
+        req = urllib.request.Request(
+            f"{BASE}{path}",
+            method=method,
+            headers={"X-API-KEY": API_KEY, "Content-Type": "application/json"},
+            data=json.dumps(body).encode() if body is not None else None,
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                raw = resp.read()
+                return resp.status, json.loads(raw) if raw else None
+        except urllib.error.HTTPError as exc:
+            raw = exc.read()
+            try:
+                payload = json.loads(raw) if raw else None
+            except json.JSONDecodeError:
+                payload = raw.decode() if raw else None
+            return exc.code, payload
+
+
+    def wait_http():
+        for _ in range(60):
+            try:
+                with urllib.request.urlopen(f"{BASE}/healthz", timeout=5):
+                    return
+            except Exception:
+                time.sleep(2)
+        raise SystemExit("Pocket ID healthz not ready")
+
+
+    def upsert_secret(client_id, plaintext_secret):
+        hashed = bcrypt.hashpw(plaintext_secret.encode(), bcrypt.gensalt()).decode()
+        con = sqlite3.connect(DB_PATH)
+        try:
+            cur = con.execute("SELECT id FROM oidc_clients WHERE id = ?", (client_id,))
+            if cur.fetchone() is None:
+                raise SystemExit(f"client {client_id} missing from DB after API sync")
+            con.execute("UPDATE oidc_clients SET secret = ? WHERE id = ?", (hashed, client_id))
+            con.commit()
+        finally:
+            con.close()
+
+
+    def find_user_id(username):
+        status, payload = api("GET", "/api/users?pagination[limit]=100")
+        if status != 200:
+            raise SystemExit(f"list users failed: HTTP {status}")
+        for user in payload.get("data") or []:
+            if user.get("username") == username:
+                return user["id"]
+        raise SystemExit(f"user {username} not found in Pocket ID")
+
+
+    def sync_group(group):
+        name = group["name"]
+        status, payload = api("GET", "/api/user-groups?pagination[limit]=100")
+        if status != 200:
+            raise SystemExit(f"list groups failed: HTTP {status}")
+        existing = next((g for g in (payload.get("data") or []) if g.get("name") == name), None)
+        if existing:
+            gid = existing["id"]
+            print(f"found group {name}")
+        else:
+            body = {"name": name, "friendlyName": group.get("friendlyName", name)}
+            code, created = api("POST", "/api/user-groups", body)
+            if code not in (200, 201):
+                raise SystemExit(f"create group {name} failed: HTTP {code}")
+            gid = created["id"]
+            print(f"created group {name}")
+        user_ids = [find_user_id(u) for u in group.get("memberUsernames") or []]
+        code, _ = api("PUT", f"/api/user-groups/{gid}/users", {"userIds": user_ids})
+        if code not in (200, 201):
+            raise SystemExit(f"update group {name} members failed: HTTP {code}")
+        print(f"synced group {name} members: {group.get('memberUsernames', [])}")
+
+
+    def sync_client(client):
+        cid = client["id"]
+        body = {
+            "id": cid,
+            "name": client["name"],
+            "callbackURLs": client["callbackURLs"],
+            "logoutCallbackURLs": client.get("logoutCallbackURLs", []),
+            "isPublic": False,
+            "pkceEnabled": bool(client.get("pkceEnabled", False)),
+            "isGroupRestricted": False,
+            "requiresReauthentication": False,
+            "credentials": {"federatedIdentities": []},
+        }
+        status, _ = api("GET", f"/api/oidc/clients/{cid}")
+        if status == 404:
+            code, _ = api("POST", "/api/oidc/clients", body)
+            if code not in (200, 201):
+                raise SystemExit(f"create {cid} failed: HTTP {code}")
+            print(f"created client {cid}")
+        elif status == 200:
+            code, _ = api("PUT", f"/api/oidc/clients/{cid}", body)
+            if code not in (200, 201):
+                raise SystemExit(f"update {cid} failed: HTTP {code}")
+            print(f"updated client {cid}")
+        else:
+            raise SystemExit(f"get {cid} failed: HTTP {status}")
+
+
+    def main():
+        with open(CLIENTS_FILE, encoding="utf-8") as fh:
+            manifest = yaml.safe_load(fh)
+        clients = manifest.get("clients") or []
+        if not clients:
+            print("no clients in manifest")
+            return
+
+        wait_http()
+        groups = manifest.get("groups") or []
+        for group in groups:
+            sync_group(group)
+
+        for client in clients:
+            sync_client(client)
+
+        print("scaling Pocket ID down for secret sync")
+        scale(0)
+        try:
+            for client in clients:
+                upsert_secret(client["id"], client["secret"])
+                print(f"synced secret for {client['id']}")
+        finally:
+            print("scaling Pocket ID back up")
+            scale(1)
+
+        for client in clients:
+            status, _ = api("GET", f"/api/oidc/clients/{client['id']}/meta")
+            if status != 200:
+                raise SystemExit(f"verify {client['id']} failed: HTTP {status}")
+        print("oidc client sync complete")
+
+
+    if __name__ == "__main__":
+        main()

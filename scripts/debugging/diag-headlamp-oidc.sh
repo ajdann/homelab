@@ -11,7 +11,7 @@ $K get kustomization -n flux-system homelab -o wide 2>&1 || true
 echo
 $K get kustomization -n flux-system homelab -o jsonpath='{.status.conditions[*].type}{" "}{.status.conditions[*].status}{" "}{.status.conditions[*].message}{"\n"}' 2>&1 || true
 echo
-echo "=== headlamp-oidc Secret (decoded non-secret fields) ==="
+echo "=== Pocket ID / Headlamp OIDC Secret (decoded non-secret fields) ==="
 if $K get secret headlamp-oidc -n headlamp -o name >/dev/null 2>&1; then
   for key in OIDC_SCOPES OIDC_ISSUER_URL OIDC_CLIENT_ID OIDC_CALLBACK_URL; do
     v=$($K get secret headlamp-oidc -n headlamp -o "jsonpath={.data.$key}" 2>/dev/null | base64 -d 2>/dev/null || true)
@@ -21,15 +21,11 @@ else
   echo "MISSING secret headlamp-oidc in headlamp namespace"
 fi
 echo
-echo "=== Authentik ConfigMaps (headlamp*) ==="
-$K get cm -n authentik 2>/dev/null | grep -i headlamp || echo "(none matched)"
+echo "=== Pocket ID pods ==="
+$K get pods -n pocket-id -o wide 2>&1 || echo "(namespace pocket-id not found — Flux may not have reconciled apps yet)"
 echo
-if $K get cm headlamp-property-mappings -n authentik -o name >/dev/null 2>&1; then
-  echo "=== headlamp-property-mappings (first 35 lines) ==="
-  $K get cm headlamp-property-mappings -n authentik -o jsonpath='{.data.property-mappings\.yaml}' 2>/dev/null | head -35
-else
-  echo "MISSING ConfigMap authentik/headlamp-property-mappings (Flux may not have applied apps yet)"
-fi
+echo "=== Authentik (legacy rollback) ==="
+$K get pods -n authentik -l app.kubernetes.io/name=authentik -o wide 2>&1 | head -5 || echo "(authentik namespace absent — expected after Pocket ID cutover)"
 echo
 echo "=== ClusterRoleBinding headlamp-oidc-view ==="
 $K get clusterrolebinding headlamp-oidc-view -o yaml 2>&1 | head -45 || echo "MISSING"
@@ -63,6 +59,3 @@ fi
 echo
 echo "=== Headlamp pods ==="
 $K get pods -n headlamp -o wide 2>&1 || true
-echo
-echo "=== Authentik server pod (for blueprint follow-up) ==="
-$K get pods -n authentik -l app.kubernetes.io/name=authentik -o wide 2>&1 | head -5 || true
