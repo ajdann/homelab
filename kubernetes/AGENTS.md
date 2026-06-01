@@ -85,33 +85,33 @@ Every Helm component follows this exact structure:
 
 ## ACTIVE COMPONENTS
 
-### Infrastructure (12 active of 17)
+### Infrastructure (11 active of 17 in dev overlay)
 
-#### Former Core (2 of 9 active)
+#### Core (5 of 9 active)
 
-| Component | Type | Version | Status |
-|-----------|------|---------|--------|
-| **tailscale** | HelmRelease | 1.90.9 | Active |
-| **reloader** | HelmRelease | — | Active |
-| headlamp | HelmRelease + `ClusterRole/headlamp-server` | Tailscale ingress | UI pod SA = aggregate `view` + auth reviews (not `cluster-admin`); use a stronger bearer token in the UI for writes/exec |
-| **kured** | HelmRelease | 5.x | Active (signal reboot, 03:00–05:00 UTC window) |
-| netdata | HelmRelease | — | Commented |
-| nginx-ingress | HelmRelease | — | Commented |
-| prometheus | HelmRelease | — | Commented |
-| traefik | HelmRelease | — | Commented |
-| keda | HelmRelease | — | Commented |
+| Component | Type | Status |
+|-----------|------|--------|
+| **tailscale** | HelmRelease | Active |
+| **reloader** | HelmRelease | Active |
+| **headlamp** | HelmRelease + OIDC RBAC | Active — Pocket ID OIDC; see `docs/headlamp/README.md` |
+| **kured** | HelmRelease | Active (reboot window 03:00–05:00 UTC) |
+| **prometheus** | HelmRelease (kube-prometheus-stack) | Active |
+| netdata | HelmRelease | Commented |
+| nginx-ingress | HelmRelease | Commented |
+| traefik | HelmRelease | Commented |
+| keda | HelmRelease | Commented |
 
-#### Former Security (7 of 7 — all active)
+#### Security (6 of 7 active in dev overlay)
 
-| Component | Type | Version | Purpose |
-|-----------|------|---------|---------|
-| **wazuh** | HelmRelease | — | SIEM, log analysis, FIM |
-| **kyverno** | HelmRelease | 3.1.0 | Policy engine (16 policies, 1 enabled) |
-| **falco** | HelmRelease | 5.x | Runtime syscall monitoring |
-| **falcosidekick** | HelmRelease | — | Falco event forwarding |
-| **kubescape** | HelmRelease | 1.29.6 | Vulnerability scanning |
-| **trivy-operator** | HelmRelease | — | CIS compliance (replaces kube-bench) |
-| **policy-reporter** | HelmRelease | 2.21.0 | Policy violation UI |
+| Component | Type | Purpose |
+|-----------|------|---------|
+| wazuh | HelmRelease | SIEM — **commented out** in dev overlay (heavy) |
+| **kyverno** | HelmRelease | Policy engine (Flux: `kyverno-operator` + `kyverno-policies`) |
+| **falco** | HelmRelease | Runtime syscall monitoring |
+| **falcosidekick** | HelmRelease | Falco → Loki |
+| **kubescape** | HelmRelease | Scheduled config + vuln scans |
+| **trivy-operator** | HelmRelease | CIS compliance (replaces kube-bench) |
+| **policy-reporter** | HelmRelease | Policy violation UI |
 
 #### Former Monitoring (1 of 1 — active)
 
@@ -119,14 +119,15 @@ Every Helm component follows this exact structure:
 |-----------|------|--------|
 | **loki-stack** | HelmRelease | Active |
 
-### Apps (1 of 6)
+### Apps (2 of 6)
 
 | Component | Type | Status |
 |-----------|------|--------|
 | **homepage** | Raw manifests | Active |
+| **pocket-id** | Raw manifests + OIDC sync CronJob | Active — IdP for Grafana, Headlamp, Policy Reporter |
 | adguard | Raw manifests | Commented |
 | gitea | Raw + HelmRelease | Commented |
-| authentik | HelmRelease | Commented |
+| authentik | HelmRelease | Commented (replaced by pocket-id) |
 | nextcloud | HelmRelease | Commented |
 | seafile | Raw manifests | Commented |
 
