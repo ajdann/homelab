@@ -110,7 +110,7 @@ Every Helm component follows this exact structure:
 | **falco** | HelmRelease | 5.x | Runtime syscall monitoring |
 | **falcosidekick** | HelmRelease | — | Falco event forwarding |
 | **kubescape** | HelmRelease | 1.29.6 | Vulnerability scanning |
-| **kubebench** | CronJob | — | CIS benchmark |
+| **trivy-operator** | HelmRelease | — | CIS compliance (replaces kube-bench) |
 | **policy-reporter** | HelmRelease | 2.21.0 | Policy violation UI |
 
 #### Former Monitoring (1 of 1 — active)

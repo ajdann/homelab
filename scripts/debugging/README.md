@@ -7,6 +7,7 @@ Small, **manual** helpers for homelab troubleshooting. Run from your machine or 
 | `diag-headlamp-oidc.sh` | Flux GitRepo/Kustomization, Headlamp OIDC Secret, Pocket ID pods, K3s apiserver OIDC file, issuer DNS + discovery reachability from the node, `headlamp-oidc-view` RBAC |
 | `check-oidc-discovery.sh` | Quick **curl** of Pocket ID issuer `.well-known/openid-configuration` from the node (uses `TAILSCALE_DOMAIN` from `secrets/.env` on Vagrant `/vagrant` paths). |
 | `check-pocket-id-oidc.sh` | Pocket ID pod/Service health, in-cluster + node OIDC discovery, K3s apiserver issuer (expect `pocket-id`). |
+| `check-trivy-operator.sh` | Trivy Operator pods, `ClusterComplianceReport`, ServiceMonitor, sample metrics hint. |
 | `inspect-view-nodes.sh` | Prints **which rules** in a `ClusterRole` (default `view`) mention `nodes` — useful when debugging **403** on `/api/v1/nodes`. |
 | `apply-headlamp-oidc-nodes-rbac.sh` + `headlamp-oidc-nodes-rbac.yaml` | **Manual** apply of the view + nodes RBAC (same idea as Flux/Ansible); use if GitOps is broken and you need a one-off fix. Prefer Flux as source of truth. |
 | `analyze-cluster-resources.sh` | Prometheus instant queries + `kubectl top` snapshot (load, CPU by mode, top pods) — run on the node via SSH pipe. |
