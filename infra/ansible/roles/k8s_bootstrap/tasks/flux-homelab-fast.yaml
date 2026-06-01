@@ -1,0 +1,71 @@
+---
+# Fast bootstrap: gate on tailscale-cluster only; homelab Flux Kustomization reconciles in background.
+
+- name: Remove obsolete Flux wave Kustomizations (if present from earlier layout)
+  kubernetes.core.k8s:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    name: '{{ item }}'
+    namespace: flux-system
+    state: absent
+  loop:
+    - homelab-core
+    - homelab-security
+    - homelab-monitoring
+    - homelab-apps
+  failed_when: false
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Wait for K3s API server before Flux checks
+  ansible.builtin.include_tasks: wait-k3s-apiserver.yaml
+
+- name: Wait for tailscale-cluster Flux Kustomization Ready
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    name: tailscale-cluster
+    namespace: flux-system
+    wait: true
+    wait_condition:
+      type: Ready
+      status: 'True'
+    wait_timeout: '{{ k8s_bootstrap_tailscale_cluster_wait_timeout | default(600) }}'
+  register: tailscale_cluster_ks
+  until: tailscale_cluster_ks is succeeded
+  retries: 5
+  delay: 15
+  failed_when: >-
+    tailscale_cluster_ks is failed
+    or (
+      tailscale_cluster_ks is succeeded
+      and (tailscale_cluster_ks.resources | default([]) | length == 0)
+    )
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Trigger homelab Flux Kustomization reconcile (background)
+  kubernetes.core.k8s:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: kustomize.toolkit.fluxcd.io/v1
+    kind: Kustomization
+    name: homelab
+    namespace: flux-system
+    merge_type: merge
+    definition:
+      metadata:
+        annotations:
+          reconcile.fluxcd.io/requestedAt: '{{ ansible_date_time.epoch }}'
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Report fast bootstrap Flux status
+  ansible.builtin.debug:
+    msg: >-
+      Fast bootstrap: tailscale-cluster is Ready; homelab Kustomization is reconciling
+      in the background (wait=false). Run make healthcheck later for full stack status.

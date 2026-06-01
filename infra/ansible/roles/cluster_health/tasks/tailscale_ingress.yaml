@@ -1,0 +1,43 @@
+---
+# Tailscale Ingress hostnames (*.ts.net) exposed by the operator.
+
+- name: List cluster Ingress resources
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ remote_kubeconfig_path }}'
+    api_version: networking.k8s.io/v1
+    kind: Ingress
+  register: ts_ingress_all
+  failed_when: false
+  become: true
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+
+- name: Compute Tailscale Ingress hostnames
+  ansible.builtin.set_fact:
+    ts_ingress_hosts: >-
+      {% set hosts = [] -%}
+      {% for ing in ts_ingress_all.resources | default([]) -%}
+      {% if ing.metadata.annotations | default({}) | dict2items
+            | selectattr('key', 'match', '^tailscale\\.com/')
+            | list | length > 0 -%}
+      {% for rule in ing.spec.rules | default([]) -%}
+      {% if rule.host | default('') | length > 0 -%}
+      {% set _ = hosts.append({
+        'host': rule.host,
+        'namespace': ing.metadata.namespace,
+        'name': ing.metadata.name
+      }) -%}
+      {% endif -%}
+      {% endfor -%}
+      {% for tls in ing.spec.tls | default([]) -%}
+      {% for h in tls.hosts | default([]) -%}
+      {% set _ = hosts.append({
+        'host': h,
+        'namespace': ing.metadata.namespace,
+        'name': ing.metadata.name
+      }) -%}
+      {% endfor -%}
+      {% endfor -%}
+      {% endif -%}
+      {% endfor -%}
+      {{ hosts | unique }}

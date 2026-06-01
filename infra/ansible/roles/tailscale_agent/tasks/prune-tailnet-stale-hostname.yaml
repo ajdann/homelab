@@ -75,12 +75,8 @@
     - name: Set list of stale device ids to delete
       ansible.builtin.set_fact:
         tailscale_prune_hostname_ids: >-
-          {{
-            tailscale_prune_hostname_py.stdout_lines | default([])
-            | map('trim')
-            | select('length')
-            | list
-          }}
+          {{ tailscale_prune_hostname_py.stdout_lines | default([])
+             | map('trim') | reject('equalto', '') | list }}
 
     - name: Remove stale tailnet device(s) (free hostname for tailscale up)
       ansible.builtin.uri:

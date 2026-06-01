@@ -1,0 +1,42 @@
+---
+# Re-authenticate host Tailscale when logged out / offline (required for apiserver OIDC JWKS via MagicDNS).
+
+- name: Check host Tailscale JSON status
+  ansible.builtin.command: tailscale status --json
+  register: tailscale_online_probe
+  changed_when: false
+  failed_when: false
+
+- name: Decide whether host Tailscale needs (re)authentication
+  ansible.builtin.set_fact:
+    tailscale_host_needs_auth: >-
+      {{
+        tailscale_online_probe.rc != 0
+        or tailscale_online_probe.stdout | length == 0
+        or (tailscale_online_probe.stdout | from_json).BackendState | default('') != 'Running'
+        or not ((tailscale_online_probe.stdout | from_json).Self.Online | default(false))
+        or ((tailscale_online_probe.stdout | from_json).Self.AuthURL | default('') | length) > 0
+      }}
+
+- name: Host Tailscale already online
+  ansible.builtin.debug:
+    msg: Host Tailscale is online; skipping re-authentication.
+  when: not (tailscale_host_needs_auth | bool)
+
+- name: Authenticate host Tailscale when offline or logged out
+  when: tailscale_host_needs_auth | bool
+  block:
+    - name: Force OAuth re-auth path
+      ansible.builtin.set_fact:
+        tailscale_needs_auth: true
+
+    - name: Run Tailscale OAuth authentication
+      ansible.builtin.import_tasks: authenticate-oauth-api.yaml
+
+    - name: Assert host Tailscale is online after authentication
+      ansible.builtin.command: tailscale status --json
+      register: tailscale_online_post_auth
+      changed_when: false
+      until: (tailscale_online_post_auth.stdout | from_json).Self.Online | default(false)
+      retries: 15
+      delay: 4

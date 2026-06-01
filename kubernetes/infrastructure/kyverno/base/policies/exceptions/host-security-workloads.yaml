@@ -29,7 +29,8 @@ spec:
           namespaces:
             - falco
             - falcosidekick
-            - kube-bench
+            - kubescape
+            - trivy-system
             - monitoring
       - resources:
           namespaces:

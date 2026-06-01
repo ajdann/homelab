@@ -1,12 +1,11 @@
 ---
-# Proxmox API connection
-proxmox_api_host: 192.168.0.157
+# Proxmox API connection (password in secrets/proxmox_api_password — set in playbook vars)
+proxmox_api_host: 192.168.1.157
 proxmox_api_user: root@pam
-proxmox_api_password: 12345678
 proxmox_node: pve
 
 disk_storage: local-lvm
-disk_size: 32G
+disk_size: 120G
 
-net_bridge: 'vmbr0'
-searchdomain: 'homelab.local'
+net_bridge: vmbr0
+searchdomain: homelab.local

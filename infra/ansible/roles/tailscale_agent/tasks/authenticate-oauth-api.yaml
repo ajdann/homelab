@@ -22,6 +22,8 @@
         tailscale_status.rc != 0
         or tailscale_status.stdout | length == 0
         or (tailscale_status.stdout | from_json).BackendState | default('') != 'Running'
+        or not ((tailscale_status.stdout | from_json).Self.Online | default(false))
+        or ((tailscale_status.stdout | from_json).Self.AuthURL | default('') | length) > 0
       }}
 
 - name: Already authenticated — nothing to do
@@ -37,6 +39,23 @@
 
     - name: Prune stale tailnet devices with this hostname (idempotent re-provision)
       ansible.builtin.include_tasks: prune-tailnet-stale-hostname.yaml
+
+    - name: Detect logged-out or invalid-key Tailscale state on host
+      ansible.builtin.command: tailscale status --json
+      register: tailscale_logged_out_probe
+      changed_when: false
+      failed_when: false
+
+    - name: Remove saved auth key when Tailscale reports logged out or invalid key
+      ansible.builtin.file:
+        path: '{{ tailscale_auth_key_file }}'
+        state: absent
+      delegate_to: localhost
+      become: false
+      when: >-
+        'logged out' in (tailscale_logged_out_probe.stdout | default('') | lower)
+        or 'not valid' in (tailscale_logged_out_probe.stdout | default('') | lower)
+        or 'invalid key' in (tailscale_logged_out_probe.stdout | default('') | lower)
 
     # ── 1. Try to reuse a previously saved key ───────────────────────
     - name: Check for saved auth key on control node
@@ -69,70 +88,9 @@
         tailscale_key_source: file
       when: key_file_stat.stat.exists | default(false)
 
-    # ── 2. Create a new key via the Tailscale API ────────────────────
-    - when: tailscale_auth_key | default('') | length == 0
-      block:
-        - name: Validate required OAuth credentials
-          assert:
-            that:
-              - env_vars[item] is defined
-              - env_vars[item] | length > 0
-            fail_msg: "Missing or empty {{ item }} in {{ local_env_file_path }}"
-          loop:
-            - TAILSCALE_CLIENT_ID
-            - TAILSCALE_CLIENT_SECRET
-
-        - name: Exchange OAuth client credentials for access token
-          uri:
-            url: "{{ tailscale_api_endpoint }}/oauth/token"
-            method: POST
-            body_format: form-urlencoded
-            body:
-              client_id: "{{ env_vars.TAILSCALE_CLIENT_ID }}"
-              client_secret: "{{ env_vars.TAILSCALE_CLIENT_SECRET }}"
-              grant_type: client_credentials
-            status_code: 200
-          register: tailscale_oauth_token
-          delegate_to: localhost
-          become: false
-          no_log: true
-
-        - name: Create auth key via Tailscale API
-          uri:
-            url: "{{ tailscale_api_endpoint }}/tailnet/-/keys"
-            method: POST
-            headers:
-              Authorization: "Bearer {{ tailscale_oauth_token.json.access_token }}"
-            body_format: json
-            body:
-              capabilities:
-                devices:
-                  create:
-                    reusable: false
-                    ephemeral: false
-                    preauthorized: true
-                    tags: "{{ tailscale_tags }}"
-              expirySeconds: 3600
-              description: "ansible-{{ tailscale_hostname }}-{{ ansible_date_time.date }}"
-          register: tailscale_key_response
-          failed_when: tailscale_key_response.status != 200
-          delegate_to: localhost
-          become: false
-          no_log: true
-
-        - name: Save auth key to file for retries
-          copy:
-            content: "{{ tailscale_key_response.json.key }}"
-            dest: "{{ tailscale_auth_key_file }}"
-            mode: "0600"
-          delegate_to: localhost
-          become: false
-          no_log: true
-
-        - name: Set auth key from API response
-          set_fact:
-            tailscale_auth_key: "{{ tailscale_key_response.json.key }}"
-            tailscale_key_source: api
+    - name: Create Tailscale auth key via OAuth API
+      ansible.builtin.include_tasks: authenticate-oauth-api-create-key.yaml
+      when: tailscale_auth_key | default('') | length == 0
 
     # ── 3. Authenticate with Tailscale ───────────────────────────────
     - name: Run tailscale up
@@ -149,6 +107,54 @@
       pause:
         seconds: 3
       when: tailscale_auth_result is defined and tailscale_auth_result is changed
+
+    - name: Verify Tailscale is online after authentication
+      ansible.builtin.command: tailscale status --json
+      register: tailscale_post_auth_status
+      changed_when: false
+      until: (tailscale_post_auth_status.stdout | from_json).Self.Online | default(false)
+      retries: 15
+      delay: 4
+
+    - name: Remove invalid saved auth key when file key did not bring node online
+      ansible.builtin.file:
+        path: '{{ tailscale_auth_key_file }}'
+        state: absent
+      delegate_to: localhost
+      become: false
+      when:
+        - tailscale_key_source | default('') == 'file'
+        - not ((tailscale_post_auth_status.stdout | from_json).Self.Online | default(false))
+
+    - name: Retry Tailscale authentication via API when saved auth key was invalid
+      when:
+        - tailscale_key_source | default('') == 'file'
+        - not ((tailscale_post_auth_status.stdout | from_json).Self.Online | default(false))
+      block:
+        - name: Clear invalid saved auth key fact
+          ansible.builtin.set_fact:
+            tailscale_auth_key: ''
+
+        - name: Create fresh Tailscale auth key via OAuth API
+          ansible.builtin.include_tasks: authenticate-oauth-api-create-key.yaml
+
+        - name: Run tailscale up with fresh API auth key
+          ansible.builtin.command: >-
+            tailscale up
+            --authkey={{ tailscale_auth_key }}
+            --hostname={{ tailscale_hostname }}
+            {{ tailscale_up_options }}
+          register: tailscale_auth_retry_result
+          changed_when: tailscale_auth_retry_result.rc == 0
+          no_log: true
+
+        - name: Verify Tailscale is online after API retry
+          ansible.builtin.command: tailscale status --json
+          register: tailscale_post_auth_status
+          changed_when: false
+          until: (tailscale_post_auth_status.stdout | from_json).Self.Online | default(false)
+          retries: 15
+          delay: 4
 
     - name: Authentication succeeded
       debug:

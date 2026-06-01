@@ -3,8 +3,7 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
 # --- Core Infrastructure ---
-- ../../tailscale/overlays/dev
-- ../../tailscale/cluster
+# Homelab low-resource: comment out headlamp if you use kubectl/Grafana only.
 - ../../reloader/overlays/dev
 - ../../headlamp/overlays/dev
 - ../../kured/overlays/dev
@@ -15,12 +14,16 @@ resources:
 # - ../../keda/overlays/dev
 
 # --- Security ---
+# Homelab low-resource: comment out lines below to save ~1–2 GB RAM + heavy disk I/O.
+#   kubescape — biggest cost; keep disabled entirely if you only need Falco + Kyverno.
+#   trivy-operator — CIS compliance + optional image scans (replaces kube-bench).
 # - ../../wazuh/overlays/dev
-# - ../../kubescape/overlays/dev
+# Temporarily disabled (homelab low-resource); re-enable when you need compliance/vuln scans.
+- ../../kubescape/overlays/dev
 - ../../falco/overlays/dev
 - ../../falcosidekick/overlays/dev
-- ../../kubebench/overlays/dev
-- ../../kyverno/overlays/dev
+- ../../trivy-operator/overlays/dev
+# Kyverno operator + policies: separate Flux Kustomizations (flux-system/kyverno-*.yaml)
 - ../../policy-reporter/overlays/dev
 
 # --- Monitoring ---

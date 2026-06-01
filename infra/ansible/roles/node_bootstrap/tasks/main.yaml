@@ -1,4 +1,8 @@
 ---
+- name: Wait for cloud-init to finish (apt lock on fresh VMs)
+  command: cloud-init status --wait
+  changed_when: false
+
 - name: Install base packages
   apt:
     name: '{{ item }}'
@@ -17,6 +21,7 @@
     - lsb-release
     - btop
     - htop
+    - rsync
 
 - name: Create venv
   command: python3 -m venv /opt/pyenv

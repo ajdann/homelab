@@ -1,0 +1,34 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pocket-id
+  namespace: pocket-id
+  annotations:
+    tailscale.com/proxy-class: homelab
+    tailscale.com/tags: tag:k8s-operator
+    # In-cluster HTTPS to MagicDNS (Grafana token exchange, Policy Reporter discovery).
+    tailscale.com/experimental-forward-cluster-traffic-via-ingress: 'true'
+    gethomepage.dev/enabled: 'true'
+    gethomepage.dev/name: 'Pocket ID'
+    gethomepage.dev/description: 'OIDC / passkey login'
+    gethomepage.dev/group: 'Administration'
+    gethomepage.dev/icon: 'mdi-key-chain'
+    gethomepage.dev/href: 'https://pocket-id.${DOMAIN}'
+    gethomepage.dev/pod-selector: 'app.kubernetes.io/name=pocket-id'
+spec:
+  ingressClassName: tailscale
+  rules:
+    - host: pocket-id
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pocket-id
+                port:
+                  number: 1411
+  tls:
+    - hosts:
+        - pocket-id

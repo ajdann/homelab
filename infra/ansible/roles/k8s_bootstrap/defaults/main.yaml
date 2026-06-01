@@ -4,3 +4,25 @@ flux_components_path: '{{ playbook_dir }}/../../../kubernetes/clusters/homelab/f
 remote_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
 bootstrap_kubeconfig_path: /tmp/k3s-kubeconfig.yaml
 remote_flux_manifest_dir: /tmp/flux-manifests
+
+# Fast bootstrap (default): skip homelab Helm remediation; gate on tailscale-cluster only.
+k8s_bootstrap_fast: true
+k8s_bootstrap_tailscale_cluster_wait_timeout: 600
+
+# Full bootstrap (k8s_bootstrap_fast: false): cold-start Helm remediation loop.
+k8s_bootstrap_helm_reconcile_max_passes: 6
+k8s_bootstrap_homelab_pass_wait_timeout: 300
+
+k8s_bootstrap_apiserver_ready_retries: 24
+k8s_bootstrap_apiserver_ready_delay: 15
+
+# CoreDNS MagicDNS stub: in-cluster *.ts.net resolution (Grafana/Headlamp in pods). Not needed for host OIDC curl.
+# Fast bootstrap: try briefly, then skip; re-run bootstrap or let Flux settle to apply later.
+k8s_bootstrap_coredns_magicdns: true
+k8s_bootstrap_coredns_dnsconfig_retries: '{{ 3 if (k8s_bootstrap_fast | default(true) | bool) else 45 }}'
+k8s_bootstrap_coredns_dnsconfig_delay: 15
+
+# Authentik HR/deploy waits: redundant with k3s_apiserver_oidc discovery retries; off by default.
+k8s_bootstrap_wait_for_authentik: false
+k8s_bootstrap_authentik_hr_wait_timeout: 600
+k8s_bootstrap_authentik_deploy_wait_timeout: 600

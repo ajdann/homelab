@@ -128,7 +128,7 @@ Reload Cursor MCP after `mcp.env` or kubeconfig changes.
 
 ### Switching back to direct API
 
-For local Vagrant intnet or cloud VM IP without Tailscale, edit `.cursor/mcp.env`:
+For local Vagrant intnet or remote node IP without Tailscale, edit `.cursor/mcp.env`:
 
 ```env
 KUBECONFIG=D:/work/homelab/secrets/kubeconfig

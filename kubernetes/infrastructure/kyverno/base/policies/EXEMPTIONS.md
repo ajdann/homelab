@@ -77,7 +77,8 @@ Kyverno generates **autogen** rules for controllers (Deployment, StatefulSet, Cr
 |-------|-------------------|--------|
 | Namespace **`falco`** (all workloads) | security-context, privileged, PSS baseline | Falco/Falcoctl needs kernel visibility, host paths, and privileged eBPF drivers — intentional for runtime security monitoring |
 | Namespace **`falcosidekick`** (all workloads) | same | Event forwarder; chart hardening added in Git but namespace kept exempt for parity with Falco stack |
-| Namespace **`kube-bench`** (all workloads) | same | CIS benchmark runner mounts host paths and runs as root to read node config — required for the test Job/CronJob |
+| Namespace **`kubescape`** (all workloads) | same | Kubescape operator / node-agent / host scanner need host visibility and privileged capabilities for CIS/compliance and image scans |
+| Namespace **`trivy-system`** (all workloads) | same | Trivy Operator compliance/vuln scan jobs may need elevated access for CIS benchmarks (replaces kube-bench CronJob) |
 | Namespace **`monitoring`** (all workloads) | same | Loki stack / Promtail / Grafana: host logs, init containers, writable roots — not practical to harden to homelab strict policy |
 | Namespace **`prometheus`**, names **`*node-exporter*`** | same | DaemonSet needs host paths; AppArmor `unconfined` for systemd/D-Bus collector |
 
@@ -107,5 +108,5 @@ Kyverno generates **autogen** rules for controllers (Deployment, StatefulSet, Cr
 
 1. Prefer **fixing the Helm chart / manifest** if homelab owns the workload.
 2. If operator-owned (Tailscale, Flux child objects), use **namespace or name exclude** with a comment in this file.
-3. If security tooling **requires** violation (Falco, kube-bench), use **PolicyException** and document why here.
+3. If security tooling **requires** violation (Falco, Trivy scan jobs), use **PolicyException** and document why here.
 4. For PSS policies, always include rule names: `baseline`, `autogen-baseline`, `autogen-cronjob-baseline` (and `autogen-*` variants as needed).

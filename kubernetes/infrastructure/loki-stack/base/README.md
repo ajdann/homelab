@@ -310,6 +310,7 @@ Dashboards are provisioned via GitOps:
 | Kubernetes / Views / Global (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
 | Node Exporter Full (homelab) | ConfigMap `loki-stack-grafana-node-exporter-dashboard` | Prometheus |
 | Falco (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Loki |
+| Kubescape (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
 | Loki / Promtail | gnetId 13639 | Loki |
 | Loki Kubernetes Logs | gnetId 15141 | Loki |
 
@@ -317,9 +318,13 @@ gnetId dashboards use the `default` provider. Patched homelab dashboards use Con
 
 Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
 
+#### Kubernetes / Node dashboards — CPU panels show “No data”
+
+Prometheus homelab scrape interval is **120s** (`prometheus/base/helm-release.yaml`). `rate()` needs a window with at least two samples, so panels must use **`[5m]`** (not `$__rate_interval` / 30s). The K8s Global dashboard and Prometheus datasource `timeInterval: 120s` are configured for that.
+
 #### Node Exporter Full — panels showing “No data”
 
-1. **Dashboard variables (top of page):** Set **Job** to `node-exporter` and **Instance** to **All** or your node (`IP:9100`). Top gauges use a **5m** rate window (not `$__rate_interval`) so instant panels work with the default 30s Prometheus scrape interval.
+1. **Dashboard variables (top of page):** Set **Job** to `node-exporter` and **Instance** to **All** or your node (`IP:9100`). Top gauges use a **5m** rate window so instant panels work with the 120s scrape interval.
 2. **Collectors:** Configured in `prometheus/base/helm-release.yaml`: `pressure` (PSI), `processes`, `interrupts`, `tcpstat`, `systemd` (D-Bus socket mount + AppArmor `unconfined` on the `node-exporter` container). Reconcile the Prometheus HelmRelease after changing.
 3. **Systemd row empty:** Check node-exporter logs for `collector failed name=systemd` / AppArmor; metrics need `node_systemd_units` in Prometheus Explore.
 4. **PSI panels:** Need Linux 4.20+ with PSI (`/proc/pressure/` on the node). Enabled via `--collector.pressure` (also on by default in node_exporter).
@@ -331,12 +336,18 @@ Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datas
 
 #### Dashboards show “No data” and browser console has 401
 
-Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Authentik access token ~8h, no refresh token). Logs show `user token not found` / `No refresh token available`.
+Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Pocket ID access token, no refresh). Logs show `user token not found` / `No refresh token available`.
 
-1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Authentik only (no local login form).
-2. **Authentik:** Grafana OAuth provider must include the `offline_access` scope mapping or refresh tokens are never issued (`No refresh token available` in logs).
-3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Authentik-only login (`disable_login_form`, `auth.basic` off).
+1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Pocket ID only (no local login form).
+2. **Pocket ID:** Grafana OIDC client must allow **PKCE** and scopes `openid email profile offline_access` for refresh tokens.
+3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Pocket ID-only login (`disable_login_form`; HTTP Basic stays on for API/bootstrap).
 4. **Not the cause:** Prometheus/Loki datasource URLs (401 is session auth, not datasource).
+
+### Grafana OAuth (Pocket ID)
+
+Login flow: browser → `https://pocket-id.${DOMAIN}/authorize` (passkey) → callback → Grafana exchanges code at in-cluster `http://pocket-id.pocket-id.svc.cluster.local:1411/api/oidc/token`.
+
+First-time IdP setup: `kubernetes/apps/pocket-id/README.md`. Debug: `scripts/debugging/test-grafana-oauth.sh`, `scripts/debugging/check-pocket-id-oidc.sh`.
 
 ### Alerting
 
