@@ -1,8 +1,10 @@
 # K3s
 
-This homelab runs **K3s** as the Kubernetes distribution. The server is installed and configured via **Ansible** (`infra/ansible/` — playbooks such as `k8s-server.yaml` and `k8s-bootstrap.yaml`); cluster workloads and GitOps live under `kubernetes/` (Flux, Kustomize).
+This homelab runs **K3s** as the Kubernetes distribution. The server is installed and configured via **Ansible** (`infra/ansible/` — `k8s-server.yaml`, `k8s-bootstrap.yaml`); workloads and GitOps live under `kubernetes/` (Flux, Kustomize).
 
-Kubeconfig on the node is typically `/etc/rancher/k3s/k3s.yaml`. Bootstrap copies or syncs manifests and applies the stack described in the repo root README / `AGENTS.md`.
+Kubeconfig on the node: `/etc/rancher/k3s/k3s.yaml`. From your workstation: `make kubeconfig-tailscale` → `secrets/kubeconfig-tailscale`.
+
+See the [root README](../../README.md) for bootstrap workflows and [AGENTS.md](../../AGENTS.md) for project layout.
 
 ---
 

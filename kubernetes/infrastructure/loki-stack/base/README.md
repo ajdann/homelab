@@ -41,7 +41,7 @@ The stack is automatically deployed via FluxCD when included in the overlay kust
 To enable it for the homelab cluster:
 
 ```yaml
-# In kubernetes/monitoring/overlays/dev/kustomization.yaml
+# In kubernetes/infrastructure/overlays/dev/kustomization.yaml
 resources:
   - ../../loki-stack/overlays/dev
 ```
@@ -305,16 +305,17 @@ grafana:
 
 Dashboards are provisioned via GitOps:
 
-| Dashboard | Source | Datasource |
-|-----------|--------|------------|
-| Kubernetes / Views / Global (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
-| Node Exporter Full (homelab) | ConfigMap `loki-stack-grafana-node-exporter-dashboard` | Prometheus |
-| Falco (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Loki |
-| Kubescape (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
-| Loki / Promtail | gnetId 13639 | Loki |
-| Loki Kubernetes Logs | gnetId 15141 | Loki |
+| Dashboard | Grafana folder | Source | Datasource |
+|-----------|----------------|--------|------------|
+| Kubernetes / Views / Global (homelab) | Monitoring | ConfigMap `dashboards-homelab-monitoring` | Prometheus |
+| Node Exporter Full (homelab) | Monitoring | ConfigMap `dashboards-homelab-node` | Prometheus |
+| Falco (homelab) | Security | ConfigMap `dashboards-homelab-security` | Loki |
+| Kubescape (homelab) | Security | ConfigMap `dashboards-homelab-security` | Prometheus |
+| Trivy Operator (homelab) | Security | ConfigMap `dashboards-homelab-security` | Prometheus |
+| Loki / Promtail | default | gnetId 13639 | Loki |
+| Loki Kubernetes Logs | default | gnetId 15141 | Loki |
 
-gnetId dashboards use the `default` provider. Patched homelab dashboards use ConfigMap providers (`homelab`, `homelab-node`). Falco events require **Falco → Falcosidekick → Loki** (see `falcosidekick` Helm values).
+gnetId dashboards use the `default` provider. Homelab dashboards use providers `homelab`, `homelab-node`, and `homelab-security`. Falco events require **Falco → Falcosidekick → Loki** (see `falcosidekick` Helm values).
 
 Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
 
