@@ -13,17 +13,43 @@ cp .env.example .env
 # TAILSCALE_CLIENT_ID, TAILSCALE_CLIENT_SECRET, TAILSCALE_DOMAIN
 ```
 
-Populate `secrets/` (gitignored): `vm_user`, `vm_ssh_private_key`; for Proxmox also `proxmox_api_password`. Inventory: `infra/ansible/inventory/single-node.yaml`.
+Populate `secrets/` (gitignored): `vm_user`, `vm_ssh_private_key`; for Proxmox also `proxmox_api_password`.
+
+**Remote target:** pick an inventory under `infra/ansible/inventory/` (`home-lan`, `contabo`, …). See `make list-inventories`. Example:
+
+```bash
+make remote-cluster INVENTORY=contabo
+# or set HOMELAB_INVENTORY=contabo in secrets/.env
+```
 
 Tailscale OAuth and ACL: [tailscale.md](tailscale.md).
 
 ## Bootstrap
 
 ```bash
-make remote-cluster      # SSH node — K3s + Flux + OIDC + healthcheck
-make proxmox-cluster     # Terraform VM + remote-cluster
-make vagrant-cluster     # Local VirtualBox demo
+make remote-cluster INVENTORY=contabo   # or: make contabo-cluster
+make proxmox-cluster                  # Terraform VM + remote-cluster
+make vagrant-cluster                  # Local VirtualBox demo
 ```
+
+### Contabo one-command redeploy
+
+Prerequisites (once per machine, not part of the deploy run):
+
+1. Fresh Ubuntu on the VPS, SSH as `root` with `secrets/vm_ssh_private_key` authorized.
+2. `secrets/.env` — `TAILSCALE_CLIENT_ID`, `TAILSCALE_CLIENT_SECRET`, `TAILSCALE_DOMAIN`, and `HOMELAB_INVENTORY=contabo`.
+3. Tailscale OAuth client allows **device deletion** (for cold-start MagicDNS prune).
+4. `infra/ansible/inventory/contabo.yaml` — correct `ansible_host` / `kubernetes_vip` if the IP changed.
+
+From **WSL** at the repo root:
+
+```bash
+make contabo-cluster
+```
+
+This runs automatically: stale Tailscale device prune (cold VM only) → K3s + host Tailscale → full Flux/homelab wait → Pocket ID ingress + OIDC → healthcheck. Expect **30–60 minutes**. No manual `fix-tailscale-stale-remote` or OIDC skip flags on a clean VM.
+
+For iterative fixes on an existing cluster, use `make remote-k3s-bootstrap` (faster, skips full homelab wait).
 
 ## Service URLs
 

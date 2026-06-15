@@ -70,7 +70,7 @@ homelab/
 - **K8s security context**: `runAsNonRoot: true`, UID 1000, `capabilities.drop: [ALL]`, `seccompProfile: RuntimeDefault`
 - **Kustomize**: Every component follows `base/` + `overlays/dev/` pattern
 - **Helm**: Namespace-scoped HelmRepository + HelmRelease per component
-- **Inventory selection**: `single-node.yaml` (remote), `vagrant.yaml` (local). `hosts.yaml` = Proxmox multi-node
+- **Inventory selection**: `INVENTORY=home-lan|contabo|…` for remote (`make list-inventories`), `vagrant.yaml` for local. `hosts.yaml` = Proxmox multi-node
 - **Vagrant detection**: `vagrant_run: true` in inventory skips secrets lookups, uses `vagrant` user
 
 ## ANTI-PATTERNS (THIS PROJECT)

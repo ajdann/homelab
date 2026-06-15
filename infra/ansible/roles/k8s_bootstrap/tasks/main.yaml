@@ -37,9 +37,7 @@
   vars:
     tailscale_prune_before_operator_apply: true
     tailscale_prune_script_mode: all_with_tags
-  when:
-    - tailscale_ns_probe.api_found | default(false) | bool
-    - (tailscale_ns_probe.resources | default([]) | length) == 0
+  when: (tailscale_ns_probe.resources | default([]) | length) == 0
 
 - name: Tailscale configuration tasks
   ansible.builtin.import_tasks: tailscale.yaml
@@ -103,6 +101,14 @@
 - name: Ensure host Tailscale is online before OIDC issuer discovery
   ansible.builtin.import_tasks: ../../tailscale_agent/tasks/ensure-online.yaml
   when: tailscale_agent_enable | default(true) | bool
+
+- name: Load Tailscale OAuth env for OIDC issuer hostname
+  ansible.builtin.import_tasks: ../../tailscale_agent/tasks/load-tailscale-oauth-env.yaml
+  when: k3s_apiserver_oidc_enable | default(false) | bool
+
+- name: Heal stale Tailscale ingress proxies before OIDC discovery
+  ansible.builtin.import_tasks: tailscale-heal-stale-proxies.yaml
+  when: k3s_apiserver_oidc_enable | default(false) | bool
 
 # Headlamp OIDC id_tokens are only accepted by kube-apiserver when OIDC flags are set (see .env.example).
 - name: K3s kube-apiserver OIDC for Authentik (Headlamp)

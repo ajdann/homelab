@@ -24,16 +24,24 @@
     k3s_cluster_token: '{{ k3s_cluster_token_raw.stdout }}'
 
 - name: Build TLS SAN list
-  set_fact:
-    k3s_tls_san_list: '{{ kubernetes_tls_sans | default(k3s_default_tls_san) }}'
+  ansible.builtin.set_fact:
+    k3s_tls_san_list: >-
+      {{
+        kubernetes_tls_sans
+        if (kubernetes_tls_sans is not string and kubernetes_tls_sans is sequence)
+        else ((kubernetes_tls_sans | default(k3s_default_tls_san | string)).split(',')
+              | map('trim') | reject('equalto', '') | list)
+      }}
 
 - name: Run K3s install script (first master)
   when: inventory_hostname == groups['k3s_masters'][0]
   command: >
     sh {{ k3s_install_script_path }}
-    --cluster-init 
-    --token {{ k3s_cluster_token }} 
-    --tls-san {{ k3s_tls_san_list }}
+    --cluster-init
+    --token {{ k3s_cluster_token }}
+    {% for san in k3s_tls_san_list %}
+    --tls-san {{ san }}
+    {% endfor %}
     {% for service in k3s_disable_services %}
     --disable {{ service }}
     {% endfor %}
@@ -46,9 +54,11 @@
   when: inventory_hostname != groups['k3s_masters'][0]
   command: >
     sh {{ k3s_install_script_path }}
-    --server https://{{ kubernetes_vip }}:6443 
-    --token {{ k3s_cluster_token }} 
-    --tls-san {{ k3s_tls_san_list }}
+    --server https://{{ kubernetes_vip }}:6443
+    --token {{ k3s_cluster_token }}
+    {% for san in k3s_tls_san_list %}
+    --tls-san {{ san }}
+    {% endfor %}
     {% for service in k3s_disable_services %}
     --disable {{ service }}
     {% endfor %}

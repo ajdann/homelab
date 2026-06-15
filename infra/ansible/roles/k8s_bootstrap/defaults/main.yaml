@@ -26,3 +26,11 @@ k8s_bootstrap_coredns_dnsconfig_delay: 15
 k8s_bootstrap_wait_for_authentik: false
 k8s_bootstrap_authentik_hr_wait_timeout: 600
 k8s_bootstrap_authentik_deploy_wait_timeout: 600
+
+# Pocket ID ingress / MagicDNS before host OIDC discovery.
+k8s_bootstrap_tailscale_proxy_pod_retries: 24
+k8s_bootstrap_tailscale_proxy_pod_delay: 15
+k8s_bootstrap_tailscale_proxy_heal_retries: 30
+k8s_bootstrap_tailscale_proxy_heal_delay: 10
+k8s_bootstrap_tailscale_oidc_precheck_retries: 12
+k8s_bootstrap_tailscale_oidc_precheck_delay: 10

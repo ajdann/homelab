@@ -1,6 +1,7 @@
 ---
 # Run only the Tailscale agent role (install + authenticate).
-# Use: ansible-playbook -i ../inventory/single-node.yaml playbooks/tailscale-agent.yaml
+# Use: ansible-playbook -i ../inventory/home-lan.yaml playbooks/tailscale-agent.yaml
+# Or:  HOMELAB_INVENTORY=contabo bash infra/ansible/run-tailscale-agent.sh
 - name: Install and authenticate Tailscale
   hosts: k3s_masters
   gather_facts: true

@@ -1,0 +1,31 @@
+---
+- name: Patch Flux GitRepository branch on cluster
+  hosts: k3s_masters
+  gather_facts: false
+  become: true
+  vars:
+    flux_branch: dev
+  tasks:
+    - name: Set GitRepository branch
+      ansible.builtin.command:
+        cmd: >
+          k3s kubectl patch gitrepository homelab-repo -n flux-system
+          --type=merge
+          -p '{"spec":{"ref":{"branch":"{{ flux_branch }}"}}}'
+      changed_when: true
+
+    - name: Reconcile GitRepository
+      ansible.builtin.shell: |
+        k3s kubectl annotate gitrepository homelab-repo -n flux-system \
+          reconcile.fluxcd.io/requestedAt=$(date -u +%Y-%m-%dT%H:%M:%SZ) --overwrite
+      changed_when: true
+
+    - name: Show GitRepository status
+      ansible.builtin.command:
+        cmd: k3s kubectl get gitrepository homelab-repo -n flux-system
+      register: gitrepo_out
+      changed_when: false
+
+    - name: Print status
+      ansible.builtin.debug:
+        var: gitrepo_out.stdout_lines

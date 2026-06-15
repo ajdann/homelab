@@ -20,7 +20,16 @@
 
 VAGRANT_DIR       := infra
 PLAYBOOK_DIR      := infra/ansible/playbooks
-INVENTORY_REMOTE  := infra/ansible/inventory/single-node.yaml
+# Remote SSH inventory: infra/ansible/inventory/<name>.yaml
+# Override: make remote-cluster INVENTORY=contabo
+# Optional default in secrets/.env: HOMELAB_INVENTORY=contabo
+ifdef WSL_DISTRO_NAME
+  _INVENTORY_DEFAULT := $(shell grep -E '^HOMELAB_INVENTORY=' secrets/.env 2>/dev/null | cut -d= -f2- | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$$//')
+else ifneq ($(OS),Windows_NT)
+  _INVENTORY_DEFAULT := $(shell grep -E '^HOMELAB_INVENTORY=' secrets/.env 2>/dev/null | cut -d= -f2- | tr -d '\r\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$$//')
+endif
+INVENTORY         ?= $(if $(_INVENTORY_DEFAULT),$(_INVENTORY_DEFAULT),home-lan)
+INVENTORY_REMOTE  := infra/ansible/inventory/$(INVENTORY).yaml
 INVENTORY_VAGRANT := infra/ansible/inventory/vagrant.yaml
 ANSIBLE_FLAGS     := -v
 
@@ -37,14 +46,17 @@ else
   VAGRANT_CWD := infra
 endif
 
-# Before a cold `vagrant up`, remove stale tag:k8s-operator / tag:k8s devices so MagicDNS names are free.
-# Skipped when the target VM is already running (avoids deleting live operator/proxy devices).
+# Before a cold cluster bring-up, remove stale tag:k8s-operator / tag:k8s devices so MagicDNS names are free.
+# Vagrant: skipped when the target VM is already running.
+# Remote: skipped when K3s is already installed (scripts/tailscale-prune-cold-remote.sh).
 # Override tags: make vagrant-cluster TAILSCALE_PRUNE_TAGS="tag:foo tag:bar"
 TAILSCALE_PRUNE_TAGS ?= tag:k8s-operator tag:k8s
 ifeq ($(OS),Windows_NT)
   HOMELAB_WSL_ROOT ?= /mnt/d/work/homelab
+  RUN_TAILSCALE_PRUNE_REMOTE = wsl -e bash -lc 'mkdir -p ~/.ssh && cp -f "$(HOMELAB_WSL_ROOT)/secrets/vm_ssh_private_key" ~/.ssh/homelab_vm_key && chmod 600 ~/.ssh/homelab_vm_key && HOMELAB_SSH_KEY=$$HOME/.ssh/homelab_vm_key HOMELAB_INVENTORY=$(INVENTORY) cd "$(HOMELAB_WSL_ROOT)" && bash scripts/tailscale-prune-cold-remote.sh $(foreach t,$(TAILSCALE_PRUNE_TAGS),--all-with-tag $(t) ) --execute --yes'
 else
   RUN_TAILSCALE_PRUNE = bash "$(CURDIR)/scripts/tailscale-prune-devices.sh" $(foreach t,$(TAILSCALE_PRUNE_TAGS),--all-with-tag $(t) ) --execute --yes || true
+  RUN_TAILSCALE_PRUNE_REMOTE = HOMELAB_INVENTORY=$(INVENTORY) bash "$(CURDIR)/scripts/tailscale-prune-cold-remote.sh" $(foreach t,$(TAILSCALE_PRUNE_TAGS),--all-with-tag $(t) ) --execute --yes
 endif
 
 # ── WSL: Sync to Windows filesystem ──────────────────
@@ -136,7 +148,7 @@ vagrant-tailscale-diag: sync                               ## Vagrant in-VM: dee
 	  "cd /vagrant && sudo bash scripts/tailscale-diag.sh"
 
 # ── Remote cluster (SSH Ansible: Proxmox, VPS, bare metal) ──
-# Inventory: infra/ansible/inventory/single-node.yaml
+# Inventory: infra/ansible/inventory/<name>.yaml — INVENTORY=contabo|home-lan|…
 # Requires secrets/ (vm_user, vm_ssh_private_key, .env).
 #
 # WSL: copies secrets/vm_ssh_private_key to ~/.ssh/homelab_vm_key (DrvFs keys are often mode 0777).
@@ -155,13 +167,43 @@ else
 endif
 
 define RUN_ANSIBLE_REMOTE
+	@test -f $(INVENTORY_REMOTE) || (echo "Inventory not found: $(INVENTORY_REMOTE) — use INVENTORY=contabo|home-lan|… (see infra/ansible/inventory/README.md)" && exit 1)
 	$(ANSIBLE_SSH_PREP)
 	ansible-playbook $(ANSIBLE_FLAGS) -i $(INVENTORY_REMOTE) \
 	  -e ansible_ssh_private_key_file=$(ANSIBLE_SSH_KEY) $(1)
 endef
 
+.PHONY: list-inventories
+
+list-inventories:                                          ## List remote inventory names (INVENTORY=<name>)
+	@echo "Remote inventories (make remote-cluster INVENTORY=<name>):"
+	@for f in infra/ansible/inventory/*.yaml; do \
+	  n=$$(basename "$$f" .yaml); \
+	  case "$$n" in vagrant|hosts) ;; *) echo "  $$n";; esac; \
+	done
+	@echo ""
+	@echo "Current default: INVENTORY=$(INVENTORY) ($(INVENTORY_REMOTE))"
+	@echo "Override: make remote-cluster INVENTORY=contabo"
+	@echo "Persist:  HOMELAB_INVENTORY=contabo in secrets/.env"
+
+.PHONY: fix-tailscale-stale fix-tailscale-stale-remote
+
+fix-tailscale-stale:                                     ## Reset stale Tailscale operator/proxy state (local kubectl)
+	bash scripts/fix-tailscale-stale-state.sh
+
+fix-tailscale-stale-remote:                               ## Reset stale Tailscale state on remote node via SSH
+	$(ANSIBLE_SSH_PREP)
+	tr -d '\r' < scripts/fix-tailscale-stale-state.sh | ssh -o StrictHostKeyChecking=no -i $(ANSIBLE_SSH_KEY) root@$$(grep 'ansible_host:' $(INVENTORY_REMOTE) | head -1 | tr -d '\r' | awk '{print $$2}') 'bash -s'
+
 .PHONY: remote-cluster remote-k3s-server remote-k3s-bootstrap remote-k3s-bootstrap-full healthcheck
-.PHONY: proxmox-apply proxmox-cluster
+.PHONY: proxmox-apply proxmox-cluster prune-tailscale-before-remote contabo-cluster home-lan-cluster
+
+prune-tailscale-before-remote:                             ## Remote cold start: prune stale tag:k8s* Tailscale devices
+ifeq ($(OS),Windows_NT)
+	@$(RUN_TAILSCALE_PRUNE_REMOTE)
+else
+	@$(RUN_TAILSCALE_PRUNE_REMOTE)
+endif
 
 remote-k3s-server:                                         ## Remote: install K3s + host Tailscale (k8s-server.yaml)
 	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-server.yaml)
@@ -172,8 +214,16 @@ remote-k3s-bootstrap:                                      ## Remote: fast boots
 remote-k3s-bootstrap-full:                                 ## Remote: wait for full homelab Ready + Helm remediation
 	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-bootstrap.yaml -e k8s_bootstrap_fast=false)
 
-remote-cluster: remote-k3s-server remote-k3s-bootstrap       ## Remote: full stack (K3s + Flux/GitOps + OIDC + healthcheck)
+# One-command remote deploy: cold Tailscale prune → K3s → full GitOps wait → OIDC → healthcheck
+remote-cluster: prune-tailscale-before-remote remote-k3s-server
+	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-bootstrap.yaml -e k8s_bootstrap_fast=false)
 	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-healthcheck.yaml)
+
+contabo-cluster:                                           ## Contabo VPS: make remote-cluster INVENTORY=contabo
+	@$(MAKE) remote-cluster INVENTORY=contabo
+
+home-lan-cluster:                                          ## Home LAN VM: make remote-cluster INVENTORY=home-lan
+	@$(MAKE) remote-cluster INVENTORY=home-lan
 
 healthcheck:                                               ## Remote: cluster health report (k8s-healthcheck.yaml)
 	$(call RUN_ANSIBLE_REMOTE,$(PLAYBOOK_DIR)/k8s-healthcheck.yaml)
@@ -240,7 +290,9 @@ help:
 	@echo ""
 	@echo "  \033[36mWORKFLOWS\033[0m  (pick one path to a running cluster)"
 	@echo "    make vagrant-cluster       Local VirtualBox: Vagrant + in-VM Ansible (K3s, Flux, …)"
-	@echo "    make remote-cluster        Remote SSH node: Ansible K3s + Flux/GitOps + OIDC + healthcheck"
+	@echo "    make remote-cluster        Remote SSH: one-command full deploy (prune + K3s + GitOps + OIDC)"
+	@echo "    make contabo-cluster       Same as remote-cluster INVENTORY=contabo"
+	@echo "    make home-lan-cluster      Same as remote-cluster INVENTORY=home-lan"
 	@echo "    make proxmox-cluster       Proxmox: terraform apply + remote-cluster"
 	@echo ""
 	@echo "  \033[36mVAGRANT\033[0m  (local VirtualBox — see infra/vagrant/config/vm_resources.rb)"
@@ -252,7 +304,8 @@ help:
 	@echo "    make halt [VM=name]        Stop VM(s)"
 	@echo "    make destroy [VM=name]     Destroy VM(s)"
 	@echo ""
-	@echo "  \033[36mREMOTE\033[0m  (SSH — inventory single-node.yaml, requires secrets/)"
+	@echo "  \033[36mREMOTE\033[0m  (SSH — INVENTORY=contabo|home-lan|…, requires secrets/)"
+	@echo "    make list-inventories      Show inventory names and current default"
 	@echo "    make remote-k3s-server     K3s install + host Tailscale only"
 	@echo "    make remote-k3s-bootstrap  Flux + GitOps + CoreDNS + OIDC only"
 	@echo "    make healthcheck           Health report (Flux, Helm, Tailscale host + tailnet API)"

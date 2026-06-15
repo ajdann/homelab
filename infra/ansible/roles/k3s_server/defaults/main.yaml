@@ -41,3 +41,5 @@ tailscale_prune_script_tags:
   - tag:k8s
 tailscale_prune_script_stale_minutes: 5
 tailscale_prune_operator_hostname_regex: '^tailscale-operator(-[0-9]+)?$'
+# Cold start: abort if prune script fails (stale MagicDNS breaks OIDC). Set false to log-and-continue.
+tailscale_prune_fail_on_error: true

@@ -2,6 +2,11 @@
 - name: Wait for cloud-init to finish (apt lock on fresh VMs)
   command: cloud-init status --wait
   changed_when: false
+  register: cloud_init_wait
+  # Ubuntu 24.04 returns rc=2 with stdout "status: done" when already finished.
+  failed_when: >-
+    cloud_init_wait.rc != 0
+    and 'status: done' not in (cloud_init_wait.stdout | default(''))
 
 - name: Install base packages
   apt:

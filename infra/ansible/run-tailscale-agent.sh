@@ -6,4 +6,5 @@
 set -e
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO_ROOT"
-ansible-playbook -i infra/ansible/inventory/single-node.yaml infra/ansible/playbooks/tailscale-agent.yaml -v "$@"
+INV="${HOMELAB_INVENTORY:-home-lan}"
+ansible-playbook -i "infra/ansible/inventory/${INV}.yaml" infra/ansible/playbooks/tailscale-agent.yaml -v "$@"

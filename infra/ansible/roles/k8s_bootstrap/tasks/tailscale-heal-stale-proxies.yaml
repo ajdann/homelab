@@ -1,0 +1,216 @@
+---
+# Ensure pocket-id MagicDNS and ingress proxies are ready before kube-apiserver OIDC discovery.
+# Handles cold start (ingress still reconciling) and re-runs after tailnet prune (404: node not found).
+
+- name: Probe tailscale namespace for OIDC ingress prerequisites
+  kubernetes.core.k8s_info:
+    api_version: v1
+    kind: Namespace
+    name: tailscale
+  register: tailscale_heal_ns_probe
+  failed_when: false
+  environment:
+    KUBECONFIG: '{{ bootstrap_kubeconfig_path }}'
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Skip Tailscale OIDC ingress wait when operator namespace is absent
+  ansible.builtin.debug:
+    msg: Tailscale OIDC ingress wait skipped (tailscale namespace not present yet).
+  when: (tailscale_heal_ns_probe.resources | default([]) | length) == 0
+
+- name: Prepare pocket-id ingress for host OIDC discovery
+  when:
+    - (tailscale_heal_ns_probe.resources | default([]) | length) > 0
+    - (env_vars.get('TAILSCALE_DOMAIN', '') | default('', true) | trim | length) > 0
+  block:
+    - name: Wait for pocket-id Tailscale ingress proxy pod Ready
+      ansible.builtin.command:
+        argv:
+          - k3s
+          - kubectl
+          - wait
+          - -n
+          - tailscale
+          - --for=condition=Ready
+          - pod
+          - -l
+          - tailscale.com/parent-resource=pocket-id
+          - --timeout=300s
+      register: tailscale_pocket_id_proxy_wait
+      changed_when: false
+      until: tailscale_pocket_id_proxy_wait.rc == 0
+      retries: "{{ k8s_bootstrap_tailscale_proxy_pod_retries | default(24) }}"
+      delay: "{{ k8s_bootstrap_tailscale_proxy_pod_delay | default(15) }}"
+      failed_when: tailscale_pocket_id_proxy_wait.rc != 0
+      become: true
+
+    - name: Check OIDC issuer hostname resolves on host (MagicDNS)
+      ansible.builtin.command:
+        argv:
+          - getent
+          - hosts
+          - 'pocket-id.{{ env_vars.TAILSCALE_DOMAIN }}'
+      register: tailscale_oidc_host_resolve
+      changed_when: false
+      failed_when: false
+
+    - name: Check ts-pocket-id proxy logs for stale tailnet node state
+      ansible.builtin.shell: |
+        set -o pipefail
+        pod="$(k3s kubectl get pods -n tailscale -o name 2>/dev/null | grep 'ts-pocket-id' | head -1 || true)"
+        if [[ -z "$pod" ]]; then
+          exit 0
+        fi
+        k3s kubectl logs -n tailscale "${pod#pod/}" --tail=80 2>/dev/null \
+          | grep -q 'node not found' && exit 1 || exit 0
+      args:
+        executable: /bin/bash
+      register: tailscale_proxy_stale_logs
+      changed_when: false
+      failed_when: false
+      become: true
+
+    - name: Log Tailscale proxy heal decision
+      ansible.builtin.debug:
+        msg: >-
+          Tailscale OIDC ingress:
+          issuer_resolves={{ tailscale_oidc_host_resolve.rc == 0 }},
+          stale_proxy_logs={{ tailscale_proxy_stale_logs.rc != 0 }}.
+
+    - name: Reset stale Tailscale operator and proxy state
+      when:
+        - tailscale_oidc_host_resolve.rc != 0 or tailscale_proxy_stale_logs.rc != 0
+      block:
+        - name: Delete operator state secret
+          kubernetes.core.k8s:
+            api_version: v1
+            kind: Secret
+            name: operator
+            namespace: tailscale
+            state: absent
+            kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+          failed_when: false
+          vars:
+            ansible_python_interpreter: /opt/pyenv/bin/python3
+          become: true
+
+        - name: List Tailscale proxy state secrets (ts-*)
+          ansible.builtin.command:
+            argv:
+              - k3s
+              - kubectl
+              - get
+              - secret
+              - -n
+              - tailscale
+              - -o
+              - name
+          register: tailscale_ts_secrets
+          changed_when: false
+          become: true
+
+        - name: Delete Tailscale proxy state secrets (ts-*)
+          ansible.builtin.command:
+            argv:
+              - k3s
+              - kubectl
+              - delete
+              - -n
+              - tailscale
+              - '{{ item }}'
+          loop: '{{ tailscale_ts_secrets.stdout_lines | default([]) | select("match", "^secret/ts-") | list }}'
+          when: (tailscale_ts_secrets.stdout_lines | default([]) | length) > 0
+          register: tailscale_ts_secret_delete
+          failed_when: false
+          become: true
+
+        - name: Restart Tailscale operator deployment
+          ansible.builtin.command:
+            argv:
+              - k3s
+              - kubectl
+              - rollout
+              - restart
+              - deployment/operator
+              - -n
+              - tailscale
+          changed_when: true
+          become: true
+
+        - name: Wait for Tailscale operator rollout
+          ansible.builtin.command:
+            argv:
+              - k3s
+              - kubectl
+              - rollout
+              - status
+              - deployment/operator
+              - -n
+              - tailscale
+              - --timeout=180s
+          changed_when: false
+          become: true
+
+        - name: Recycle Tailscale ingress proxy pods
+          ansible.builtin.shell: |
+            set -euo pipefail
+            mapfile -t pods < <(k3s kubectl get pods -n tailscale -o name | grep -E '^pod/ts-' || true)
+            if ((${#pods[@]})); then
+              k3s kubectl delete -n tailscale "${pods[@]#pod/}" --ignore-not-found
+            fi
+          args:
+            executable: /bin/bash
+          register: tailscale_proxy_pod_delete
+          changed_when: (tailscale_proxy_pod_delete.stdout | default('') | length) > 0
+          failed_when: false
+          become: true
+
+        - name: Wait for pocket-id ingress proxy pod Ready after heal
+          ansible.builtin.command:
+            argv:
+              - k3s
+              - kubectl
+              - wait
+              - -n
+              - tailscale
+              - --for=condition=Ready
+              - pod
+              - -l
+              - tailscale.com/parent-resource=pocket-id
+              - --timeout=300s
+          register: tailscale_pocket_id_proxy_wait_after_heal
+          changed_when: false
+          failed_when: false
+          become: true
+
+    - name: Wait for OIDC issuer hostname to resolve on host (MagicDNS)
+      ansible.builtin.command:
+        argv:
+          - getent
+          - hosts
+          - 'pocket-id.{{ env_vars.TAILSCALE_DOMAIN }}'
+      register: tailscale_oidc_host_resolve_final
+      changed_when: false
+      until: tailscale_oidc_host_resolve_final.rc == 0
+      retries: "{{ k8s_bootstrap_tailscale_proxy_heal_retries | default(30) }}"
+      delay: "{{ k8s_bootstrap_tailscale_proxy_heal_delay | default(10) }}"
+      failed_when: tailscale_oidc_host_resolve_final.rc != 0
+
+    - name: Verify host can reach Pocket ID OIDC discovery endpoint
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -sfS
+          - --max-time
+          - '25'
+          - 'https://pocket-id.{{ env_vars.TAILSCALE_DOMAIN }}/.well-known/openid-configuration'
+          - -o
+          - /dev/null
+      register: tailscale_oidc_discovery_precheck
+      changed_when: false
+      until: tailscale_oidc_discovery_precheck.rc == 0
+      retries: "{{ k8s_bootstrap_tailscale_oidc_precheck_retries | default(12) }}"
+      delay: "{{ k8s_bootstrap_tailscale_oidc_precheck_delay | default(10) }}"
+      failed_when: tailscale_oidc_discovery_precheck.rc != 0

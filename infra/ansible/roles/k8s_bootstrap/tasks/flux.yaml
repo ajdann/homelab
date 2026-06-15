@@ -183,7 +183,9 @@
       status: 'True'
     wait_timeout: 120
   register: git_repo_status
-  failed_when: git_repo_status.resources | length == 0
+  failed_when: >-
+    git_repo_status.failed | default(false)
+    or (git_repo_status.resources | default([]) | length) == 0
   vars:
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
