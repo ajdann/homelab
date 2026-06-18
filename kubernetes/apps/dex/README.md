@@ -14,7 +14,7 @@ Tailscale **Ingress** (`ingressClassName: tailscale`) — same as Headlamp/Pocke
 | Email | `admin@homelab.local` |
 | Password | `homelab` |
 
-User is in group **`admin`** (required for Headlamp → K3s apiserver RBAC).
+User is in group **`admin`** (required for Headlamp → K3s apiserver RBAC). RBAC also binds User `-a1b2c3d4-e5f6-7890-abcd-ef1234567890` (Dex `userID` + K3s `oidc-username-prefix=-`) in `kubernetes/infrastructure/headlamp/base/clusterrole-headlamp-oidc-nodes.yaml`. Update those bindings if you change `userID` here.
 
 ## Headlamp
 

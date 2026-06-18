@@ -1,7 +1,12 @@
 ---
-# OIDC users in group "admin" get built-in "view" plus core v1 nodes (Headlamp needs nodes list).
-# Subjects must match headlamp_oidc_k8s_group in infra/ansible/group_vars/all.yaml (default: admin).
-# Add User subjects via overlays/dev patch if you use headlamp_oidc_k8s_user_email(s) only.
+# OIDC RBAC for Headlamp (Dex trial and other IdPs).
+#
+# K3s maps id_token "groups" -> Group subjects and "sub" -> User (with oidc-username-prefix=-).
+# Bind BOTH Group admin (from Dex staticPasswords groups + groups scope) and the Dex dev User
+# (userID in kubernetes/apps/dex/overlays/dev/dex-config.secret.yaml) so access works even if
+# groups are missing from the token.
+#
+# Headlamp also calls selfsubjectaccessreviews / selfsubjectrulesreviews with the user's token.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -14,6 +19,19 @@ rules:
     verbs: ['get', 'list', 'watch']
 ---
 apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: headlamp-oidc-authz
+  labels:
+    app.kubernetes.io/name: headlamp
+rules:
+  - apiGroups: ['authorization.k8s.io']
+    resources:
+      - selfsubjectaccessreviews
+      - selfsubjectrulesreviews
+    verbs: ['create']
+---
+apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: headlamp-oidc-view
@@ -24,8 +42,12 @@ roleRef:
   kind: ClusterRole
   name: view
 subjects:
-  - kind: Group
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
     name: admin
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: "-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -38,5 +60,27 @@ roleRef:
   kind: ClusterRole
   name: headlamp-oidc-nodes
 subjects:
-  - kind: Group
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
     name: admin
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: "-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: headlamp-oidc-authz
+  labels:
+    app.kubernetes.io/name: headlamp
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: headlamp-oidc-authz
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: admin
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: "-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
