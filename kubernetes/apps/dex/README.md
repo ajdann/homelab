@@ -4,7 +4,7 @@ Lightweight OIDC provider with **GitOps-friendly** config (`staticClients` + `st
 
 ## Exposure
 
-Tailscale operator **Service expose** (not Ingress): `https://dex.${DOMAIN}` via MagicDNS.
+Tailscale **Ingress** (`ingressClassName: tailscale`) — same as Headlamp/Pocket ID. The operator terminates HTTPS on `https://dex.${DOMAIN}`. Do not use `tailscale.com/expose` on the Service alone; that is L3/HTTP-only and breaks HTTPS OIDC discovery.
 
 ## Dev login
 

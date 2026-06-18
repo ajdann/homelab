@@ -17,8 +17,9 @@ DISCOVERY="${ISSUER}/.well-known/openid-configuration"
 echo "=== Dex pods ==="
 $K get pods -n dex -o wide 2>&1 || echo "(namespace dex not found yet)"
 
-echo "=== Dex Service (Tailscale expose) ==="
+echo "=== Dex Service / Ingress ==="
 $K get svc -n dex dex -o wide 2>&1 || true
+$K get ingress -n dex dex -o wide 2>&1 || true
 
 echo "=== In-cluster healthz ==="
 if $K get deploy dex -n dex -o name >/dev/null 2>&1; then
@@ -29,7 +30,7 @@ fi
 
 echo "=== In-cluster OIDC discovery ==="
 $K run dex-oidc-check --rm -i --restart=Never --image=curlimages/curl:8.5.0 \
-  --command -- curl -sfS -m 25 "http://dex.dex.svc.cluster.local:443/.well-known/openid-configuration" \
+  --command -- curl -sfS -m 25 "http://dex.dex.svc.cluster.local:5556/.well-known/openid-configuration" \
   2>&1 | head -c 500 || echo "in-cluster discovery FAILED"
 echo
 

@@ -1,5 +1,4 @@
 ---
-# Tailscale operator exposes this Service on MagicDNS as https://dex.${DOMAIN}
 apiVersion: v1
 kind: Service
 metadata:
@@ -7,18 +6,12 @@ metadata:
   namespace: dex
   labels:
     app.kubernetes.io/name: dex
-  annotations:
-    tailscale.com/expose: "true"
-    tailscale.com/hostname: dex
-    tailscale.com/proxy-class: homelab
-    tailscale.com/tags: tag:k8s-operator
 spec:
-  type: LoadBalancer
-  loadBalancerClass: tailscale
+  type: ClusterIP
   selector:
     app.kubernetes.io/name: dex
   ports:
     - name: http
-      port: 443
+      port: 5556
       targetPort: http
       protocol: TCP
