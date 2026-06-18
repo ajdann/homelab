@@ -20,6 +20,9 @@ spec:
     spec:
       securityContext:
         runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -33,6 +36,8 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
             privileged: false
+            runAsNonRoot: true
+            runAsUser: 1000
             readOnlyRootFilesystem: true
             capabilities:
               drop:
@@ -66,11 +71,16 @@ spec:
             - name: config
               mountPath: /etc/dex/cfg
               readOnly: true
+            - name: data
+              mountPath: /var/dex
             - name: tmp
               mountPath: /tmp
       volumes:
         - name: config
           secret:
             secretName: dex-config
+        - name: data
+          persistentVolumeClaim:
+            claimName: dex-data
         - name: tmp
           emptyDir: {}

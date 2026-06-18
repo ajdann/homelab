@@ -6,6 +6,8 @@ Lightweight OIDC provider with **GitOps-friendly** config (`staticClients` + `st
 
 Tailscale **Ingress** (`ingressClassName: tailscale`) — same as Headlamp/Pocket ID. The operator terminates HTTPS on `https://dex.${DOMAIN}`. Do not use `tailscale.com/expose` on the Service alone; that is L3/HTTP-only and breaks HTTPS OIDC discovery.
 
+**Storage:** SQLite on PVC (`dex-data`) so OIDC signing keys survive pod restarts. In-memory storage rotates keys on every restart and breaks existing Headlamp sessions (K3s: `failed to verify id token signature` → 401).
+
 ## Dev login
 
 | Field | Value |
