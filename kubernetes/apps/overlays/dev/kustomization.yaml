@@ -2,7 +2,8 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../homepage/overlays/dev
-  - ../../pocket-id/overlays/dev
+  - ../../dex/overlays/dev
+# - ../../pocket-id/overlays/dev   # disabled: Dex Headlamp OIDC trial (manifests kept in kubernetes/apps/pocket-id/)
 # - ../../authentik/overlays/dev   # disabled: replaced by pocket-id (manifests kept in kubernetes/apps/authentik/)
 #  - ../../adguard/overlays/dev
 #  - ../../gitea/overlays/dev

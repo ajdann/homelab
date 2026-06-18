@@ -28,20 +28,20 @@ spec:
       # When chart supports it (after PR #4643 merges), uncomment:
       # prometheus:
       #   endpoint: http://prometheus-kube-prometheus-prometheus.prometheus.svc.cluster.local:9090
-      # OIDC via Pocket ID (Secret headlamp-oidc). Upstream Headlamp still shows "Use a token" on the login screen;
+      # OIDC via Dex (Secret headlamp-oidc). Upstream Headlamp still shows "Use a token" on the login screen;
       # there is no supported chart flag to hide it as of chart 0.41.0.
       oidc:
         # Kube-apiserver must trust the same issuer/client_id or API calls stay 401 after OIDC UI succeeds;
         # enable via Ansible k8s_bootstrap (infra/ansible/group_vars/all.yaml).
         secret:
           create: false
-        # Credentials live in Secret headlamp-oidc (dev overlay); Pocket ID client must match client_id/secret.
+        # Credentials live in Secret headlamp-oidc (dev overlay); Dex staticClient must match client_id/secret.
         externalSecret:
           enabled: true
           name: headlamp-oidc
         # Chart only emits `-oidc-callback-url=$(OIDC_CALLBACK_URL)` when this is non-empty. The binary
         # ignores plain OIDC_CALLBACK_URL env (only HEADLAMP_CONFIG_* or flags); without the flag,
-        # redirect_uri is derived from the request Host and can mismatch Pocket ID / break the popup.
+        # redirect_uri is derived from the request Host and can mismatch Dex / break the popup.
         callbackURL: https://headlamp.${DOMAIN}/oidc-callback
         usePKCE: true
     clusterRoleBinding:

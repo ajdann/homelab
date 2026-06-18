@@ -1,5 +1,5 @@
 ---
-# Ensure pocket-id MagicDNS and ingress proxies are ready before kube-apiserver OIDC discovery.
+# Ensure IdP MagicDNS and Tailscale proxies are ready before kube-apiserver OIDC discovery.
 # Handles cold start (ingress still reconciling) and re-runs after tailnet prune (404: node not found).
 
 - name: Probe tailscale namespace for OIDC ingress prerequisites
@@ -20,12 +20,12 @@
     msg: Tailscale OIDC ingress wait skipped (tailscale namespace not present yet).
   when: (tailscale_heal_ns_probe.resources | default([]) | length) == 0
 
-- name: Prepare pocket-id ingress for host OIDC discovery
+- name: Prepare IdP Tailscale exposure for host OIDC discovery
   when:
     - (tailscale_heal_ns_probe.resources | default([]) | length) > 0
     - (env_vars.get('TAILSCALE_DOMAIN', '') | default('', true) | trim | length) > 0
   block:
-    - name: Wait for pocket-id Tailscale ingress proxy pod Ready
+    - name: Wait for IdP Tailscale proxy pod Ready
       ansible.builtin.command:
         argv:
           - k3s
@@ -36,14 +36,14 @@
           - --for=condition=Ready
           - pod
           - -l
-          - tailscale.com/parent-resource=pocket-id
+          - 'tailscale.com/parent-resource={{ oidc_idp_host | default("dex") | trim }}'
           - --timeout=300s
-      register: tailscale_pocket_id_proxy_wait
+      register: tailscale_idp_proxy_wait
       changed_when: false
-      until: tailscale_pocket_id_proxy_wait.rc == 0
+      until: tailscale_idp_proxy_wait.rc == 0
       retries: "{{ k8s_bootstrap_tailscale_proxy_pod_retries | default(24) }}"
       delay: "{{ k8s_bootstrap_tailscale_proxy_pod_delay | default(15) }}"
-      failed_when: tailscale_pocket_id_proxy_wait.rc != 0
+      failed_when: tailscale_idp_proxy_wait.rc != 0
       become: true
 
     - name: Check OIDC issuer hostname resolves on host (MagicDNS)
@@ -51,15 +51,15 @@
         argv:
           - getent
           - hosts
-          - 'pocket-id.{{ env_vars.TAILSCALE_DOMAIN }}'
+          - '{{ oidc_idp_host | default("dex") | trim }}.{{ env_vars.TAILSCALE_DOMAIN }}'
       register: tailscale_oidc_host_resolve
       changed_when: false
       failed_when: false
 
-    - name: Check ts-pocket-id proxy logs for stale tailnet node state
+    - name: Check ts-{{ oidc_idp_host | default("dex") | trim }} proxy logs for stale tailnet node state
       ansible.builtin.shell: |
         set -o pipefail
-        pod="$(k3s kubectl get pods -n tailscale -o name 2>/dev/null | grep 'ts-pocket-id' | head -1 || true)"
+        pod="$(k3s kubectl get pods -n tailscale -o name 2>/dev/null | grep 'ts-{{ oidc_idp_host | default("dex") | trim }}' | head -1 || true)"
         if [[ -z "$pod" ]]; then
           exit 0
         fi
@@ -187,7 +187,7 @@
           failed_when: false
           become: true
 
-        - name: Wait for pocket-id ingress proxy pod Ready after heal
+        - name: Wait for IdP Tailscale proxy pod Ready after heal
           ansible.builtin.command:
             argv:
               - k3s
@@ -198,9 +198,9 @@
               - --for=condition=Ready
               - pod
               - -l
-              - tailscale.com/parent-resource=pocket-id
+              - 'tailscale.com/parent-resource={{ oidc_idp_host | default("dex") | trim }}'
               - --timeout=300s
-          register: tailscale_pocket_id_proxy_wait_after_heal
+          register: tailscale_idp_proxy_wait_after_heal
           changed_when: false
           failed_when: false
           become: true
@@ -210,7 +210,7 @@
         argv:
           - getent
           - hosts
-          - 'pocket-id.{{ env_vars.TAILSCALE_DOMAIN }}'
+          - '{{ oidc_idp_host | default("dex") | trim }}.{{ env_vars.TAILSCALE_DOMAIN }}'
       register: tailscale_oidc_host_resolve_final
       changed_when: false
       until: tailscale_oidc_host_resolve_final.rc == 0
@@ -218,14 +218,14 @@
       delay: "{{ k8s_bootstrap_tailscale_proxy_heal_delay | default(10) }}"
       failed_when: tailscale_oidc_host_resolve_final.rc != 0
 
-    - name: Verify host can reach Pocket ID OIDC discovery endpoint
+    - name: Verify host can reach IdP OIDC discovery endpoint
       ansible.builtin.command:
         argv:
           - curl
           - -sfS
           - --max-time
           - '25'
-          - 'https://pocket-id.{{ env_vars.TAILSCALE_DOMAIN }}/.well-known/openid-configuration'
+          - 'https://{{ oidc_idp_host | default("dex") | trim }}.{{ env_vars.TAILSCALE_DOMAIN }}/.well-known/openid-configuration'
           - -o
           - /dev/null
       register: tailscale_oidc_discovery_precheck

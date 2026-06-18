@@ -22,12 +22,14 @@ tailscale_agent_enable: true
 unattended_upgrades_enable: true
 unattended_upgrades_auto_reboot: false
 
-# --- K3s kube-apiserver OIDC (Headlamp + Pocket ID) — not secrets; edit here or override per inventory ---
-# Headlamp sends the Pocket ID id_token to the API; without these flags you get 401 after OIDC login.
+# --- K3s kube-apiserver OIDC (Headlamp + IdP) — not secrets; edit here or override per inventory ---
+# IdP hostname for MagicDNS issuer and Tailscale proxy heal (dex, pocket-id, authentik, …).
+oidc_idp_host: dex
+# Headlamp sends the IdP id_token to the API; without these flags you get 401 after OIDC login.
 # The apiserver process on THIS node must resolve the issuer host and fetch JWKS (HTTPS). MagicDNS
-# names like pocket-id.<tailnet>.ts.net need Tailscale on the node, split-horizon DNS, or /etc/hosts.
+# names like dex.<tailnet>.ts.net need Tailscale on the node, split-horizon DNS, or /etc/hosts.
 # When headlamp_oidc_k8s_group is non-empty, apiserver uses oidc-groups-claim=groups; the Group name must
-# appear exactly in the id_token "groups" claim (Pocket ID user group + groups scope on the OIDC client).
+# appear exactly in the id_token "groups" claim (Dex staticPasswords groups + groups scope on the client).
 # Username claim: use "sub" unless every user has id_token.email_verified=true (otherwise apiserver rejects
 # with oidc: email not verified). ClusterRoleBindings for OIDC live in Git (headlamp base); patch subjects
 # in overlays/dev if headlamp_oidc_k8s_group or User bindings differ from the committed defaults.
@@ -37,7 +39,7 @@ k3s_apiserver_oidc_username_claim: sub
 k3s_apiserver_oidc_skip_reachability_check: false
 k3s_apiserver_oidc_discovery_retries: 30
 k3s_apiserver_oidc_discovery_delay: 15
-# Empty = derive https://pocket-id.<TAILSCALE_DOMAIN> from secrets/.env at bootstrap.
+# Empty = derive https://<oidc_idp_host>.<TAILSCALE_DOMAIN> from secrets/.env at bootstrap.
 k3s_apiserver_oidc_issuer_url: ''
 k3s_apiserver_oidc_client_id: headlampHomelabK8s
 # Kubernetes RBAC Group subject (not the built-in ClusterRole "admin"); default requested name:

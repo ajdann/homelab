@@ -1,5 +1,5 @@
 ---
-# Headlamp sends the Pocket ID id_token to the Kubernetes API. Without kube-apiserver OIDC flags,
+# Headlamp sends the IdP id_token to the Kubernetes API. Without kube-apiserver OIDC flags,
 # the API returns 401 for /clusters/... after a successful OIDC popup.
 #
 # Toggles live in group_vars/all.yaml (k3s_apiserver_oidc_enable, headlamp_oidc_k8s_group, …).
@@ -11,7 +11,7 @@
       {{ (k3s_apiserver_oidc_enable | default(false) | bool)
          or (env_vars.get('K3S_APISERVER_OIDC_ENABLE', '') | lower | trim in ['true', '1', 'yes']) }}
 
-- name: Configure K3s kube-apiserver for Pocket ID OIDC (Headlamp bearer tokens)
+- name: Configure K3s kube-apiserver for IdP OIDC (Headlamp bearer tokens)
   when: k3s_apiserver_oidc_wanted | bool
   block:
     - name: Resolve OIDC issuer URL input (Ansible var, legacy .env, or derive from TAILSCALE_DOMAIN)
@@ -51,12 +51,12 @@
           {{
             (k3s_apiserver_oidc_issuer_input | trim)
             if (k3s_apiserver_oidc_issuer_input | trim | length) > 0
-            else ('https://pocket-id.' ~ env_vars.TAILSCALE_DOMAIN)
+            else ('https://' ~ (oidc_idp_host | default('dex') | trim) ~ '.' ~ env_vars.TAILSCALE_DOMAIN)
           }}
 
     # kube-apiserver runs on the node (not in-cluster DNS). *.ts.net only resolves with Tailscale MagicDNS
     # or manual /etc/hosts; otherwise JWKS fetch fails → 401 on all bearer tokens.
-    # Pocket ID occasionally returns 5xx during cold start / restarts — retry before failing the play.
+    # IdP occasionally returns 5xx during cold start / restarts — retry before failing the play.
     - name: Verify kube-apiserver host can reach OIDC discovery (JWKS prerequisite)
       when: not (k3s_apiserver_oidc_skip_reachability_check | default(false) | bool)
       ansible.builtin.command:

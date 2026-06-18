@@ -1,0 +1,35 @@
+# Dex (homelab OIDC trial)
+
+Lightweight OIDC provider with **GitOps-friendly** config (`staticClients` + `staticPasswords` in a Secret). Replaces Pocket ID for Headlamp OIDC trial.
+
+## Exposure
+
+Tailscale operator **Service expose** (not Ingress): `https://dex.${DOMAIN}` via MagicDNS.
+
+## Dev login
+
+| Field | Value |
+|-------|--------|
+| URL | `https://dex.${DOMAIN}` |
+| Email | `admin@homelab.local` |
+| Password | `homelab` |
+
+User is in group **`admin`** (required for Headlamp → K3s apiserver RBAC).
+
+## Headlamp
+
+Client `headlampHomelabK8s` is defined in `overlays/dev/dex-config.secret.yaml`. Must match `kubernetes/infrastructure/headlamp/overlays/dev/headlamp-oidc.secret.yaml`.
+
+After changing clients or passwords, Reloader restarts the Dex pod.
+
+## Regenerate password hash
+
+```bash
+python3 -c "import bcrypt; print(bcrypt.hashpw(b'YOUR_PASSWORD', bcrypt.gensalt(rounds=10)).decode())"
+```
+
+Update `staticPasswords[].hash` in `dex-config.secret.yaml`.
+
+## Rollback to Pocket ID
+
+Comment out `dex` and uncomment `pocket-id` in `kubernetes/apps/overlays/dev/kustomization.yaml`, restore Headlamp issuer to Pocket ID, set `oidc_idp_host: pocket-id` in Ansible `group_vars/all.yaml`.
