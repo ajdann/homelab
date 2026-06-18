@@ -1,10 +1,9 @@
 ---
 # OIDC RBAC for Headlamp (Dex trial and other IdPs).
 #
-# K3s maps id_token "groups" -> Group subjects and "sub" -> User (with oidc-username-prefix=-).
-# Bind BOTH Group admin (from Dex staticPasswords groups + groups scope) and the Dex dev User
-# (userID in kubernetes/apps/dex/overlays/dev/dex-config.secret.yaml) so access works even if
-# groups are missing from the token.
+# K3s maps id_token "groups" -> Group subjects and "email" -> User (admin@homelab.local with Dex dev user).
+# Bind BOTH Group admin (when Dex emits groups in id_token) and User admin@homelab.local so access works
+# even when groups are missing from the token (Dex groups scope quirk).
 #
 # Headlamp also calls selfsubjectaccessreviews / selfsubjectrulesreviews with the user's token.
 apiVersion: rbac.authorization.k8s.io/v1
@@ -47,7 +46,7 @@ subjects:
     name: admin
   - apiGroup: rbac.authorization.k8s.io
     kind: User
-    name: "-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    name: admin@homelab.local
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -65,7 +64,7 @@ subjects:
     name: admin
   - apiGroup: rbac.authorization.k8s.io
     kind: User
-    name: "-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    name: admin@homelab.local
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -83,4 +82,4 @@ subjects:
     name: admin
   - apiGroup: rbac.authorization.k8s.io
     kind: User
-    name: "-a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+    name: admin@homelab.local

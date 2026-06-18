@@ -30,11 +30,11 @@ oidc_idp_host: dex
 # names like dex.<tailnet>.ts.net need Tailscale on the node, split-horizon DNS, or /etc/hosts.
 # When headlamp_oidc_k8s_group is non-empty, apiserver uses oidc-groups-claim=groups; the Group name must
 # appear exactly in the id_token "groups" claim (Dex staticPasswords groups + groups scope on the client).
-# Username claim: use "sub" unless every user has id_token.email_verified=true (otherwise apiserver rejects
-# with oidc: email not verified). ClusterRoleBindings for OIDC live in Git (headlamp base); patch subjects
-# in overlays/dev if headlamp_oidc_k8s_group or User bindings differ from the committed defaults.
+# Username claim: Dex id_token includes email_verified=true for staticPasswords users.
+# Apiserver maps claim -> User without a visible prefix in k3s v1.35 (oidc-username-prefix is kept for compatibility).
+# ClusterRoleBindings must use the exact username (admin@homelab.local), not Dex userID or encoded sub.
 k3s_apiserver_oidc_enable: true
-k3s_apiserver_oidc_username_claim: sub
+k3s_apiserver_oidc_username_claim: email
 # Set true only if you intentionally configure OIDC before DNS (bootstrap will skip discovery check).
 k3s_apiserver_oidc_skip_reachability_check: false
 k3s_apiserver_oidc_discovery_retries: 30
