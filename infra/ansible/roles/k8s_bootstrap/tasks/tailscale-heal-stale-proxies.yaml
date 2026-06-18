@@ -153,17 +153,37 @@
           changed_when: false
           become: true
 
+        - name: List Tailscale ingress proxy pods (ts-*)
+          ansible.builtin.command:
+            argv:
+              - k3s
+              - kubectl
+              - get
+              - pods
+              - -n
+              - tailscale
+              - -o
+              - name
+          register: tailscale_ts_proxy_pods
+          changed_when: false
+          become: true
+
         - name: Recycle Tailscale ingress proxy pods
-          ansible.builtin.shell: |
-            set -euo pipefail
-            mapfile -t pods < <(k3s kubectl get pods -n tailscale -o name | grep -E '^pod/ts-' || true)
-            if ((${#pods[@]})); then
-              k3s kubectl delete -n tailscale "${pods[@]#pod/}" --ignore-not-found
-            fi
-          args:
-            executable: /bin/bash
+          ansible.builtin.command:
+            argv:
+              - k3s
+              - kubectl
+              - delete
+              - -n
+              - tailscale
+              - '{{ item | regex_replace("^pod/", "") }}'
+              - --ignore-not-found
+          loop: >-
+            {{ tailscale_ts_proxy_pods.stdout_lines | default([])
+               | select('match', '^pod/ts-') | list }}
+          when: (tailscale_ts_proxy_pods.stdout_lines | default([]) | length) > 0
           register: tailscale_proxy_pod_delete
-          changed_when: (tailscale_proxy_pod_delete.stdout | default('') | length) > 0
+          changed_when: tailscale_proxy_pod_delete is changed
           failed_when: false
           become: true
 

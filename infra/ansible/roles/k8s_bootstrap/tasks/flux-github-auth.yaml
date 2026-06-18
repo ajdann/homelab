@@ -1,0 +1,38 @@
+---
+# homelab.git is private; source-controller needs HTTPS credentials before GitRepository can sync.
+# Token must be GITHUB_PERSONAL_ACCESS_TOKEN in secrets/.env (fine-grained PAT, read-only, single repo).
+
+- name: Resolve GitHub token for Flux GitRepository from secrets/.env
+  ansible.builtin.set_fact:
+    flux_github_token: "{{ env_vars.get('GITHUB_PERSONAL_ACCESS_TOKEN', '') | trim }}"
+  run_once: true
+  no_log: true
+
+- name: Fail when GITHUB_PERSONAL_ACCESS_TOKEN is missing in secrets/.env
+  ansible.builtin.fail:
+    msg: >-
+      Missing GITHUB_PERSONAL_ACCESS_TOKEN in secrets/.env.
+      Private repo https://github.com/ajdann/homelab.git cannot be cloned by Flux without it.
+      Add a fine-grained PAT (GitHub → Settings → Developer settings → Fine-grained tokens):
+      repository access = homelab only; Permissions → Contents = Read-only.
+  when: flux_github_token | default('') | trim | length == 0
+  run_once: true
+
+- name: Create Flux GitRepository credentials secret
+  kubernetes.core.k8s:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: homelab-repo-auth
+        namespace: flux-system
+      type: Opaque
+      stringData:
+        username: git
+        password: '{{ flux_github_token }}'
+  no_log: true
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true

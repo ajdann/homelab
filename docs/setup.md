@@ -11,6 +11,7 @@
 ```bash
 cp .env.example .env
 # TAILSCALE_CLIENT_ID, TAILSCALE_CLIENT_SECRET, TAILSCALE_DOMAIN
+# GITHUB_PERSONAL_ACCESS_TOKEN — fine-grained PAT, homelab repo, Contents read-only (Flux clone)
 ```
 
 Populate `secrets/` (gitignored): `vm_user`, `vm_ssh_private_key`; for Proxmox also `proxmox_api_password`.
@@ -38,8 +39,9 @@ Prerequisites (once per machine, not part of the deploy run):
 
 1. Fresh Ubuntu on the VPS, SSH as `root` with `secrets/vm_ssh_private_key` authorized.
 2. `secrets/.env` — `TAILSCALE_CLIENT_ID`, `TAILSCALE_CLIENT_SECRET`, `TAILSCALE_DOMAIN`, and `HOMELAB_INVENTORY=contabo`.
-3. Tailscale OAuth client allows **device deletion** (for cold-start MagicDNS prune).
-4. `infra/ansible/inventory/contabo.yaml` — correct `ansible_host` / `kubernetes_vip` if the IP changed.
+3. **Private Git repo:** `GITHUB_PERSONAL_ACCESS_TOKEN` in `secrets/.env` — fine-grained PAT with **homelab** only, **Contents: Read-only**.
+4. Tailscale OAuth client allows **device deletion** (for cold-start MagicDNS prune).
+5. `infra/ansible/inventory/contabo.yaml` — correct `ansible_host` / `kubernetes_vip` if the IP changed.
 
 From **WSL** at the repo root:
 

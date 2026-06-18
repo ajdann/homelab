@@ -144,7 +144,7 @@ data:
         for user in payload.get("data") or []:
             if user.get("username") == username:
                 return user["id"]
-        raise SystemExit(f"user {username} not found in Pocket ID")
+        return None
 
 
     def sync_group(group):
@@ -163,7 +163,16 @@ data:
                 raise SystemExit(f"create group {name} failed: HTTP {code}")
             gid = created["id"]
             print(f"created group {name}")
-        user_ids = [find_user_id(u) for u in group.get("memberUsernames") or []]
+        user_ids = []
+        for username in group.get("memberUsernames") or []:
+            uid = find_user_id(username)
+            if uid is None:
+                print(f"warn: user {username} not found — skip group member until Pocket ID /setup is done")
+            else:
+                user_ids.append(uid)
+        if not user_ids and group.get("memberUsernames"):
+            print(f"skipped group {name} member sync (no users yet)")
+            return
         code, _ = api("PUT", f"/api/user-groups/{gid}/users", {"userIds": user_ids})
         if code not in (200, 201):
             raise SystemExit(f"update group {name} members failed: HTTP {code}")
@@ -207,12 +216,12 @@ data:
             return
 
         wait_http()
+        for client in clients:
+            sync_client(client)
+
         groups = manifest.get("groups") or []
         for group in groups:
             sync_group(group)
-
-        for client in clients:
-            sync_client(client)
 
         print("scaling Pocket ID down for secret sync")
         scale(0)

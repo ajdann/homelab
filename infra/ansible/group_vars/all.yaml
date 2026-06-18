@@ -12,6 +12,8 @@ remote_env_file_path: '{{ ansible_user_dir }}/.env'
 kubeconfig_dest_path: '{{ playbook_dir }}/../../../secrets/kubeconfig'
 flux_components_path: '{{ playbook_dir }}/../../../kubernetes/clusters/homelab/flux-system'
 
+# Flux GitRepository (private homelab.git): GITHUB_PERSONAL_ACCESS_TOKEN in secrets/.env (fine-grained PAT, read-only).
+
 # Host Tailscale agent (k8s-server role): join tailnet on the node for MagicDNS / OIDC JWKS.
 tailscale_agent_enable: true
 

@@ -100,6 +100,9 @@
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
 
+- name: Flux GitRepository credentials (private GitHub repo)
+  ansible.builtin.import_tasks: flux-github-auth.yaml
+
 - name: Apply remaining Flux manifests
   kubernetes.core.k8s:
     kubeconfig: '{{ bootstrap_kubeconfig_path }}'
