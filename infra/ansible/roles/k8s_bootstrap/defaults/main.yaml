@@ -34,3 +34,6 @@ k8s_bootstrap_tailscale_proxy_heal_retries: 30
 k8s_bootstrap_tailscale_proxy_heal_delay: 10
 k8s_bootstrap_tailscale_oidc_precheck_retries: 12
 k8s_bootstrap_tailscale_oidc_precheck_delay: 10
+
+# SOPS Age private key on Ansible controller (gitignored secrets/age.key).
+sops_age_key_path: '{{ playbook_dir }}/../../../secrets/age.key'

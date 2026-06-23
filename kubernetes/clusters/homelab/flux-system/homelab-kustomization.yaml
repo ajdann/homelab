@@ -23,6 +23,10 @@ spec:
       kind: PolicyException
       name: host-security-workloads
       namespace: kyverno
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
   postBuild:
     substituteFrom:
       - kind: ConfigMap

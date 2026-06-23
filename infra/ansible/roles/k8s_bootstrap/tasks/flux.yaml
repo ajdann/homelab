@@ -103,6 +103,9 @@
 - name: Flux GitRepository credentials (private GitHub repo)
   ansible.builtin.import_tasks: flux-github-auth.yaml
 
+- name: SOPS Age secret for Flux decryption (before homelab Kustomization applies encrypted secrets)
+  ansible.builtin.import_tasks: sops-age.yaml
+
 - name: Apply remaining Flux manifests
   kubernetes.core.k8s:
     kubeconfig: '{{ bootstrap_kubeconfig_path }}'

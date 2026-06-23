@@ -76,7 +76,7 @@ homelab/
 ## ANTI-PATTERNS (THIS PROJECT)
 
 - **Never commit secrets** — `secrets/`, `.env`, `kubeconfig`, `age.key` are gitignored
-- **K8s secrets are NOT encrypted** — dev overlay uses plain base64 Secrets (not SealedSecrets/SOPS). Acceptable for dev only
+- **K8s app secrets** — SOPS + Age in `**/overlays/dev/*.secret.enc.yaml` colocated per app (`docs/SOPS.md`). Some legacy plaintext may remain in other overlays (gitleaks allowlist)
 - **Gitleaks allowlist**: `kubernetes/infrastructure/` and `kubernetes/apps/` overlays/dev paths are excluded from secret scanning (`.gitleaks.toml`)
 - **No `site.yaml`** — Makefile chains playbooks instead of a master playbook
 - **Terraform Flux is commented out** — `infra/terraform/flux.tf` was abandoned in favor of Ansible bootstrap

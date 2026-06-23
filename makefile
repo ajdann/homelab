@@ -245,7 +245,28 @@ else
 	bash scripts/kubeconfig-tailscale.sh
 endif
 
-.PHONY: grafana-mcp-token mcp-check setup-mcp
+.PHONY: grafana-mcp-token mcp-check setup-mcp sops-setup sops-encrypt-overlays sops-sync-age
+
+sops-setup:                                                ## Generate secrets/age.key and .sops.yaml (Age public key)
+ifeq ($(OS),Windows_NT)
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sops-setup-age.ps1
+else
+	bash scripts/sops-setup-age.sh
+endif
+
+sops-encrypt-overlays:                                     ## Encrypt all *.secret.plain.yaml under apps/infrastructure overlays
+ifeq ($(OS),Windows_NT)
+	powershell -NoProfile -Command "$$env:SOPS_AGE_KEY_FILE='secrets/age.key'; Set-Location '$(CURDIR)'; bash scripts/sops-encrypt-overlays.sh"
+else
+	bash scripts/sops-encrypt-overlays.sh
+endif
+
+sops-sync-age:                                             ## Apply flux-system/sops-age from secrets/age.key (existing cluster)
+ifeq ($(OS),Windows_NT)
+	powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sops-sync-age-secret.ps1
+else
+	bash scripts/sops-sync-age-secret.sh
+endif
 
 setup-mcp:                                                 ## Bootstrap MCP: mcp.env, flux-operator-mcp, kubeconfig, grafana token
 ifeq ($(OS),Windows_NT)
@@ -322,6 +343,9 @@ help:
 	@echo "    make kubeconfig-tailscale  Write secrets/kubeconfig-tailscale"
 	@echo "    make grafana-mcp-token     Create Grafana SA token for Cursor MCP"
 	@echo "    make flux-set-branch       Point Flux at git branch (BRANCH=feature/foo)"
+	@echo "    make sops-setup            Generate secrets/age.key + .sops.yaml"
+	@echo "    make sops-encrypt-overlays Re-encrypt *.secret.plain.yaml in app overlays"
+	@echo "    make sops-sync-age         Push age.key to flux-system/sops-age on cluster"
 	@echo ""
 	@echo "  \033[36mWSL\033[0m"
 	@echo "    make sync                  Sync project to /mnt/d/work/homelab (auto on vagrant-cluster)"
