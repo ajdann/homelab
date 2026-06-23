@@ -74,5 +74,6 @@ For **HelmRelease inline values** (e.g. Authentik Postgres password), prefer eit
 | Symptom | Fix |
 |---------|-----|
 | Flux `decryption failed` | `make sops-sync-age`; key must match `.sops.yaml` |
+| Gitleaks flags SOPS file | Only `ENC[...]` ciphertext should be allowlisted; use `*.secret.enc.yaml` naming |
 | `no matching creation rules` | Run sops from repo root; paths must end in `.secret.enc.yaml` |
 | Headlamp 401 after secret change | Client id/secret mismatch between Dex and Headlamp files |

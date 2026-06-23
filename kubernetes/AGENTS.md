@@ -154,16 +154,15 @@ Violations are reported only (`validationFailureAction: Audit`). Review in Polic
 
 ## SECRETS MANAGEMENT
 
-- **No encryption** — K8s Secrets are plain base64 YAML in `overlays/dev/`
+- **SOPS + Age** — sensitive app secrets in `overlays/dev/*.secret.enc.yaml` (see `docs/SOPS.md`); plaintext `*.secret.plain.yaml` is gitignored
 - **Tailscale OAuth** — created by Ansible (not in this directory)
 - **Wazuh certs** — stored in `infrastructure/wazuh/overlays/dev/secret-files/` (18 cert files)
 - **Wazuh credentials** — 5 Secret files in `infrastructure/wazuh/overlays/dev/`
-- **App secrets** — per-app `*.secret.yaml` in `apps/<name>/overlays/dev/`
-- **Gitleaks ignores** `kubernetes/infrastructure/` and `kubernetes/apps/` overlays/dev paths for secret scanning
+- **Legacy plaintext** — some disabled apps still have `*.secret.yaml` in overlays; gitleaks scans dev overlays (only SOPS ciphertext files are allowlisted)
 
 ## ANTI-PATTERNS
 
-- **Never put real secrets in base/** — secrets only in `overlays/dev/` (gitignored from gitleaks)
+- **Never put real secrets in base/** — secrets in `overlays/dev/` (prefer `*.secret.enc.yaml` via SOPS)
 - **Don't create HelmRepository in a different namespace** than its HelmRelease — always co-locate
 - **Don't skip namespace.yaml** — every component creates its own namespace
 - **Don't use cluster-wide HelmRepository** — each component scopes its own
