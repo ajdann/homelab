@@ -119,6 +119,8 @@ spec:
     grafana:
       enabled: true
       replicas: 1
+      podAnnotations:
+        reloader.stakater.com/auto: "true"
 
       # Pin Grafana to latest version
       image:
@@ -294,22 +296,20 @@ spec:
           enabled: false
         auth.generic_oauth:
           enabled: true
-          name: Pocket ID
+          name: Dex
           allow_sign_up: true
           auto_login: true
           client_id: grafanaHomelabK8s
-          # Dev-only; rotate after creating the Pocket ID OIDC client (see kubernetes/apps/pocket-id/README.md).
-          client_secret: gW9xK2mL7vQ4nR8tY1pZ5cH3fJ6sD0bN4eA8iU1oX7qM2vW9yR5tH0jL6kP8
-          scopes: openid email profile offline_access
+          # client_secret from Secret grafana-oidc (overlay) via GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+          scopes: openid email profile groups offline_access
           empty_scopes: false
           use_pkce: true
           use_refresh_token: true
-          # Browser uses MagicDNS for authorize; token + userinfo run inside the pod (in-cluster Service, port 1411).
-          auth_url: https://pocket-id.${DOMAIN}/authorize
-          token_url: http://pocket-id.pocket-id.svc.cluster.local:1411/api/oidc/token
-          api_url: http://pocket-id.pocket-id.svc.cluster.local:1411/api/oidc/userinfo
+          # Browser uses MagicDNS; token + userinfo run inside the pod (ClusterIP, HTTP).
+          auth_url: https://dex.${DOMAIN}/auth
+          token_url: http://dex.dex.svc.cluster.local:5556/token
+          api_url: http://dex.dex.svc.cluster.local:5556/userinfo
           email_attribute_path: email
-          # Pocket ID admin username is "admin", which collides with Grafana's built-in admin account.
           login_attribute_path: email
           name_attribute_path: name
           role_attribute_path: "contains(groups[*], 'admin') && 'Admin' || 'Viewer'"
@@ -320,6 +320,11 @@ spec:
         log:
           mode: console
           level: info
+      envValueFrom:
+        GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+          secretKeyRef:
+            name: grafana-oidc
+            key: client_secret
 
       # Dashboard sidecar must stay off when using Helm `dashboards` (gnetId).
       # If enabled, it replaces dashboard providers and only watches /tmp/dashboards,

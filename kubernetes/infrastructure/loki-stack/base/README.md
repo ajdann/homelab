@@ -337,18 +337,18 @@ Prometheus homelab scrape interval is **120s** (`prometheus/base/helm-release.ya
 
 #### Dashboards show “No data” and browser console has 401
 
-Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Pocket ID access token, no refresh). Logs show `user token not found` / `No refresh token available`.
+Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Dex access token, no refresh). Logs show `user token not found` / `No refresh token available`.
 
-1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Pocket ID only (no local login form).
-2. **Pocket ID:** Grafana OIDC client must allow **PKCE** and scopes `openid email profile offline_access` for refresh tokens.
-3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Pocket ID-only login (`disable_login_form`; HTTP Basic stays on for API/bootstrap).
+1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Dex only (no local login form).
+2. **Dex:** Grafana static client `grafanaHomelabK8s` in `kubernetes/apps/dex/overlays/dev/dex-config.secret.enc.yaml`; scopes include `offline_access` for refresh tokens.
+3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Dex-only login (`disable_login_form`; HTTP Basic stays on for API/bootstrap).
 4. **Not the cause:** Prometheus/Loki datasource URLs (401 is session auth, not datasource).
 
-### Grafana OAuth (Pocket ID)
+### Grafana OAuth (Dex)
 
-Login flow: browser → `https://pocket-id.${DOMAIN}/authorize` (passkey) → callback → Grafana exchanges code at in-cluster `http://pocket-id.pocket-id.svc.cluster.local:1411/api/oidc/token`.
+Login flow: browser → `https://dex.${DOMAIN}/auth` → callback → Grafana exchanges code at in-cluster `http://dex.dex.svc.cluster.local:5556/token`.
 
-First-time IdP setup: `kubernetes/apps/pocket-id/README.md`. Debug: `scripts/debugging/test-grafana-oauth.sh`, `scripts/debugging/check-pocket-id-oidc.sh`.
+Client secret: `kubernetes/infrastructure/loki-stack/overlays/dev/grafana-oidc.secret.enc.yaml` (SOPS). Must match Dex `staticClients` entry.
 
 ### Alerting
 

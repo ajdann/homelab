@@ -14,7 +14,7 @@ Dex has a **login UI** only (no admin dashboard). Config and credentials live in
 
 Edit: `sops kubernetes/apps/dex/overlays/dev/dex-config.secret.enc.yaml`
 
-When rotating the Headlamp OAuth client, update **both** Dex and Headlamp encrypted secrets.
+When rotating the Headlamp or Grafana OAuth client, update **both** Dex and the app encrypted secrets (`headlamp-oidc`, `grafana-oidc`).
 
 ## Exposure
 
