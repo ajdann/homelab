@@ -1,0 +1,147 @@
+---
+# Live migration: K3s Flannel → Cilium on an existing cluster.
+# Expect brief API/network disruption during K3s restart; Cilium is bootstrapped via Helm immediately after.
+#
+# Usage:
+#   make cilium-migrate INVENTORY=contabo
+
+- name: Migrate K3s cluster to Cilium CNI
+  hosts: k3s_masters
+  gather_facts: true
+  become: true
+  vars_files:
+    - ../group_vars/all.yaml
+  vars:
+    bootstrap_kubeconfig_path: /tmp/k3s-kubeconfig.yaml
+    remote_flux_manifest_dir: /tmp/flux-manifests
+    flux_components_path: '{{ playbook_dir }}/../../../kubernetes/clusters/homelab/flux-system'
+    k3s_cilium_enable: true
+    k3s_cilium_chart_version: '1.17.4'
+    k3s_cilium_helm_wait_timeout: 600s
+  handlers:
+    - name: restart k3s
+      ansible.builtin.service:
+        name: k3s
+        state: restarted
+      become: true
+  tasks:
+    - name: Copy kubeconfig for kubernetes.core module access
+      ansible.builtin.copy:
+        src: '{{ remote_kubeconfig_path }}'
+        dest: '{{ bootstrap_kubeconfig_path }}'
+        remote_src: true
+        mode: '0644'
+
+    - name: Resolve whether kube-apiserver OIDC should be configured
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_wanted: >-
+          {{ (k3s_apiserver_oidc_enable | default(false) | bool)
+             or (env_vars.get('K3S_APISERVER_OIDC_ENABLE', '') | lower | trim in ['true', '1', 'yes']) }}
+
+    - name: Initialize env_vars
+      ansible.builtin.set_fact:
+        env_vars: {}
+
+    - name: Load Tailscale OAuth env for OIDC issuer hostname
+      ansible.builtin.import_tasks: ../roles/tailscale_agent/tasks/load-tailscale-oauth-env.yaml
+      when: k3s_apiserver_oidc_wanted | bool
+
+    - name: Resolve OIDC issuer URL input
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_issuer_input: >-
+          {{
+            (k3s_apiserver_oidc_issuer_url | default('', true) | trim)
+            if (k3s_apiserver_oidc_issuer_url | default('', true) | trim | length) > 0
+            else (env_vars.get('K3S_APISERVER_OIDC_ISSUER_URL', '') | trim)
+          }}
+      when: k3s_apiserver_oidc_wanted | bool
+
+    - name: Resolve OIDC client id for kube-apiserver
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_client_id_effective: >-
+          {{
+            (env_vars.get('K3S_APISERVER_OIDC_CLIENT_ID', '') | trim)
+            if (
+              (env_vars.get('K3S_APISERVER_OIDC_CLIENT_ID', '') | trim | length) > 0
+              and (k3s_apiserver_oidc_client_id | default('headlampHomelabK8s') | trim) == 'headlampHomelabK8s'
+            )
+            else (k3s_apiserver_oidc_client_id | default('headlampHomelabK8s') | trim)
+          }}
+      when: k3s_apiserver_oidc_wanted | bool
+
+    - name: Compute OIDC issuer URL for kube-apiserver
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_issuer_effective: >-
+          {{
+            (k3s_apiserver_oidc_issuer_input | trim)
+            if (k3s_apiserver_oidc_issuer_input | trim | length) > 0
+            else ('https://' ~ (oidc_idp_host | default('dex') | trim) ~ '.' ~ env_vars.TAILSCALE_DOMAIN)
+          }}
+      when: k3s_apiserver_oidc_wanted | bool
+
+    - name: Write K3s server config (disable Flannel, keep OIDC)
+      ansible.builtin.include_tasks: ../roles/k3s_server/tasks/k3s-config.yaml
+
+    - name: Apply K3s restart for Cilium config
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for K3s API server after restart
+      ansible.builtin.include_tasks: ../roles/k8s_bootstrap/tasks/wait-k3s-apiserver.yaml
+
+    - name: Bootstrap Cilium via Helm
+      ansible.builtin.include_tasks: ../roles/k8s_bootstrap/tasks/cilium-bootstrap.yaml
+
+    - name: Sync Flux manifests to remote
+      ansible.builtin.synchronize:
+        src: '{{ flux_components_path }}/'
+        dest: '{{ remote_flux_manifest_dir }}/'
+        delete: true
+        private_key: '{{ hostvars["k3s-master-1"].ansible_ssh_private_key_file }}'
+        rsync_opts:
+          - '--exclude=.git'
+        set_remote_user: true
+      delegate_to: localhost
+      become: false
+
+    - name: Apply updated Flux Kustomization CRs (cilium + homelab dependsOn)
+      ansible.builtin.command:
+        argv:
+          - k3s
+          - kubectl
+          - apply
+          - -f
+          - '{{ remote_flux_manifest_dir }}/{{ item }}'
+      loop:
+        - cilium-kustomization.yaml
+        - homelab-kustomization.yaml
+      changed_when: true
+      become: true
+
+    - name: Trigger Flux reconciliations
+      ansible.builtin.command:
+        argv:
+          - k3s
+          - kubectl
+          - annotate
+          - kustomization
+          - '{{ item }}'
+          - -n
+          - flux-system
+          - reconcile.fluxcd.io/requestedAt={{ ansible_date_time.epoch }}
+          - --overwrite
+      loop:
+        - cilium
+        - homelab
+      changed_when: true
+      become: true
+
+    - name: Wait for nodes Ready after Cilium migration
+      ansible.builtin.command: k3s kubectl wait --for=condition=Ready nodes --all --timeout=300s
+      changed_when: false
+      become: true
+
+    - name: Migration summary
+      ansible.builtin.debug:
+        msg: >-
+          Cilium migration complete. Verify: kubectl -n kube-system get pods -l k8s-app=cilium;
+          cilium status (install cilium CLI on node if needed).

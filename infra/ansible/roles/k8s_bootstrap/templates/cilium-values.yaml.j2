@@ -1,0 +1,28 @@
+# Helm values for Cilium on K3s. Keep in sync with kubernetes/infrastructure/cilium/base/helm-release.yaml
+kubeProxyReplacement: false
+operator:
+  replicas: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+ipam:
+  operator:
+    clusterPoolIPv4PodCIDRList:
+      - 10.42.0.0/16
+hubble:
+  enabled: false
+  relay:
+    enabled: false
+  ui:
+    enabled: false

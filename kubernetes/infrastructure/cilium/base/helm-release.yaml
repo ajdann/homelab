@@ -1,0 +1,56 @@
+---
+# Cilium CNI for K3s (Flannel disabled). Ansible bootstraps the first install via helm;
+# Flux owns ongoing reconciliation. Values must stay aligned with cilium-values.yaml.j2.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cilium
+  namespace: kube-system
+spec:
+  interval: 5m
+  install:
+    timeout: 15m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 15m
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: cilium
+      version: '1.17.4'
+      sourceRef:
+        kind: HelmRepository
+        name: cilium
+        namespace: kube-system
+      interval: 1h
+  values:
+    # K3s keeps kube-proxy; Cilium handles CNI + NetworkPolicy only.
+    kubeProxyReplacement: false
+    operator:
+      replicas: 1
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 500m
+          memory: 256Mi
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 500m
+        memory: 512Mi
+    ipam:
+      operator:
+        clusterPoolIPv4PodCIDRList:
+          - 10.42.0.0/16
+    hubble:
+      enabled: false
+      relay:
+        enabled: false
+      ui:
+        enabled: false

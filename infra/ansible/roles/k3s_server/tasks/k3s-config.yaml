@@ -1,0 +1,18 @@
+---
+# Write /etc/rancher/k3s/config.yaml (Cilium + optional apiserver OIDC).
+
+- name: Ensure K3s config directory exists
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: '0755'
+  become: true
+
+- name: Render K3s server config (Cilium + OIDC)
+  ansible.builtin.template:
+    src: k3s-config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    mode: '0600'
+    backup: true
+  become: true
+  notify: restart k3s

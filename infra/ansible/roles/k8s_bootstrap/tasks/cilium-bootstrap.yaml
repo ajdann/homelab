@@ -1,0 +1,81 @@
+---
+# Bootstrap Cilium via Helm before Flux workloads need pod networking (K3s has Flannel disabled).
+# Flux HelmRelease takes over after GitOps sync.
+
+- name: Render Cilium Helm values
+  ansible.builtin.template:
+    src: cilium-values.yaml.j2
+    dest: /tmp/cilium-values.yaml
+    mode: '0644'
+  become: true
+
+- name: Add Cilium Helm repository
+  ansible.builtin.command:
+    argv:
+      - helm
+      - repo
+      - add
+      - cilium
+      - https://helm.cilium.io/
+      - --force-update
+  register: cilium_helm_repo
+  changed_when: "'has been added' in cilium_helm_repo.stdout or 'has been updated' in cilium_helm_repo.stdout"
+  failed_when: cilium_helm_repo.rc != 0
+  become: true
+
+- name: Update Cilium Helm repository index
+  ansible.builtin.command:
+    argv:
+      - helm
+      - repo
+      - update
+      - cilium
+  changed_when: false
+  become: true
+
+- name: Install or upgrade Cilium (bootstrap)
+  ansible.builtin.command:
+    argv:
+      - helm
+      - upgrade
+      - --install
+      - cilium
+      - cilium/cilium
+      - --namespace
+      - kube-system
+      - --version
+      - '{{ k3s_cilium_chart_version }}'
+      - --values
+      - /tmp/cilium-values.yaml
+      - --wait
+      - --timeout
+      - '{{ k3s_cilium_helm_wait_timeout }}'
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: cilium_helm_install
+  changed_when: >-
+    'has been upgraded' in cilium_helm_install.stdout
+    or 'has been installed' in cilium_helm_install.stdout
+    or cilium_helm_install.rc == 0
+  failed_when: cilium_helm_install.rc != 0
+  become: true
+
+- name: Wait for Cilium agent pods Ready
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - wait
+      - --for=condition=Ready
+      - pod
+      - -l
+      - k8s-app=cilium
+      - -n
+      - kube-system
+      - --timeout={{ k3s_cilium_helm_wait_timeout }}
+  changed_when: false
+  become: true
+
+- name: Report Cilium bootstrap status
+  ansible.builtin.debug:
+    msg: 'Cilium {{ k3s_cilium_chart_version }} is Ready in kube-system (Flux HelmRelease owns ongoing sync).'

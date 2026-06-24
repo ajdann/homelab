@@ -17,6 +17,10 @@
 - name: Wait for K3s API server before cluster operations
   ansible.builtin.include_tasks: wait-k3s-apiserver.yaml
 
+- name: Bootstrap Cilium CNI (required before pod networking without Flannel)
+  ansible.builtin.include_tasks: cilium-bootstrap.yaml
+  when: k3s_cilium_enable | default(true) | bool
+
 # Remote + Vagrant: prune stale tailnet operator/proxy devices before first Tailscale manifests apply.
 # Skip when tailscale namespace already exists so re-bootstrap does not delete live ingress proxies.
 - name: Probe for tailscale namespace
@@ -113,6 +117,19 @@
 # Headlamp OIDC id_tokens are only accepted by kube-apiserver when OIDC flags are set (see .env.example).
 - name: K3s kube-apiserver OIDC for Authentik (Headlamp)
   ansible.builtin.import_tasks: k3s_apiserver_oidc.yaml
+
+- name: Resolve whether kube-apiserver OIDC should be configured (for Cilium-only config path)
+  ansible.builtin.set_fact:
+    k3s_apiserver_oidc_wanted: >-
+      {{ (k3s_apiserver_oidc_enable | default(false) | bool)
+         or ((env_vars | default({})).get('K3S_APISERVER_OIDC_ENABLE', '') | lower | trim in ['true', '1', 'yes']) }}
+  when: k3s_apiserver_oidc_wanted is not defined
+
+- name: Write K3s server config (Cilium only) when OIDC block skipped
+  ansible.builtin.include_tasks: ../../k3s_server/tasks/k3s-config.yaml
+  when:
+    - not (k3s_apiserver_oidc_wanted | default(false) | bool)
+    - k3s_cilium_enable | default(true) | bool
 
 - name: Fetch kubeconfig to controller secrets/
   ansible.builtin.import_tasks: ../../k3s_server/tasks/kubeconfig.yaml

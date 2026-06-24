@@ -74,31 +74,8 @@
       retries: "{{ k3s_apiserver_oidc_discovery_retries | default(12) }}"
       delay: "{{ k3s_apiserver_oidc_discovery_delay | default(10) }}"
 
-    - name: Ensure K3s config directory exists
-      ansible.builtin.file:
-        path: /etc/rancher/k3s
-        state: directory
-        mode: '0755'
-      become: true
-
-    - name: Write kube-apiserver OIDC settings to K3s config
-      ansible.builtin.copy:
-        dest: /etc/rancher/k3s/config.yaml
-        mode: '0600'
-        backup: true
-        content: |
-          # Managed by Ansible (k8s_bootstrap k3s_apiserver_oidc). Merge other keys here manually if needed.
-          kube-apiserver-arg:
-            - "oidc-issuer-url={{ k3s_apiserver_oidc_issuer_effective | regex_replace('/$', '') }}"
-            - "oidc-client-id={{ k3s_apiserver_oidc_client_id_effective }}"
-            - "oidc-username-claim={{ k3s_apiserver_oidc_username_claim | default('sub') }}"
-            - "oidc-username-prefix=-"
-          {# oidc-groups-prefix omitted: a prefix would rename token groups (e.g. admin → -admin) and break ClusterRoleBinding headlamp-oidc-view (Group name must match). #}
-          {% if (headlamp_oidc_k8s_group | default('') | trim | length) > 0 %}
-            - "oidc-groups-claim=groups"
-          {% endif %}
-      become: true
-      notify: restart k3s
+    - name: Write K3s server config (Cilium + OIDC)
+      ansible.builtin.include_tasks: ../../k3s_server/tasks/k3s-config.yaml
 
     - name: Apply pending K3s restart for OIDC config
       ansible.builtin.meta: flush_handlers

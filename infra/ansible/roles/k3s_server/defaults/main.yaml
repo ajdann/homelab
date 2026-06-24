@@ -12,6 +12,14 @@ k3s_install_script_path: '/tmp/install-k3s.sh'
 k3s_disable_services:
   - traefik
 
+# Cilium replaces Flannel + K3s built-in NetworkPolicy on K3s.
+k3s_cilium_enable: true
+k3s_extra_install_args:
+  - '--flannel-backend=none'
+  - '--disable-network-policy'
+k3s_cilium_chart_version: '1.17.4'
+k3s_cilium_helm_wait_timeout: 600s
+
 # Cluster configuration
 k3s_cluster_token_length: 16
 

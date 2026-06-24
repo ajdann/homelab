@@ -45,6 +45,11 @@
     {% for service in k3s_disable_services %}
     --disable {{ service }}
     {% endfor %}
+    {% if k3s_cilium_enable | default(true) | bool %}
+    {% for arg in k3s_extra_install_args | default([]) %}
+    {{ arg }}
+    {% endfor %}
+    {% endif %}
   args:
     creates: /usr/local/bin/k3s
   register: k3s_first_master_install
@@ -62,6 +67,11 @@
     {% for service in k3s_disable_services %}
     --disable {{ service }}
     {% endfor %}
+    {% if k3s_cilium_enable | default(true) | bool %}
+    {% for arg in k3s_extra_install_args | default([]) %}
+    {{ arg }}
+    {% endfor %}
+    {% endif %}
   args:
     creates: /usr/local/bin/k3s
   register: k3s_other_masters_install

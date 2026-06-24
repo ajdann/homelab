@@ -1,0 +1,22 @@
+---
+# Full cluster recreate with Cilium (k3s-uninstall then remote-cluster bootstrap).
+# Use when in-place migration fails or you want a clean slate.
+#
+# Usage: make cilium-recreate INVENTORY=contabo
+
+- name: Uninstall K3s before Cilium-enabled reinstall
+  hosts: k3s_masters
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Run k3s-uninstall when present
+      ansible.builtin.command: /usr/local/bin/k3s-uninstall.sh
+      register: k3s_uninstall
+      failed_when: false
+      changed_when: k3s_uninstall.rc == 0
+
+    - name: Report uninstall result
+      ansible.builtin.debug:
+        msg: >-
+          k3s-uninstall rc={{ k3s_uninstall.rc | default('skipped') }}.
+          Next: make remote-cluster INVENTORY={{ homelab_inventory | default('contabo') }}
