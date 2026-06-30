@@ -1,6 +1,7 @@
 ---
 # Remove offline tailnet devices that still use this node's hostname so a fresh
 # tailscale up does not create k3s-master-1-2, etc. Requires OAuth client with device delete.
+# API calls run on the Ansible controller (same as authenticate-oauth-api-create-key.yaml).
 - name: Prune stale tailnet devices matching this node's hostname
   when:
     - tailscale_prune_stale_hostname | default(true) | bool
@@ -19,6 +20,7 @@
           grant_type: client_credentials
         status_code: 200
       register: tailscale_prune_hostname_oauth
+      delegate_to: localhost
       become: false
       no_log: true
 
@@ -30,23 +32,18 @@
           Authorization: "Bearer {{ tailscale_prune_hostname_oauth.json.access_token }}"
         status_code: 200
       register: tailscale_prune_hostname_devices
+      delegate_to: localhost
       become: false
 
-    - name: Stage device list JSON for stale filter
-      ansible.builtin.copy:
-        dest: /tmp/homelab-tailscale-prune-devices.json
-        content: "{{ tailscale_prune_hostname_devices.json | to_nice_json }}"
-        mode: "0600"
-
-    - name: Select stale device ids (hostname match + lastSeen older than threshold)
+    - name: Select stale device ids via python (hostname match + lastSeen older than threshold)
       ansible.builtin.shell: |
         python3 <<'PY'
-        import json, os, pathlib
+        import json, os, sys
         from datetime import datetime
 
         hn = os.environ["TS_HN"]
         cutoff = int(os.environ["TS_CUTOFF"])
-        data = json.loads(pathlib.Path("/tmp/homelab-tailscale-prune-devices.json").read_text())
+        data = json.loads(os.environ["TS_DEVICES"])
         ids = []
         for d in data.get("devices") or []:
             if d.get("hostname") != hn:
@@ -69,14 +66,19 @@
       environment:
         TS_HN: "{{ tailscale_hostname }}"
         TS_CUTOFF: "{{ (ansible_date_time.epoch | int) - (tailscale_prune_stale_hostname_minutes | int * 60) }}"
+        TS_DEVICES: "{{ tailscale_prune_hostname_devices.json | to_json }}"
       register: tailscale_prune_hostname_py
       changed_when: false
+      delegate_to: localhost
+      become: false
 
     - name: Set list of stale device ids to delete
       ansible.builtin.set_fact:
         tailscale_prune_hostname_ids: >-
           {{ tailscale_prune_hostname_py.stdout_lines | default([])
              | map('trim') | reject('equalto', '') | list }}
+      delegate_to: localhost
+      become: false
 
     - name: Remove stale tailnet device(s) (free hostname for tailscale up)
       ansible.builtin.uri:
@@ -87,10 +89,13 @@
         status_code: [200, 204, 404]
       loop: "{{ tailscale_prune_hostname_ids | default([]) }}"
       when: tailscale_prune_hostname_ids | default([]) | length > 0
+      delegate_to: localhost
+      become: false
       no_log: true
 
-  always:
-    - name: Remove staged device list JSON
-      ansible.builtin.file:
-        path: /tmp/homelab-tailscale-prune-devices.json
-        state: absent
+  rescue:
+    - name: Hostname tailnet prune failed — continuing with tailscale up
+      ansible.builtin.debug:
+        msg: >-
+          Tailscale hostname prune skipped or failed (OAuth/device API).
+          Continuing; tailscale up may still succeed if the hostname is free.

@@ -3,10 +3,23 @@
   command: cloud-init status --wait
   changed_when: false
   register: cloud_init_wait
-  # Ubuntu 24.04 returns rc=2 with stdout "status: done" when already finished.
+  failed_when: false
+
+- name: Require cloud-init finished (Contabo may report status error on bootcmd)
+  command: cloud-init status --long
+  changed_when: false
+  register: cloud_init_status
   failed_when: >-
-    cloud_init_wait.rc != 0
-    and 'status: done' not in (cloud_init_wait.stdout | default(''))
+    ('status: done' not in (cloud_init_status.stdout | default('')))
+    and ('error - done' not in (cloud_init_status.stdout | default('')))
+    and ('status: running' in (cloud_init_status.stdout | default('')))
+
+- name: Note cloud-init finished with vendor warnings
+  ansible.builtin.debug:
+    msg: >-
+      cloud-init wait rc={{ cloud_init_wait.rc | default('n/a') }};
+      extended={{ (cloud_init_status.stdout_lines | select('search', 'extended_status') | list | first) | default('n/a') }}
+  when: cloud_init_wait.rc | default(0) != 0
 
 - name: Install base packages
   apt:

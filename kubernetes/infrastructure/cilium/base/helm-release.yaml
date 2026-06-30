@@ -49,8 +49,31 @@ spec:
         clusterPoolIPv4PodCIDRList:
           - 10.42.0.0/16
     hubble:
-      enabled: false
+      enabled: true
       relay:
-        enabled: false
+        enabled: true
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 200m
+            memory: 128Mi
       ui:
-        enabled: false
+        enabled: true
+        frontend:
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+        backend:
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi

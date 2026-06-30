@@ -197,6 +197,7 @@ fix-tailscale-stale-remote:                               ## Reset stale Tailsca
 
 .PHONY: remote-cluster remote-k3s-server remote-k3s-bootstrap remote-k3s-bootstrap-full healthcheck
 .PHONY: proxmox-apply proxmox-cluster prune-tailscale-before-remote contabo-cluster home-lan-cluster
+.PHONY: bootstrap-remote-ssh
 
 prune-tailscale-before-remote:                             ## Remote cold start: prune stale tag:k8s* Tailscale devices
 ifeq ($(OS),Windows_NT)
@@ -221,6 +222,13 @@ remote-cluster: prune-tailscale-before-remote remote-k3s-server
 
 contabo-cluster:                                           ## Contabo VPS: make remote-cluster INVENTORY=contabo
 	@$(MAKE) remote-cluster INVENTORY=contabo
+
+bootstrap-remote-ssh:                                      ## Copy secrets/vm_ssh_pub_key to fresh VPS (password once)
+ifeq ($(OS),Windows_NT)
+	wsl -e bash -lc 'tr -d "\r" < /mnt/d/work/homelab/scripts/bootstrap-remote-ssh-key.sh | bash -s --'
+else
+	INVENTORY=$(INVENTORY) bash scripts/bootstrap-remote-ssh-key.sh
+endif
 
 home-lan-cluster:                                          ## Home LAN VM: make remote-cluster INVENTORY=home-lan
 	@$(MAKE) remote-cluster INVENTORY=home-lan

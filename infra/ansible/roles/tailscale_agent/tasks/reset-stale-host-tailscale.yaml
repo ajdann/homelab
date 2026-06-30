@@ -1,0 +1,29 @@
+---
+# Clear invalid local tailscaled state after the node was pruned from the tailnet.
+# tailscale logout often fails with "invalid key" when the device no longer exists server-side.
+
+- name: Try tailscale logout for pruned host identity
+  ansible.builtin.command: tailscale logout
+  register: tailscale_logout_stale
+  changed_when: tailscale_logout_stale.rc == 0
+  failed_when: false
+  when: >-
+    (tailscale_registration_probe.stdout | from_json).Self.ID | default('') | length > 0
+    or (tailscale_journal_pruned_probe.rc | default(1) == 0)
+
+- name: Restart tailscaled when logout failed (invalid key / pruned node)
+  ansible.builtin.systemd:
+    name: tailscaled
+    state: restarted
+  when:
+    - tailscale_logout_stale is defined
+    - not (tailscale_logout_stale.skipped | default(false))
+    - tailscale_logout_stale.rc | default(0) != 0
+
+- name: Mark host Tailscale up for forced re-registration
+  ansible.builtin.set_fact:
+    tailscale_up_force_reset: true
+  when:
+    - tailscale_logout_stale is defined
+    - not (tailscale_logout_stale.skipped | default(false))
+    - tailscale_logout_stale.rc | default(0) != 0

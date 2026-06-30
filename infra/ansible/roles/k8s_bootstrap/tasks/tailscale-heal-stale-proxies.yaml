@@ -72,17 +72,55 @@
       failed_when: false
       become: true
 
+    - name: Probe whether host can reach IdP OIDC discovery (pre-heal)
+      ansible.builtin.command:
+        argv:
+          - curl
+          - -sfS
+          - --max-time
+          - '15'
+          - 'https://{{ oidc_idp_host | default("dex") | trim }}.{{ env_vars.TAILSCALE_DOMAIN }}/.well-known/openid-configuration'
+          - -o
+          - /dev/null
+      register: tailscale_oidc_reach_precheck
+      changed_when: false
+      failed_when: false
+
     - name: Log Tailscale proxy heal decision
       ansible.builtin.debug:
         msg: >-
           Tailscale OIDC ingress:
           issuer_resolves={{ tailscale_oidc_host_resolve.rc == 0 }},
+          reachable={{ tailscale_oidc_reach_precheck.rc == 0 }},
           stale_proxy_logs={{ tailscale_proxy_stale_logs.rc != 0 }}.
 
     - name: Reset stale Tailscale operator and proxy state
       when:
-        - tailscale_oidc_host_resolve.rc != 0 or tailscale_proxy_stale_logs.rc != 0
+        - tailscale_oidc_host_resolve.rc != 0
+          or tailscale_oidc_reach_precheck.rc != 0
+          or tailscale_proxy_stale_logs.rc != 0
       block:
+        # MagicDNS may resolve the IdP hostname to an OFFLINE ghost device (base name held by a
+        # pruned/duplicate proxy: dex vs dex-1). Delete stale duplicates so the recycled proxy
+        # reclaims the base name. Runs on the controller (bash/curl/jq + secrets/.env).
+        - name: Prune stale duplicate Tailscale proxy devices (free base MagicDNS names)
+          ansible.builtin.command:
+            argv:
+              - bash
+              - "{{ playbook_dir }}/../../../scripts/tailscale-prune-devices.sh"
+              - --k8s-operator-duplicates
+              - --stale-minutes
+              - '2'
+              - --execute
+              - --yes
+          environment:
+            HOMELAB_ENV_FILE: "{{ local_env_file_path }}"
+          delegate_to: localhost
+          become: false
+          register: tailscale_heal_prune
+          changed_when: "'Deleted' in (tailscale_heal_prune.stdout | default(''))"
+          failed_when: false
+
         - name: Delete operator state secret
           kubernetes.core.k8s:
             api_version: v1
@@ -176,7 +214,7 @@
               - delete
               - -n
               - tailscale
-              - '{{ item | regex_replace("^pod/", "") }}'
+              - '{{ item }}'
               - --ignore-not-found
           loop: >-
             {{ tailscale_ts_proxy_pods.stdout_lines | default([])

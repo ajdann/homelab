@@ -43,6 +43,48 @@
     tailscale_prune_script_mode: all_with_tags
   when: (tailscale_ns_probe.resources | default([]) | length) == 0
 
+# Re-runs (namespace exists) skip the cold-start prune, so offline ghost devices accumulate as
+# tailscale-operator-1/-2, dex-1, etc. when operator/proxy state is reset. This conservative pass
+# runs on EVERY bootstrap and deletes ONLY stale (offline > N min) older duplicates per base name,
+# never the live newest device — so re-running bootstrap keeps the tailnet clean.
+- name: Stat Tailscale OAuth .env on controller (duplicate prune gate)
+  ansible.builtin.stat:
+    path: "{{ local_env_file_path }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: tailscale_dup_prune_env
+
+- name: Prune stale duplicate Tailscale operator/proxy devices (idempotent, every run)
+  ansible.builtin.command:
+    argv:
+      - bash
+      - "{{ playbook_dir }}/../../../scripts/tailscale-prune-devices.sh"
+      - --k8s-operator-duplicates
+      - --stale-minutes
+      - "{{ tailscale_prune_duplicate_stale_minutes | default(5) }}"
+      - --execute
+      - --yes
+  environment:
+    HOMELAB_ENV_FILE: "{{ local_env_file_path }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: tailscale_dup_prune
+  changed_when: "'Deleted ' in (tailscale_dup_prune.stdout | default(''))"
+  failed_when: false
+  when: tailscale_dup_prune_env.stat.exists | default(false)
+
+# Bootstrap prune deletes tag:k8s-operator devices, including the host registered in k8s-server.
+# Re-register immediately so MagicDNS works before Flux/OIDC (do not wait until end of play).
+- name: Re-register host Tailscale after tailnet prune (host uses tag:k8s-operator)
+  ansible.builtin.import_tasks: ../../tailscale_agent/tasks/ensure-online.yaml
+  vars:
+    tailscale_prune_stale_hostname: false
+  when:
+    - tailscale_agent_enable | default(true) | bool
+    - (tailscale_ns_probe.resources | default([]) | length) == 0
+
 - name: Tailscale configuration tasks
   ansible.builtin.import_tasks: tailscale.yaml
 

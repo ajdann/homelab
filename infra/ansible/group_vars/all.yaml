@@ -16,6 +16,15 @@ flux_components_path: '{{ playbook_dir }}/../../../kubernetes/clusters/homelab/f
 
 # Host Tailscale agent (k8s-server role): join tailnet on the node for MagicDNS / OIDC JWKS.
 tailscale_agent_enable: true
+# Used by tailscale_agent tasks included via import_tasks from k8s_bootstrap (role defaults are not loaded then).
+tailscale_hostname: '{{ inventory_hostname }}'
+tailscale_auth_key_file: "{{ playbook_dir }}/../../../secrets/.tailscale_auth_key_{{ inventory_hostname }}"
+tailscale_api_endpoint: https://api.tailscale.com/api/v2
+tailscale_tags:
+  - tag:k8s-operator
+tailscale_up_options: '--ssh'
+tailscale_prune_stale_hostname: true
+tailscale_prune_stale_hostname_minutes: 5
 
 # Unattended Ubuntu/Debian security updates (unattended_upgrades role).
 # Installs -security packages; leaves /var/run/reboot-required for Kured (auto_reboot: false).
