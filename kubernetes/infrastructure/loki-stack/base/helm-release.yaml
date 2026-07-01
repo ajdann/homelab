@@ -258,6 +258,14 @@ spec:
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-network
+            - name: homelab-blackbox
+              orgId: 1
+              folder: Monitoring
+              type: file
+              disableDeletion: true
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab-blackbox
 
       # Patched dashboards via ConfigMap (homelab provider). gnetId download sed breaks
       # modern dashboards that use datasource uid objects (e.g. ${ds_prometheus}).
@@ -266,6 +274,7 @@ spec:
         homelab-security: loki-stack-grafana-homelab-security-dashboard
         homelab-node: loki-stack-grafana-node-exporter-dashboard
         homelab-network: loki-stack-grafana-cilium-dashboard
+        homelab-blackbox: loki-stack-grafana-blackbox-dashboard
       dashboards:
         default:
           loki-stack:

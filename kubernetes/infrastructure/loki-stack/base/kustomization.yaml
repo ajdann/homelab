@@ -31,3 +31,8 @@ configMapGenerator:
       - hubble.json=dashboards/hubble.json
     options:
       disableNameSuffixHash: true
+  - name: loki-stack-grafana-blackbox-dashboard
+    files:
+      - blackbox-exporter.json=dashboards/blackbox-exporter.json
+    options:
+      disableNameSuffixHash: true
