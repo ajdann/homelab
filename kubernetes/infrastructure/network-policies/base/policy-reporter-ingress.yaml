@@ -20,3 +20,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: tailscale
+    # blackbox-exporter probes the UI (policy-reporter-ui:8080) for end-to-end latency monitoring.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: blackbox-exporter

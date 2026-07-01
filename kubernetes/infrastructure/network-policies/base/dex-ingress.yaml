@@ -38,3 +38,11 @@ spec:
         - ports:
             - port: "5556"
               protocol: TCP
+    # blackbox-exporter probes Dex OIDC discovery (5556) for end-to-end latency monitoring.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: blackbox-exporter
+      toPorts:
+        - ports:
+            - port: "5556"
+              protocol: TCP

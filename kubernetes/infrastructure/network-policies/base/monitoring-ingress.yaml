@@ -23,3 +23,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: falcosidekick
+    # blackbox-exporter probes Grafana (loki-stack-grafana:80) for end-to-end latency monitoring.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: blackbox-exporter

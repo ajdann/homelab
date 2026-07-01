@@ -66,16 +66,25 @@ spec:
 
     config:
       modules:
-        # http_2xx: follow redirects (Grafana/Dex bounce through OIDC login) and accept a
-        # final 2xx. Timeout 10s so a genuinely slow page is recorded, not cut off.
+        # http_internal: probes in-cluster Service endpoints over plain HTTP. This is the reliable
+        # signal that reflects backend/app latency + node CPU contention (independent of the
+        # Tailscale proxy, which only serves :443 in-cluster after a cert is provisioned). Accept
+        # redirects/401/403 since auth-fronted dashboards answer that way when unauthenticated.
+        http_internal:
+          prober: http
+          timeout: 10s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            valid_status_codes: [200, 204, 301, 302, 303, 307, 308, 401, 403]
+            follow_redirects: false
+            preferred_ip_protocol: ip4
+        # http_2xx: end-to-end HTTPS probe of the external Tailscale URLs (kept for optional future
+        # use; only succeeds for hosts whose ts proxy has provisioned a cert and serves :443).
         http_2xx:
           prober: http
           timeout: 10s
           http:
             valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
-            # Auth-fronted dashboards (Grafana/Headlamp/etc.) answer with redirects to the OIDC
-            # login or 401/403 until authenticated. For a reachability+latency monitor those still
-            # mean "the ingress + TLS + backend responded", so count them as up.
             valid_status_codes: [200, 204, 301, 302, 303, 307, 308, 401, 403]
             follow_redirects: false
             preferred_ip_protocol: ip4

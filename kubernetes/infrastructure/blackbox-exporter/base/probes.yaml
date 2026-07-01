@@ -14,20 +14,22 @@ metadata:
 spec:
   interval: 60s
   scrapeTimeout: 15s
-  module: http_2xx
+  module: http_internal
   prober:
     url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
     scheme: http
     path: /probe
   targets:
     staticConfig:
-      # Full external Tailscale URLs = true end-to-end user path (VPN proxy + TLS + app).
+      # In-cluster Service endpoints (HTTP). Reliable backend/app latency for every app; this is
+      # the layer node CPU contention shows up in. (External ts :443 is only served in-cluster
+      # after cert provisioning, so it is not a dependable probe target — see helm-release notes.)
       static:
-        - https://grafana.${DOMAIN}
-        - https://headlamp.${DOMAIN}
-        - https://hubble.${DOMAIN}
-        - https://policy-reporter.${DOMAIN}
-        - https://homepage.${DOMAIN}
-        - https://dex.${DOMAIN}
+        - http://loki-stack-grafana.monitoring.svc.cluster.local:80
+        - http://headlamp.headlamp.svc.cluster.local:80
+        - http://hubble-ui.kube-system.svc.cluster.local:80
+        - http://policy-reporter-ui.policy-reporter.svc.cluster.local:8080
+        - http://homepage.homepage.svc.cluster.local:80
+        - http://dex.dex.svc.cluster.local:5556/.well-known/openid-configuration
       labels:
-        probe_group: ingress-e2e
+        probe_group: ingress-internal
