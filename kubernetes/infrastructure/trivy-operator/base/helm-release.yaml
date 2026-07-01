@@ -45,6 +45,11 @@ spec:
     serviceMonitor:
       enabled: true
       interval: 120s
+      # kube-prometheus-stack selects ServiceMonitors with release=prometheus
+      # (serviceMonitorSelector matchLabels release=prometheus). Without this
+      # label Prometheus never scrapes trivy-operator and the dashboard is empty.
+      labels:
+        release: prometheus
     # Bumped memory 256Mi -> 512Mi (was OOMKilled) and cpu 200m -> 500m.
     resources:
       requests:
@@ -59,12 +64,15 @@ spec:
       cron: "0 3 * * *"
       reportType: summary
     trivyOperator:
-      # CIS/compliance first; enable vulnerabilityScanner later if needed.
+      # All scanners enabled so the Grafana "Trivy Operator" dashboard has data
+      # (vulnerabilities, config audit, RBAC, infra, secrets). Node headroom is
+      # ample (8 CPU / 24Gi, ~26% used); image-pull scan jobs are capped by
+      # scanJobsConcurrentLimit below.
       clusterComplianceEnabled: true
-      vulnerabilityScannerEnabled: false
-      configAuditScannerEnabled: false
-      rbacAssessmentScannerEnabled: false
-      infraAssessmentScannerEnabled: false
+      vulnerabilityScannerEnabled: true
+      configAuditScannerEnabled: true
+      rbacAssessmentScannerEnabled: true
+      infraAssessmentScannerEnabled: true
       sbomGenerationEnabled: false
       scanJobsConcurrentLimit: 2
       metricsFindingsEnabled: true
