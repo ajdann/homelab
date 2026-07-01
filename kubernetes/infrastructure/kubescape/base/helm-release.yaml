@@ -24,26 +24,36 @@ spec:
   postRenderers:
     - kustomize:
         patches:
-          - patch: |
-              apiVersion: apps/v1
+          # target-selector + JSON6902 (not bare strategic merge: Flux computes a [noNs] Id for
+          # merge patches and cannot match namespaced resources). node-agent is the sole container.
+          - target:
+              group: apps
+              version: v1
               kind: DaemonSet
-              metadata:
-                name: node-agent
-                namespace: kubescape
-              spec:
-                template:
-                  spec:
-                    containers:
-                      - name: node-agent
-                        livenessProbe:
-                          initialDelaySeconds: 90
-                          periodSeconds: 10
-                          timeoutSeconds: 5
-                          failureThreshold: 6
-                        readinessProbe:
-                          periodSeconds: 10
-                          timeoutSeconds: 5
-                          failureThreshold: 6
+              name: node-agent
+              namespace: kubescape
+            patch: |
+              - op: replace
+                path: /spec/template/spec/containers/0/livenessProbe/initialDelaySeconds
+                value: 90
+              - op: replace
+                path: /spec/template/spec/containers/0/livenessProbe/periodSeconds
+                value: 10
+              - op: replace
+                path: /spec/template/spec/containers/0/livenessProbe/timeoutSeconds
+                value: 5
+              - op: replace
+                path: /spec/template/spec/containers/0/livenessProbe/failureThreshold
+                value: 6
+              - op: replace
+                path: /spec/template/spec/containers/0/readinessProbe/periodSeconds
+                value: 10
+              - op: replace
+                path: /spec/template/spec/containers/0/readinessProbe/timeoutSeconds
+                value: 5
+              - op: replace
+                path: /spec/template/spec/containers/0/readinessProbe/failureThreshold
+                value: 6
   values:
     clusterName: homelab
     global:

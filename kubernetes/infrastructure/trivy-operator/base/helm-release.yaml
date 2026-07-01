@@ -23,22 +23,24 @@ spec:
   postRenderers:
     - kustomize:
         patches:
-          - patch: |
-              apiVersion: apps/v1
+          # target-selector + JSON6902 (bare strategic merge yields a [noNs] Id that cannot match
+          # the namespaced Deployment). trivy-operator is the sole container.
+          - target:
+              group: apps
+              version: v1
               kind: Deployment
-              metadata:
-                name: trivy-operator
-              spec:
-                template:
-                  spec:
-                    containers:
-                      - name: trivy-operator
-                        livenessProbe:
-                          timeoutSeconds: 5
-                          failureThreshold: 10
-                        readinessProbe:
-                          timeoutSeconds: 5
-                          failureThreshold: 6
+              name: trivy-operator
+              namespace: trivy-system
+            patch: |
+              - op: replace
+                path: /spec/template/spec/containers/0/livenessProbe/timeoutSeconds
+                value: 5
+              - op: replace
+                path: /spec/template/spec/containers/0/readinessProbe/timeoutSeconds
+                value: 5
+              - op: replace
+                path: /spec/template/spec/containers/0/readinessProbe/failureThreshold
+                value: 6
   values:
     serviceMonitor:
       enabled: true
