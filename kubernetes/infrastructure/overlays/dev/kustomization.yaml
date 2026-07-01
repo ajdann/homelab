@@ -39,7 +39,8 @@ resources:
 - ../../network-policies/overlays/dev
 
 # --- Network visibility ---
-# Otterize network-mapper: cross-namespace traffic map + CiliumNetworkPolicy generation (OSS, no cloud).
-- ../../otterize/overlays/dev
+# Otterize network-mapper: OSS has no in-cluster UI/Grafana dashboard (CLI/Cloud only) — disabled.
+# Re-enable if you adopt Otterize Cloud or just want CLI `otterize network-mapper visualize`.
+# - ../../otterize/overlays/dev
 # Cilium/Hubble metrics scraping (PodMonitors + ServiceMonitor) for Prometheus/Grafana.
 - ../../cilium-metrics/overlays/dev
