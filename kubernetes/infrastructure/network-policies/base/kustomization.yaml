@@ -5,3 +5,15 @@ kind: Kustomization
 # allow baseline are added in a later phase.
 resources:
   - dex-ingress.yaml
+  - headlamp-ingress.yaml
+  - homepage-ingress.yaml
+  - monitoring-ingress.yaml
+  - prometheus-ingress.yaml
+  - policy-reporter-ingress.yaml
+  - falco-ingress.yaml
+  - falcosidekick-ingress.yaml
+  - kubescape-ingress.yaml
+  - trivy-system-ingress.yaml
+  - kyverno-ingress.yaml
+  - kured-ingress.yaml
+  - reloader-ingress.yaml
