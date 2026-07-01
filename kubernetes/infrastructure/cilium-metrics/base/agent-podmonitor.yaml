@@ -20,3 +20,7 @@ spec:
       path: /metrics
       interval: 30s
       honorLabels: true
+      # Cilium dashboards filter on k8s_app="cilium"; inject it from the pod's k8s-app label.
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_k8s_app]
+          targetLabel: k8s_app

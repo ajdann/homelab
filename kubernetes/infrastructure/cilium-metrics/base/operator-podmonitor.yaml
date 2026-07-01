@@ -19,3 +19,7 @@ spec:
       path: /metrics
       interval: 30s
       honorLabels: true
+      # Cilium operator dashboard filters on io_cilium_app="operator"; inject from the pod label io.cilium/app.
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_io_cilium_app]
+          targetLabel: io_cilium_app
