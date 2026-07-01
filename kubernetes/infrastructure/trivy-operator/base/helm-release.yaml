@@ -18,17 +18,44 @@ spec:
         kind: HelmRepository
         name: trivy-operator
         namespace: trivy-system
+  # operator was OOMKilled (exit 137) at 256Mi -> 140+ CrashLoopBackOff restarts. Relax the
+  # liveness probe too so a slow (busy-node) /healthz doesn't compound restarts.
+  postRenderers:
+    - kustomize:
+        patches:
+          - patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: trivy-operator
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: trivy-operator
+                        livenessProbe:
+                          timeoutSeconds: 5
+                          failureThreshold: 10
+                        readinessProbe:
+                          timeoutSeconds: 5
+                          failureThreshold: 6
   values:
     serviceMonitor:
       enabled: true
       interval: 120s
+    # Bumped memory 256Mi -> 512Mi (was OOMKilled) and cpu 200m -> 500m.
     resources:
       requests:
-        cpu: 25m
-        memory: 64Mi
+        cpu: 50m
+        memory: 128Mi
       limits:
-        cpu: 200m
-        memory: 256Mi
+        cpu: 500m
+        memory: 512Mi
+    # Generate the cluster compliance report daily at 03:00 instead of every 6h (default
+    # "0 */6 * * *") to keep heavy scans off peak hours.
+    compliance:
+      cron: "0 3 * * *"
+      reportType: summary
     trivyOperator:
       # CIS/compliance first; enable vulnerabilityScanner later if needed.
       clusterComplianceEnabled: true

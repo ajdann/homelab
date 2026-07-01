@@ -1,0 +1,33 @@
+---
+# Probe CR consumed by kube-prometheus-stack (Prometheus probeSelector matchLabels release=prometheus,
+# probeNamespaceSelector {} = all namespaces). Each target becomes a synthetic scrape producing
+# probe_success, probe_duration_seconds, probe_http_duration_seconds{phase=resolve|connect|tls|processing|transfer},
+# and probe_ssl_earliest_cert_expiry. Compare phases to isolate VPN/TLS vs backend latency.
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: ingress-endpoints
+  namespace: blackbox-exporter
+  labels:
+    app.kubernetes.io/name: blackbox-exporter
+    release: prometheus
+spec:
+  interval: 60s
+  scrapeTimeout: 15s
+  module: http_2xx
+  prober:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  targets:
+    staticConfig:
+      # Full external Tailscale URLs = true end-to-end user path (VPN proxy + TLS + app).
+      static:
+        - https://grafana.${DOMAIN}
+        - https://headlamp.${DOMAIN}
+        - https://hubble.${DOMAIN}
+        - https://policy-reporter.${DOMAIN}
+        - https://homepage.${DOMAIN}
+        - https://dex.${DOMAIN}
+      labels:
+        probe_group: ingress-e2e

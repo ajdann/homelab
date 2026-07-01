@@ -1,0 +1,79 @@
+---
+# Blackbox exporter: synthetic HTTP probes of the Tailscale-fronted ingress hosts so we can
+# measure real end-to-end request latency (DNS + connect + TLS + first byte) per site. This is
+# the signal that distinguishes "VPN/TLS/proxy slow" from "backend/app slow". Probes reach the
+# external MagicDNS URLs because CoreDNS forwards ${DOMAIN} to the ts-dns nameserver
+# (infra/ansible/.../coredns-tailscale-magicdns.yaml).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: blackbox-exporter
+  namespace: blackbox-exporter
+spec:
+  interval: 5m
+  install:
+    timeout: 10m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 10m
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: prometheus-blackbox-exporter
+      version: '11.15.1'
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: blackbox-exporter
+      interval: 1h
+  values:
+    fullnameOverride: blackbox-exporter
+    replicas: 1
+
+    # ServiceMonitor for the exporter's own /metrics is unnecessary; Probe CRs drive scraping.
+    serviceMonitor:
+      enabled: false
+
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 50m
+        memory: 64Mi
+
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 1000
+      capabilities:
+        drop:
+          - ALL
+      seccompProfile:
+        type: RuntimeDefault
+
+    config:
+      modules:
+        # http_2xx: follow redirects (Grafana/Dex bounce through OIDC login) and accept a
+        # final 2xx. Timeout 10s so a genuinely slow page is recorded, not cut off.
+        http_2xx:
+          prober: http
+          timeout: 10s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            follow_redirects: true
+            preferred_ip_protocol: ip4
+            fail_if_ssl: false
+            fail_if_not_ssl: true

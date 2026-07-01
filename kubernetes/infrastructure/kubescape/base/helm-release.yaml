@@ -18,6 +18,31 @@ spec:
         kind: HelmRepository
         name: kubescape
         namespace: kubescape
+  # node-agent (eBPF runtime scanner) was CPU-starved (200m limit, 82% throttled) so its
+  # 1s /livez probe timed out -> liveness SIGTERM (exit 143) -> 600+ CrashLoopBackOff restarts,
+  # which itself burned CPU. Relax the probes so a busy node doesn't trigger false liveness kills.
+  postRenderers:
+    - kustomize:
+        patches:
+          - patch: |
+              apiVersion: apps/v1
+              kind: DaemonSet
+              metadata:
+                name: node-agent
+              spec:
+                template:
+                  spec:
+                    containers:
+                      - name: node-agent
+                        livenessProbe:
+                          initialDelaySeconds: 90
+                          periodSeconds: 10
+                          timeoutSeconds: 5
+                          failureThreshold: 6
+                        readinessProbe:
+                          periodSeconds: 10
+                          timeoutSeconds: 5
+                          failureThreshold: 6
   values:
     clusterName: homelab
     global:
@@ -65,11 +90,13 @@ spec:
     nodeAgent:
       resources:
         requests:
-          cpu: 25m
-          memory: 64Mi
-        limits:
-          cpu: 200m
+          cpu: 50m
           memory: 128Mi
+        # Bumped from 200m/128Mi: eBPF scanner needs CPU headroom to keep /livez responsive
+        # and avoid the throttle -> probe-timeout -> restart death spiral.
+        limits:
+          cpu: 500m
+          memory: 256Mi
     kubevuln:
       resources:
         requests:

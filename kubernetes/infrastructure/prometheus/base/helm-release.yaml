@@ -122,13 +122,14 @@ spec:
         - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
         - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
         - --collector.pressure
+      # CPU 50m -> 100m: node-exporter was ~72% throttled (scrape latency/gaps).
       resources:
         requests:
           memory: 64Mi
           cpu: 25m
         limits:
           memory: 128Mi
-          cpu: 50m
+          cpu: 100m
       prometheus:
         monitor:
           interval: 120s
@@ -164,13 +165,14 @@ spec:
           labels:
             app.kubernetes.io/name: prometheus
             headlamp-prometheus: "true"
+        # CPU 300m -> 400m: Prometheus was ~18% throttled at 120s scrape.
         resources:
           requests:
             memory: 384Mi
             cpu: 100m
           limits:
             memory: 768Mi
-            cpu: 300m
+            cpu: 400m
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000

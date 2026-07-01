@@ -106,10 +106,10 @@ spec:
           - ALL
         readOnlyRootFilesystem: true
 
-      # Resource limits (homelab low-resource)
+      # Resource limits (homelab low-resource). CPU 100m -> 200m: promtail was ~43% throttled.
       resources:
         limits:
-          cpu: 100m
+          cpu: 200m
           memory: 128Mi
         requests:
           cpu: 25m
@@ -145,10 +145,11 @@ spec:
           - ALL
         readOnlyRootFilesystem: false # Grafana needs write access for plugins
 
-      # Resource limits (homelab low-resource)
+      # Resource limits (homelab low-resource). CPU 300m -> 500m: Grafana is user-facing and
+      # was ~14% throttled; extra headroom cuts dashboard/page-load latency under contention.
       resources:
         limits:
-          cpu: 300m
+          cpu: 500m
           memory: 384Mi
         requests:
           cpu: 50m
