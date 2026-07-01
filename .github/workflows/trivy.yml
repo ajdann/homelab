@@ -1,9 +1,9 @@
 name: Trivy Vulnerability Scanner
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, dev]
   pull_request:
-    branches: [main, master]
+    branches: [main, master, dev]
 
 jobs:
   scan:
