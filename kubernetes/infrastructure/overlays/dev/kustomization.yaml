@@ -28,3 +28,6 @@ resources:
 
 # --- Monitoring ---
 - ../../loki-stack/overlays/dev
+# Hubble UI Ingress only (Cilium HelmRelease/pods live in the separate cilium Kustomization).
+# Placed here so the homelab Kustomization substitutes ${DOMAIN} and it persists across VM recreate.
+- ../../hubble/overlays/dev

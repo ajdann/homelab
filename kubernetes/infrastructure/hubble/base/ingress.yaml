@@ -1,5 +1,7 @@
 ---
-# Expose Hubble UI (Cilium network observability) via Tailscale and auto-register on Homepage.
+# Hubble UI (Cilium network observability). The Deployment/Service are created by the Cilium
+# HelmRelease in kube-system; this Ingress is reconciled by the homelab Kustomization so ${DOMAIN}
+# is substituted and it survives VM recreate (same pattern as Grafana/Headlamp).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

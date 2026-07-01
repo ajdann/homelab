@@ -19,8 +19,3 @@ spec:
       kind: HelmRelease
       name: cilium
       namespace: kube-system
-  # ${DOMAIN} in hubble-ui Ingress (Homepage href) resolves from the same ConfigMap as homelab.
-  postBuild:
-    substituteFrom:
-      - kind: ConfigMap
-        name: flux-substitutions
