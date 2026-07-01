@@ -1,0 +1,40 @@
+---
+# Pilot: default-deny ingress for the dex namespace, allowing only what actually talks to Dex.
+# Dex serves OIDC + /healthz on a single port (5556). Ingress-only: egress/DNS are unaffected.
+# Clients (verified via config + Hubble):
+#   - host / kube-apiserver / node: kubelet /healthz probes (Cilium allows host by default; kept explicit)
+#   - tailscale ns: ts-dex ingress proxy (browser login, apiserver JWKS, Headlamp token exchange over the tailnet)
+#   - monitoring ns: Grafana in-cluster token/userinfo (http://dex.dex.svc.cluster.local:5556)
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: dex-ingress
+  namespace: dex
+  labels:
+    app.kubernetes.io/name: dex
+spec:
+  description: Default-deny ingress for Dex; allow OIDC/healthz (5556) from host, Tailscale proxy, and Grafana.
+  endpointSelector: {}
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "5556"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tailscale
+      toPorts:
+        - ports:
+            - port: "5556"
+              protocol: TCP
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+      toPorts:
+        - ports:
+            - port: "5556"
+              protocol: TCP

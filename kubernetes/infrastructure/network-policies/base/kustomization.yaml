@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Central home for CiliumNetworkPolicy / CiliumClusterwideNetworkPolicy.
+# Rolled out namespace-by-namespace (ingress first). Egress lockdown + cluster-wide DNS
+# allow baseline are added in a later phase.
+resources:
+  - dex-ingress.yaml

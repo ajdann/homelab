@@ -31,3 +31,7 @@ resources:
 # Hubble UI Ingress only (Cilium HelmRelease/pods live in the separate cilium Kustomization).
 # Placed here so the homelab Kustomization substitutes ${DOMAIN} and it persists across VM recreate.
 - ../../hubble/overlays/dev
+
+# --- Network policies (Cilium) ---
+# Phased tightening: default-deny ingress per namespace (dex pilot first), egress later.
+- ../../network-policies/overlays/dev
