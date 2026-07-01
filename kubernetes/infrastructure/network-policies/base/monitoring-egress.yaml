@@ -45,3 +45,11 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # Grafana Tempo datasource (trace query).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tempo
+      toPorts:
+        - ports:
+            - port: "3200"
+              protocol: TCP

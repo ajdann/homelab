@@ -33,6 +33,10 @@ resources:
 # Hubble UI Ingress only (Cilium HelmRelease/pods live in the separate cilium Kustomization).
 # Placed here so the homelab Kustomization substitutes ${DOMAIN} and it persists across VM recreate.
 - ../../hubble/overlays/dev
+# Distributed tracing: Tempo (trace store) + Beyla (eBPF auto-instrumentation) -> per-request
+# flow + response times between services, viewable in Grafana Explore (Tempo datasource).
+- ../../tempo/overlays/dev
+- ../../beyla/overlays/dev
 
 # --- Network policies (Cilium) ---
 # Phased tightening: default-deny ingress per namespace (dex pilot first), egress later.

@@ -1,0 +1,66 @@
+---
+# Grafana Tempo (single-binary) — trace storage/query backend. Receives OTLP traces from Beyla,
+# stores them on a local PVC (homelab scale), and is queried by Grafana via the Tempo datasource.
+# Service graph / RED metrics come from Beyla -> Prometheus, so Tempo's metrics-generator is left
+# off to avoid a Prometheus remote-write receiver dependency.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tempo
+  namespace: tempo
+spec:
+  interval: 5m
+  install:
+    timeout: 10m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 10m
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: tempo
+      version: '1.24.4'
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+        namespace: tempo
+      interval: 1h
+  values:
+    fullnameOverride: tempo
+    tempo:
+      retention: 48h
+      # Enable OTLP ingest (Beyla exports OTLP gRPC on 4317).
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: 0.0.0.0:4317
+            http:
+              endpoint: 0.0.0.0:4318
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 300m
+          memory: 512Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        privileged: false
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+    persistence:
+      enabled: true
+      size: 5Gi
+    serviceMonitor:
+      enabled: true
+      additionalLabels:
+        release: prometheus

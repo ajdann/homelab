@@ -222,6 +222,22 @@ spec:
               jsonData:
                 implementation: prometheus
                 handleGrafanaManagedAlerts: false
+            # Tempo: distributed traces from Beyla (eBPF). Trace-to-logs links to Loki by pod/namespace.
+            - name: Tempo
+              uid: tempo
+              type: tempo
+              access: proxy
+              isDefault: false
+              url: http://tempo.tempo.svc.cluster.local:3200
+              jsonData:
+                tracesToLogsV2:
+                  datasourceUid: loki
+                  filterByTraceID: false
+                  filterBySpanID: false
+                nodeGraph:
+                  enabled: true
+                serviceMap:
+                  datasourceUid: prometheus
 
       # File provider for Helm-downloaded dashboards (init writes to this path on PVC).
       dashboardProviders:
