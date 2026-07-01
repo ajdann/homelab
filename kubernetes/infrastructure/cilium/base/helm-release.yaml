@@ -28,8 +28,18 @@ spec:
   values:
     # K3s keeps kube-proxy; Cilium handles CNI + NetworkPolicy only.
     kubeProxyReplacement: false
+    # Agent metrics endpoint (port 9962). ServiceMonitor is created separately
+    # (kubernetes/infrastructure/cilium-metrics) to avoid a CRD ordering deadlock on fresh clusters.
+    prometheus:
+      enabled: true
+      serviceMonitor:
+        enabled: false
     operator:
       replicas: 1
+      prometheus:
+        enabled: true
+        serviceMonitor:
+          enabled: false
       resources:
         requests:
           cpu: 50m
@@ -52,6 +62,17 @@ spec:
           - 10.42.0.0/16
     hubble:
       enabled: true
+      metrics:
+        enabled:
+          - dns
+          - drop
+          - tcp
+          - flow
+          - port-distribution
+          - icmp
+          - httpV2
+        serviceMonitor:
+          enabled: false
       relay:
         enabled: true
         resources:

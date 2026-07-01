@@ -24,3 +24,10 @@ configMapGenerator:
       - homelab-node-exporter-full.json=dashboards/node-exporter-full.json
     options:
       disableNameSuffixHash: true
+  - name: loki-stack-grafana-cilium-dashboard
+    files:
+      - cilium-agent.json=dashboards/cilium-agent.json
+      - cilium-operator.json=dashboards/cilium-operator.json
+      - hubble.json=dashboards/hubble.json
+    options:
+      disableNameSuffixHash: true

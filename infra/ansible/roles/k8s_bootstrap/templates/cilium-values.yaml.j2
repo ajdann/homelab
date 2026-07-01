@@ -1,7 +1,17 @@
 # Helm values for Cilium on K3s. Keep in sync with kubernetes/infrastructure/cilium/base/helm-release.yaml
 kubeProxyReplacement: false
+# Agent metrics endpoint (port 9962). ServiceMonitor is created separately by Flux
+# (kubernetes/infrastructure/cilium-metrics) — the ServiceMonitor CRD does not exist at bootstrap.
+prometheus:
+  enabled: true
+  serviceMonitor:
+    enabled: false
 operator:
   replicas: 1
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: false
   resources:
     requests:
       cpu: 50m
@@ -22,6 +32,17 @@ ipam:
       - 10.42.0.0/16
 hubble:
   enabled: true
+  metrics:
+    enabled:
+      - dns
+      - drop
+      - tcp
+      - flow
+      - port-distribution
+      - icmp
+      - httpV2
+    serviceMonitor:
+      enabled: false
   relay:
     enabled: true
     resources:
