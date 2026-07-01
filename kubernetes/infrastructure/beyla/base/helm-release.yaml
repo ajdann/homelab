@@ -30,10 +30,13 @@ spec:
   values:
     config:
       data:
+        # TEMP: debug to diagnose why no processes are being instrumented; revert to info once traces flow.
+        log_level: debug
         # Kubernetes metadata enrichment (service names, namespaces) for readable traces.
         attributes:
           kubernetes:
             enable: true
+            cluster_name: homelab
         # Low-cardinality route reporting.
         routes:
           unmatched: heuristic
