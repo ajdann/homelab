@@ -29,6 +29,7 @@ spec:
               kind: DaemonSet
               metadata:
                 name: node-agent
+                namespace: kubescape
               spec:
                 template:
                   spec:
