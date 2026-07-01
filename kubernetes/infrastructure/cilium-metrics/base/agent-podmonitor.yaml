@@ -1,0 +1,22 @@
+---
+# Scrape Cilium agent metrics (port 9962). Separate from the Cilium chart so the ServiceMonitor
+# CRD is not a dependency of the CNI install (avoids fresh-cluster ordering deadlock).
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: cilium-agent
+  namespace: kube-system
+  labels:
+    release: prometheus
+spec:
+  namespaceSelector:
+    matchNames:
+      - kube-system
+  selector:
+    matchLabels:
+      k8s-app: cilium
+  podMetricsEndpoints:
+    - port: prometheus
+      path: /metrics
+      interval: 30s
+      honorLabels: true
