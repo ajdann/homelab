@@ -36,3 +36,9 @@ configMapGenerator:
       - blackbox-exporter.json=dashboards/blackbox-exporter.json
     options:
       disableNameSuffixHash: true
+  - name: loki-stack-grafana-sre-dashboard
+    files:
+      - pod-health.json=dashboards/pod-health.json
+      - resource-saturation.json=dashboards/resource-saturation.json
+    options:
+      disableNameSuffixHash: true

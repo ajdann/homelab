@@ -188,8 +188,13 @@ spec:
         retention: 3d
         scrapeInterval: 120s
         evaluationInterval: 120s
+    # Enabled: the kube-prometheus default rules (KubePodCrashLooping, KubeContainerWaiting,
+    # CPUThrottlingHigh, Kube*Overcommit, node PSI, etc.) were firing into the void because there
+    # was no Alertmanager. With it enabled, Prometheus connects and the Alertmanager UI lists active
+    # alerts. Default route uses the 'null' receiver (no external notifications yet) — wire a real
+    # receiver (ntfy/Discord/Slack/email) later via alertmanagerSpec/config.
     alertmanager:
-      enabled: false
+      enabled: true
       alertmanagerSpec:
         resources:
           requests:

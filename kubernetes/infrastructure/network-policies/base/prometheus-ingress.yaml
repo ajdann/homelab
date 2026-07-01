@@ -17,3 +17,7 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
+    # Tailscale proxy fronts the Alertmanager UI ingress (alertmanager.${DOMAIN} -> alertmanager:9093).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tailscale

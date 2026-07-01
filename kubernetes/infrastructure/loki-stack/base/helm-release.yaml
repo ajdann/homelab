@@ -211,6 +211,17 @@ spec:
               access: proxy
               isDefault: false
               url: http://loki-stack:3100
+            # Alertmanager datasource: surfaces active Prometheus alerts in Grafana's Alerting UI
+            # (Alerting -> Active notifications), so crashloops/throttling/OOM are visible in Grafana.
+            - name: Alertmanager
+              uid: alertmanager
+              type: alertmanager
+              access: proxy
+              isDefault: false
+              url: http://prometheus-kube-prometheus-alertmanager.prometheus.svc.cluster.local:9093
+              jsonData:
+                implementation: prometheus
+                handleGrafanaManagedAlerts: false
 
       # File provider for Helm-downloaded dashboards (init writes to this path on PVC).
       dashboardProviders:
@@ -266,6 +277,14 @@ spec:
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-blackbox
+            - name: homelab-sre
+              orgId: 1
+              folder: Monitoring
+              type: file
+              disableDeletion: true
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab-sre
 
       # Patched dashboards via ConfigMap (homelab provider). gnetId download sed breaks
       # modern dashboards that use datasource uid objects (e.g. ${ds_prometheus}).
@@ -275,6 +294,7 @@ spec:
         homelab-node: loki-stack-grafana-node-exporter-dashboard
         homelab-network: loki-stack-grafana-cilium-dashboard
         homelab-blackbox: loki-stack-grafana-blackbox-dashboard
+        homelab-sre: loki-stack-grafana-sre-dashboard
       dashboards:
         default:
           loki-stack:
