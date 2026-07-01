@@ -30,8 +30,7 @@ spec:
   values:
     config:
       data:
-        # TEMP: debug to diagnose why no processes are being instrumented; revert to info once traces flow.
-        log_level: debug
+        log_level: info
         # Kubernetes metadata enrichment (service names, namespaces) for readable traces.
         attributes:
           kubernetes:
