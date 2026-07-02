@@ -27,6 +27,25 @@ spec:
         name: grafana
         namespace: beyla
       interval: 1h
+  # The chart forces hostNetwork=true (needed only for network-flow mode). For application tracing
+  # that hurts: Beyla runs in the host netns and instruments nothing. Force pod networking so it
+  # shares the app pods' netns view and uses cluster DNS to reach Tempo.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: apps
+              version: v1
+              kind: DaemonSet
+              name: beyla
+              namespace: beyla
+            patch: |
+              - op: replace
+                path: /spec/template/spec/hostNetwork
+                value: false
+              - op: replace
+                path: /spec/template/spec/dnsPolicy
+                value: ClusterFirst
   values:
     config:
       data:
