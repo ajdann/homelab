@@ -35,8 +35,12 @@ resources:
 - ../../hubble/overlays/dev
 # Distributed tracing: Tempo (trace store) stays ready for a working trace source.
 - ../../tempo/overlays/dev
-# Beyla (eBPF auto-instrumentation) — re-enabled with BPF debug for one more diagnosis pass.
-- ../../beyla/overlays/dev
+# Beyla (eBPF auto-instrumentation) PAUSED. Diagnosis: eBPF probes attach and fire (confirmed
+# sys_bind on gunicorn:80), but NO HTTP request/response payload is ever captured -> zero spans,
+# for real apps and a trivial httpbin control. Strong evidence of a Cilium sockmap/sockops eBPF
+# interaction that bypasses the tcp send/recv syscall path Beyla reads. Not fixable via Beyla
+# config; needs a Cilium datapath change or upstream Beyla/Cilium fix. Disabled to reclaim node CPU.
+# - ../../beyla/overlays/dev
 
 # --- Network policies (Cilium) ---
 # Phased tightening: default-deny ingress per namespace (dex pilot first), egress later.
