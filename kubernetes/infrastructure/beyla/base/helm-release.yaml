@@ -42,10 +42,13 @@ spec:
         # Low-cardinality route reporting.
         routes:
           unmatched: heuristic
-        # Instrument workloads in every namespace.
+        # Instrument workloads in every namespace. open_ports is what actually makes Beyla attach
+        # to listening server processes (k8s_namespace alone selects metadata but often doesn't
+        # trigger instrumentation of the server sockets).
         discovery:
           instrument:
             - k8s_namespace: ".*"
+              open_ports: "1-65535"
         # Export traces to Tempo over OTLP gRPC.
         otel_traces_export:
           endpoint: http://tempo.tempo.svc.cluster.local:4317
