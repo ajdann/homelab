@@ -33,8 +33,10 @@ resources:
 # Hubble UI Ingress only (Cilium HelmRelease/pods live in the separate cilium Kustomization).
 # Placed here so the homelab Kustomization substitutes ${DOMAIN} and it persists across VM recreate.
 - ../../hubble/overlays/dev
-# Distributed tracing: Tempo (trace store) stays ready for a working trace source.
-- ../../tempo/overlays/dev
+# Distributed tracing: Tempo (trace store) PAUSED — no trace source while Beyla is disabled, so it
+# was idle overhead on a constrained node. Manifests + Grafana Tempo datasource are kept; re-enable
+# this line (and Beyla or an OTel-SDK source) to restore tracing.
+# - ../../tempo/overlays/dev
 # Beyla (eBPF auto-instrumentation) PAUSED. Diagnosis: eBPF probes attach and fire (confirmed
 # sys_bind on gunicorn:80), but NO HTTP request/response payload is ever captured -> zero spans,
 # for real apps and a trivial httpbin control. Strong evidence of a Cilium sockmap/sockops eBPF
