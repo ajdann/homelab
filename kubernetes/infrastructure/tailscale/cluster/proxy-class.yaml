@@ -1,10 +1,34 @@
 ---
 # Cluster-scoped; lives outside namespace-transformed base (see cluster/kustomization.yaml).
-# Container resources in ProxyClass conflict with the operator's default pod-level
-# requests (1m/1Mi) and prevent StatefulSet creation. Exempt tailscale namespace
-# from require-resource-limits until upstream supports pod-level overrides.
+# Default ProxyClass for all operator proxies (operator proxyConfig.defaultProxyClass: homelab).
+#
+# WHY resources are set here (2026-07-02): the Tailscale ingress proxies run userspace WireGuard
+# (TS_USERSPACE=true) with the operator's default 1m CPU / 1Mi request. Userspace WG is CPU-bound
+# and, starved at a 1m floor, its throughput collapses on larger transfers (observed: 151 kB CSS
+# in ~20s, and HTTP/2 head-of-line blocking stalling tiny assets for minutes). Giving the proxy a
+# real request + burst limit restores throughput. (The earlier "resources conflict" note referred
+# to an older operator; 1.90.9 exposes spec.statefulSet.pod.tailscaleContainer.resources.)
 apiVersion: tailscale.com/v1alpha1
 kind: ProxyClass
 metadata:
   name: homelab
-spec: {}
+spec:
+  # Serve Tailscale proxy metrics on <pod-ip>:9002 and auto-create a Prometheus ServiceMonitor
+  # (labelled release=prometheus so kube-prometheus-stack scrapes it). Gives standing visibility
+  # into the VPN layer: per-proxy throughput, dropped packets, connection type.
+  metrics:
+    enable: true
+    serviceMonitor:
+      enable: true
+      labels:
+        release: prometheus
+  statefulSet:
+    pod:
+      tailscaleContainer:
+        resources:
+          requests:
+            cpu: 100m
+            memory: 64Mi
+          limits:
+            cpu: '1'
+            memory: 256Mi
