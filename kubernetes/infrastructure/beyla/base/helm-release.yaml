@@ -47,9 +47,14 @@ spec:
                 path: /spec/template/spec/dnsPolicy
                 value: ClusterFirst
   values:
+    # DIAGNOSTIC: BPF-level debug to see probe attach attempts/failures.
+    env:
+      BEYLA_BPF_DEBUG: "true"
     config:
       data:
-        log_level: info
+        log_level: debug
+        # Print every captured span to stdout (empty under traffic == capture failing).
+        trace_printer: text
         # Kubernetes metadata enrichment (service names, namespaces) for readable traces.
         attributes:
           kubernetes:

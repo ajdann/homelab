@@ -35,11 +35,8 @@ resources:
 - ../../hubble/overlays/dev
 # Distributed tracing: Tempo (trace store) stays ready for a working trace source.
 - ../../tempo/overlays/dev
-# Beyla (eBPF auto-instrumentation) PAUSED: on this host (kernel 6.8, eBPF loads, RBAC/DNS/Tempo all
-# verified) Beyla attaches to no processes and captures zero spans across every config tried
-# (k8s_namespace + open_ports discovery, hostNetwork on/off, debug + trace_printer). Needs escalated
-# eBPF-internals debugging or an alternative (OTel SDK per-app). Disabled to reclaim node CPU.
-# - ../../beyla/overlays/dev
+# Beyla (eBPF auto-instrumentation) — re-enabled with BPF debug for one more diagnosis pass.
+- ../../beyla/overlays/dev
 
 # --- Network policies (Cilium) ---
 # Phased tightening: default-deny ingress per namespace (dex pilot first), egress later.
