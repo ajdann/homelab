@@ -3,6 +3,20 @@
 # services with NO app code changes and NO data-path proxy, and exports OTLP traces to Tempo.
 # This is what answers "track requests + response times + flow between apps". Runs privileged +
 # hostPID (mandatory for eBPF); Kyverno privileged policy is Audit-only so this is reported, not blocked.
+#
+# ┌─────────────────────────────────────────────────────────────────────────────────────────────┐
+# │ KNOWN ISSUE (2026-07-02) — DISABLED, DO NOT ASSUME IT WORKS ON THIS HOST                       │
+# │ Beyla can't capture HTTP spans on this host — its eBPF fires (sys_bind seen) but the HTTP      │
+# │ payload is bypassed, strong evidence of a Cilium sockmap/eBPF conflict, not a config error.   │
+# │                                                                                               │
+# │ Verified good and ruled out: kernel 6.8/Ubuntu 24.04, eBPF programs load, RBAC, DNS           │
+# │ (ClusterFirstWithHostNet), Tempo OTLP :4317 reachable, "Application Observability mode".      │
+# │ Tried with no effect: discovery k8s_namespace ".*", open_ports "1-65535", hostNetwork on/off, │
+# │ debug + trace_printer. BEYLA_BPF_DEBUG showed only the sys_bind kprobe firing (gunicorn:80)   │
+# │ and ZERO request/response events, for real apps AND a trivial httpbin control -> 0 spans.     │
+# │ Fix requires a Cilium datapath change (cluster-wide, risky) or an upstream Beyla/Cilium fix,  │
+# │ NOT more Beyla config. Alternative for tracing: OTel SDK per-app -> the (also paused) Tempo.  │
+# └─────────────────────────────────────────────────────────────────────────────────────────────┘
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
