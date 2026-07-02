@@ -2,33 +2,25 @@
 # Cluster-scoped; lives outside namespace-transformed base (see cluster/kustomization.yaml).
 # Default ProxyClass for all operator proxies (operator proxyConfig.defaultProxyClass: homelab).
 #
-# WHY resources are set here (2026-07-02): the Tailscale ingress proxies run userspace WireGuard
-# (TS_USERSPACE=true) with the operator's default 1m CPU / 1Mi request. Userspace WG is CPU-bound
-# and, starved at a 1m floor, its throughput collapses on larger transfers (observed: 151 kB CSS
-# in ~20s, and HTTP/2 head-of-line blocking stalling tiny assets for minutes). Giving the proxy a
-# real request + burst limit restores throughput. (The earlier "resources conflict" note referred
-# to an older operator; 1.90.9 exposes spec.statefulSet.pod.tailscaleContainer.resources.)
+# DO NOT set spec.statefulSet.pod.tailscaleContainer.resources here: on operator 1.90.9 the operator
+# hardcodes a POD-LEVEL request of 1m/1Mi and does NOT raise it to match container requests, so any
+# container request > 1m/1Mi makes every proxy StatefulSet invalid ("pod-level requests must be >=
+# aggregate container requests") and the operator can't reconcile the proxies. Confirmed 2026-07-02.
+# The userspace-WireGuard ingress proxies (TS_USERSPACE=true) are therefore throughput-limited and
+# NOT tunable via resources on this version — a real throughput fix needs kernel-mode proxies or a
+# different ingress architecture (single shared ingress behind one Tailscale node), not ProxyClass.
 apiVersion: tailscale.com/v1alpha1
 kind: ProxyClass
 metadata:
   name: homelab
 spec:
-  # Serve Tailscale proxy metrics on <pod-ip>:9002 and auto-create a Prometheus ServiceMonitor
-  # (labelled release=prometheus so kube-prometheus-stack scrapes it). Gives standing visibility
-  # into the VPN layer: per-proxy throughput, dropped packets, connection type.
+  # Serve Tailscale proxy metrics on <pod-ip>:9002 + auto-create a Prometheus ServiceMonitor
+  # (labelled release=prometheus so kube-prometheus-stack scrapes it) for standing VPN-layer
+  # visibility (throughput, dropped packets). NOTE: metrics are silently unsupported for the two
+  # cluster-traffic ingress proxies (dex, headlamp — they use experimental-forward-cluster-traffic).
   metrics:
     enable: true
     serviceMonitor:
       enable: true
       labels:
         release: prometheus
-  statefulSet:
-    pod:
-      tailscaleContainer:
-        resources:
-          requests:
-            cpu: 100m
-            memory: 64Mi
-          limits:
-            cpu: '1'
-            memory: 256Mi
