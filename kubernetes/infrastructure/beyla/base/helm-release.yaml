@@ -31,6 +31,9 @@ spec:
     config:
       data:
         log_level: info
+        # TEMP DIAGNOSTIC: print every captured trace to stdout. If nothing prints under traffic,
+        # the eBPF tracer isn't capturing (vs an export problem). Remove once traces flow to Tempo.
+        trace_printer: text
         # Kubernetes metadata enrichment (service names, namespaces) for readable traces.
         attributes:
           kubernetes:
