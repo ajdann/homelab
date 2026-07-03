@@ -27,6 +27,25 @@
   failed_when: gwapi_crds.rc != 0
   become: true
 
+# Prometheus-operator CRDs before Flux reconciles the homelab Kustomization (see var comment).
+# server-side apply: the CRDs exceed the client-side last-applied annotation size limit.
+- name: Install Prometheus-operator CRDs (before homelab Kustomization / kube-prometheus-stack)
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - apply
+      - --server-side
+      - --force-conflicts
+      - -f
+      - '{{ k3s_prometheus_operator_crds_url }}'
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: prom_crds
+  changed_when: "'serverside-applied' in prom_crds.stdout or 'created' in prom_crds.stdout or 'configured' in prom_crds.stdout"
+  failed_when: prom_crds.rc != 0
+  become: true
+
 - name: Add Cilium Helm repository
   ansible.builtin.command:
     argv:
