@@ -5,10 +5,13 @@ metadata:
   name: monitoring-ingress
   namespace: monitoring
 spec:
-  description: Default-deny ingress; allow control-plane, intra-ns, Prometheus, Tailscale (Grafana), and Falcosidekick (Loki push).
+  description: Default-deny ingress; allow control-plane, Cilium Gateway (Grafana), intra-ns, Prometheus, Tailscale, and Falcosidekick (Loki push).
   endpointSelector: {}
   ingress:
     - fromEntities:
+        # 'ingress' = Cilium Gateway API / Ingress (Envoy) proxy identity — Grafana is fronted by
+        # the Cilium Gateway (kubernetes/infrastructure/gateway) behind the node kernel tailscale serve.
+        - ingress
         - host
         - remote-node
         - kube-apiserver
