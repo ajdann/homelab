@@ -17,6 +17,10 @@ k3s_cilium_enable: true
 k3s_extra_install_args:
   - '--flannel-backend=none'
   - '--disable-network-policy'
+  # Cilium takes over Service load-balancing (kubeProxyReplacement=true), so K3s must not run
+  # kube-proxy. NOTE: this is applied at install time (install.yaml is guarded by `creates:`),
+  # so an already-installed node needs config.yaml + k3s restart or a reinstall to pick it up.
+  - '--disable-kube-proxy'
 k3s_cilium_chart_version: '1.17.4'
 k3s_cilium_helm_wait_timeout: 600s
 
