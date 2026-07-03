@@ -5,7 +5,10 @@ resources:
 - namespace.yaml
 - helm-repository.yaml
 - helm-release.yaml
-- ingress.yaml
+# Grafana now served via the Cilium Gateway (kubernetes/infrastructure/gateway) behind the node's
+# kernel tailscale serve. The userspace operator Ingress is disabled here (reversible: uncomment to
+# switch back to the per-service Tailscale proxy).
+# - ingress.yaml
 configMapGenerator:
   - name: loki-stack-grafana-homelab-dashboard
     files:
