@@ -48,8 +48,13 @@ spec:
     # >1023 (8080) so no NET_BIND_SERVICE needed. Node `tailscale serve` fronts it on :443.
     gatewayAPI:
       enabled: true
+      # hostNetwork DISABLED: host-netns envoy could not reach a co-located backend pod (egress
+      # caught by the proxy fwmark 0x200 -> table 2004/lo rule; cilium#33243 datapath bug, not fixed
+      # by hostLegacyRouting/endpointRoutes/bpf.masquerade on 1.17.4/tunnel). As a normal pod, envoy
+      # reaches backends via standard pod-to-pod. The Gateway gets a Service; node `tailscale serve`
+      # targets its address instead of 127.0.0.1:8080.
       hostNetwork:
-        enabled: true
+        enabled: false
     envoy:
       enabled: true
     # Agent metrics endpoint (port 9962). ServiceMonitor is created separately
