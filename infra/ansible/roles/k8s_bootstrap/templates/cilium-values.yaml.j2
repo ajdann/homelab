@@ -10,6 +10,8 @@ k8sServicePort: 6443
 # needed on 1.17.4. Keep in sync with kubernetes/infrastructure/cilium/base/helm-release.yaml.
 bpf:
   hostLegacyRouting: true
+  # eBPF masquerade — known-working co-located Gateway config pairs this with hostLegacyRouting.
+  masquerade: true
 # Per-endpoint routes — other half of the co-located Gateway-envoy -> backend-pod fix (cilium#33243).
 endpointRoutes:
   enabled: true

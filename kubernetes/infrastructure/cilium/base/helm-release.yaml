@@ -37,6 +37,9 @@ spec:
     # still needed on 1.17.4. Routes host-netns proxy traffic via the kernel stack.
     bpf:
       hostLegacyRouting: true
+      # eBPF masquerade (vs iptables) — the known-working co-located Gateway config pairs
+      # bpf.masquerade with hostLegacyRouting (cilium#20942/#30510).
+      masquerade: true
     # Per-endpoint routes in the host routing table — the other half of the co-located
     # Gateway-envoy -> backend-pod fix (cilium#33243 recommends hostLegacyRouting + endpointRoutes).
     endpointRoutes:
