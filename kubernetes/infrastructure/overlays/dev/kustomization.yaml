@@ -44,6 +44,9 @@ resources:
 # config; needs a Cilium datapath change or upstream Beyla/Cilium fix. Disabled to reclaim node CPU.
 # - ../../beyla/overlays/dev
 
+# --- Ingress: Cilium Gateway API (single entrypoint behind node kernel tailscale serve) ---
+- ../../gateway/overlays/dev
+
 # --- Network policies (Cilium) ---
 # Phased tightening: default-deny ingress per namespace (dex pilot first), egress later.
 - ../../network-policies/overlays/dev

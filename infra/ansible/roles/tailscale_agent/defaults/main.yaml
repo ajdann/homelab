@@ -26,6 +26,12 @@ tailscale_hostname: '{{ inventory_hostname }}'
 tailscale_prune_stale_hostname: true
 tailscale_prune_stale_hostname_minutes: 5
 
+# Kernel ingress via `tailscale serve` -> Cilium Gateway host-network listener (see
+# kubernetes/infrastructure/gateway + cilium gatewayAPI.hostNetwork). Fronts services fast on the
+# node's tailnet name (:443, valid cert), replacing per-service userspace operator proxies.
+tailscale_serve_gateway: true
+tailscale_serve_gateway_target: 'http://127.0.0.1:8080'
+
 tailscale_accept_routes: false
 
 tailscale_advertise_routes: false

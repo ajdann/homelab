@@ -2,6 +2,9 @@
 # Cilium replaces Flannel + K3s built-in NetworkPolicy controller.
 flannel-backend: "none"
 disable-network-policy: true
+# Cilium takes over Service load-balancing (kubeProxyReplacement=true), so K3s must NOT run
+# kube-proxy. Cilium reaches the API via k8sServiceHost/k8sServicePort (see cilium values).
+disable-kube-proxy: true
 {% if k3s_apiserver_oidc_wanted | default(false) | bool %}
 kube-apiserver-arg:
   - "oidc-issuer-url={{ k3s_apiserver_oidc_issuer_effective | regex_replace('/$', '') }}"

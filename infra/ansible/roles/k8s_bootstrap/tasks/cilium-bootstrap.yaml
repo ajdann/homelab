@@ -9,6 +9,24 @@
     mode: '0644'
   become: true
 
+# Gateway API CRDs must exist before Cilium's Gateway API controller starts (gatewayAPI.enabled).
+# Standard channel = GatewayClass/Gateway/HTTPRoute/GRPCRoute/ReferenceGrant (no TLSRoute needed;
+# TLS is terminated by the node's `tailscale serve`). Version must match Cilium 1.17 (Gateway API v1.2).
+- name: Install Gateway API CRDs (before Cilium Gateway API)
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - apply
+      - -f
+      - '{{ k3s_gateway_api_crds_url }}'
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: gwapi_crds
+  changed_when: "'created' in gwapi_crds.stdout or 'configured' in gwapi_crds.stdout"
+  failed_when: gwapi_crds.rc != 0
+  become: true
+
 - name: Add Cilium Helm repository
   ansible.builtin.command:
     argv:
