@@ -37,6 +37,10 @@ spec:
     # still needed on 1.17.4. Routes host-netns proxy traffic via the kernel stack.
     bpf:
       hostLegacyRouting: true
+    # Per-endpoint routes in the host routing table — the other half of the co-located
+    # Gateway-envoy -> backend-pod fix (cilium#33243 recommends hostLegacyRouting + endpointRoutes).
+    endpointRoutes:
+      enabled: true
     # Gateway API (Envoy L7) exposed on the host network; the Gateway resource binds a host port
     # >1023 (8080) so no NET_BIND_SERVICE needed. Node `tailscale serve` fronts it on :443.
     gatewayAPI:
