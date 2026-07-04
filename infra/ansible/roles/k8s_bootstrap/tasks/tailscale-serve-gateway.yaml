@@ -30,14 +30,24 @@
     - eg_proxy_svc.resources | default([]) | length > 0
     - eg_proxy_svc.resources[0].spec.ports[0].nodePort is defined
 
-- name: Configure node tailscale serve -> Envoy Gateway NodePort
+- name: Reset any prior tailscale serve config
+  ansible.builtin.command:
+    argv: [tailscale, serve, reset]
+  changed_when: false
+  failed_when: false
+  become: true
+  when: eg_gateway_nodeport is defined
+
+# TCP passthrough: the Envoy Gateway HTTPS listener terminates TLS with the *.home.lab cert, so the
+# node forwards raw TCP on :443 (tailnet) to the EG HTTPS NodePort. Browser trusts the local CA.
+- name: Configure node tailscale serve (TCP passthrough) -> Envoy Gateway HTTPS NodePort
   ansible.builtin.command:
     argv:
       - tailscale
       - serve
       - --bg
-      - --https=443
-      - 'http://127.0.0.1:{{ eg_gateway_nodeport }}'
+      - --tcp=443
+      - 'tcp://127.0.0.1:{{ eg_gateway_nodeport }}'
   register: ts_serve_eg
   changed_when: "'started' in (ts_serve_eg.stdout | lower) or 'available' in (ts_serve_eg.stdout | lower)"
   failed_when: ts_serve_eg.rc != 0
