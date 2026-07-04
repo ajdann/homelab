@@ -44,7 +44,9 @@ resources:
 # config; needs a Cilium datapath change or upstream Beyla/Cilium fix. Disabled to reclaim node CPU.
 # - ../../beyla/overlays/dev
 
-# --- Ingress: Cilium Gateway API (single entrypoint behind node kernel tailscale serve) ---
+# --- Ingress: Envoy Gateway (pod-based Gateway API) behind node kernel tailscale serve ---
+# Cilium Gateway API was abandoned (co-located envoy->backend bug; docs/cilium-gateway-api-findings.md).
+- ../../envoy-gateway/overlays/dev
 - ../../gateway/overlays/dev
 
 # --- Network policies (Cilium) ---

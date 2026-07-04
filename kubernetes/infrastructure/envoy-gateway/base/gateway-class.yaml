@@ -1,0 +1,12 @@
+---
+# GatewayClass for Envoy Gateway. The Gateway (kubernetes/infrastructure/gateway) references this.
+# NOTE: proxy Service customization (NodePort pinning via an EnvoyProxy resource + GatewayClass
+# parametersRef) is added in a follow-up once the Envoy Gateway CRDs exist (they ship with the Helm
+# chart, so an EnvoyProxy CR can't live in the same kustomization as the HelmRelease). Until then the
+# proxy uses the default Service; the node `tailscale serve` targets it.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: eg
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller

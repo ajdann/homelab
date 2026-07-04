@@ -1,15 +1,15 @@
 ---
-# Single cluster entrypoint (Cilium Gateway API, Envoy). hostNetwork mode (set in the Cilium
-# HelmRelease) binds this listener directly on the node at spec.listeners.port. The node's
-# `tailscale serve` terminates TLS on :443 and forwards to this HTTP listener on :8080.
-# Port is >1023 so Envoy needs no NET_BIND_SERVICE. HTTPRoutes attach from any namespace.
+# Single cluster entrypoint via Envoy Gateway (gatewayClassName: eg). Envoy Gateway provisions an
+# Envoy proxy Deployment + NodePort Service (see envoy-gateway EnvoyProxy homelab-proxy, nodePort
+# 30080) for this Gateway. The node's kernel `tailscale serve` terminates TLS on :443 and forwards
+# to that NodePort. HTTPRoutes attach from any namespace.
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
   name: homelab
   namespace: gateway
 spec:
-  gatewayClassName: cilium
+  gatewayClassName: eg
   listeners:
     - name: http
       protocol: HTTP
