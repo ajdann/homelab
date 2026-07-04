@@ -44,6 +44,9 @@ resources:
 # config; needs a Cilium datapath change or upstream Beyla/Cilium fix. Disabled to reclaim node CPU.
 # - ../../beyla/overlays/dev
 
+# --- TLS: cert-manager (local CA for *.home.lab wildcard cert used by the Gateway HTTPS listener) ---
+- ../../cert-manager/overlays/dev
+
 # --- Ingress: Envoy Gateway (pod-based Gateway API) behind node kernel tailscale serve ---
 # Cilium Gateway API was abandoned (co-located envoy->backend bug; docs/cilium-gateway-api-findings.md).
 - ../../envoy-gateway/overlays/dev
