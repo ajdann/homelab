@@ -37,11 +37,11 @@ k8s_bootstrap_tailscale_oidc_precheck_delay: 10
 
 # Cilium (aligned with kubernetes/infrastructure/cilium/base/helm-release.yaml)
 k3s_cilium_enable: true
-k3s_cilium_chart_version: '1.17.4'
+k3s_cilium_chart_version: '1.19.5'
 k3s_cilium_helm_wait_timeout: 600s
-# Gateway API CRDs (standard channel). Cilium 1.17 supports Gateway API v1.2.x — keep in sync
+# Gateway API CRDs (standard channel). Cilium 1.19 requires Gateway API v1.4.x — keep in sync
 # with the chart version above. Installed before the Cilium Helm release (gatewayAPI.enabled).
-k3s_gateway_api_crds_url: 'https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.2.1/standard-install.yaml'
+k3s_gateway_api_crds_url: 'https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.4.1/standard-install.yaml'
 
 # Prometheus-operator CRDs (PodMonitor/ServiceMonitor/Prometheus/Alertmanager/...). Installed at
 # bootstrap to break a Flux CRD-ordering deadlock: cilium-metrics/blackbox/node-exporter create

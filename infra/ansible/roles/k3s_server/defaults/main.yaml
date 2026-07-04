@@ -21,7 +21,7 @@ k3s_extra_install_args:
   # kube-proxy. NOTE: this is applied at install time (install.yaml is guarded by `creates:`),
   # so an already-installed node needs config.yaml + k3s restart or a reinstall to pick it up.
   - '--disable-kube-proxy'
-k3s_cilium_chart_version: '1.17.4'
+k3s_cilium_chart_version: '1.19.5'
 k3s_cilium_helm_wait_timeout: 600s
 
 # Cluster configuration
