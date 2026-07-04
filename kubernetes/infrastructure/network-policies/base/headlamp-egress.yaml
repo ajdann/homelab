@@ -20,6 +20,11 @@ spec:
               protocol: TCP
     - toEntities:
         - kube-apiserver
+    # OIDC discovery/token exchange to Dex via the Envoy Gateway: dex.${DOMAIN} now resolves in-cluster
+    # to the EG proxy (was a public tailnet IP under world:443 before the home.lab migration).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
     - toEndpoints:
         - {}
     - toEntities:

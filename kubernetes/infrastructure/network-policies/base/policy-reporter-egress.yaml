@@ -20,5 +20,9 @@ spec:
               protocol: TCP
     - toEntities:
         - kube-apiserver
+    # OIDC discovery/token exchange to Dex via the Envoy Gateway (dex.${DOMAIN} -> EG proxy in-cluster).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
     - toEndpoints:
         - {}
