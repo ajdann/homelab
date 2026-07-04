@@ -21,3 +21,7 @@
 - name: Verify K3s installation
   ansible.builtin.import_tasks: verify.yaml
   tags: ['k3s', 'k3s-verify']
+
+- name: Patch packaged metrics-server for hostNetwork (Cilium/VPS kubelet reachability)
+  ansible.builtin.import_tasks: metrics-server-hostnetwork.yaml
+  tags: ['k3s', 'metrics-server']
