@@ -60,10 +60,11 @@ spec:
       openIDConnect:
         enabled: true
         callbackUrl: https://policy-reporter.${DOMAIN}/callback
-        discoveryUrl: https://pocket-id.${DOMAIN}/.well-known/openid-configuration
+        # OIDC via Dex (Pocket-ID retired). Client policyReporterHomelabK8s in the Dex config
+        # (kubernetes/apps/dex/overlays/dev/dex-config.secret) — secret must match here.
+        discoveryUrl: https://dex.${DOMAIN}/.well-known/openid-configuration
         clientId: policyReporterHomelabK8s
-        # Dev-only; rotate after creating the Pocket ID OIDC client (see kubernetes/apps/pocket-id/README.md).
-        clientSecret: pR3sT8uV2wX6yZ0aB4cD7eF1gH5jK9lM2nO6pQ1rS5tU9vW3xY7zA1bC5d
+        clientSecret: pRdX7kL2mQ9vN4wZ8cH1fJ6sT0bY5eA3iU7oM2qW9xR4vD6yG1tK5hP8jL0nC3
         scopes:
           - openid
           - profile

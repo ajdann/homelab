@@ -1,8 +1,9 @@
 ---
-# Single cluster entrypoint via Envoy Gateway (gatewayClassName: eg). Envoy Gateway provisions an
-# Envoy proxy Deployment + NodePort Service (see envoy-gateway EnvoyProxy homelab-proxy, nodePort
-# 30080) for this Gateway. The node's kernel `tailscale serve` terminates TLS on :443 and forwards
-# to that NodePort. HTTPRoutes attach from any namespace.
+# Single cluster entrypoint via Envoy Gateway (gatewayClassName: eg). SUBDOMAIN routing: each app is
+# a subdomain (grafana.${DOMAIN}, headlamp.${DOMAIN}, ...) so every app serves at ROOT — no sub-path
+# rewrite/base-path/OIDC-callback pain. HTTPRoutes carry their own hostname (must be under the
+# wildcard). Envoy Gateway provisions an Envoy proxy Deployment + Service for this Gateway; the node
+# forwards to it. DNS/TLS/entry for the subdomains are handled separately (deferred).
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -14,6 +15,7 @@ spec:
     - name: http
       protocol: HTTP
       port: 8080
+      hostname: '*.${DOMAIN}'
       allowedRoutes:
         namespaces:
           from: All

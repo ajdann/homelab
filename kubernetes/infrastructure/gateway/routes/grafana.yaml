@@ -1,7 +1,5 @@
 ---
-# HTTPRoute lives in the backend's namespace (monitoring) so no ReferenceGrant is needed; it
-# attaches to the shared Gateway in the gateway namespace. Prefix is KEPT (no URLRewrite) because
-# Grafana is configured for a sub-path (grafana.ini serve_from_sub_path + root_url .../grafana).
+# Grafana at grafana.${DOMAIN} (root). Subdomain routing -> Grafana serves at root (no sub-path).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -11,11 +9,9 @@ spec:
   parentRefs:
     - name: homelab
       namespace: gateway
+  hostnames:
+    - grafana.${DOMAIN}
   rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /grafana
-      backendRefs:
+    - backendRefs:
         - name: loki-stack-grafana
           port: 80

@@ -5,10 +5,10 @@ resources:
 - namespace.yaml
 - helm-repository.yaml
 - helm-release.yaml
-# Grafana now served via the Cilium Gateway (kubernetes/infrastructure/gateway) behind the node's
-# kernel tailscale serve. The userspace operator Ingress is disabled here (reversible: uncomment to
-# switch back to the per-service Tailscale proxy).
-# - ingress.yaml
+# Transition: kept the operator Ingress (grafana.${DOMAIN}) ACTIVE for reachability while we move to
+# subdomain routing via Envoy Gateway (kubernetes/infrastructure/gateway/routes/grafana.yaml). Once
+# DNS/entry points grafana.${DOMAIN} at the Gateway, retire this operator Ingress.
+- ingress.yaml
 configMapGenerator:
   - name: loki-stack-grafana-homelab-dashboard
     files:

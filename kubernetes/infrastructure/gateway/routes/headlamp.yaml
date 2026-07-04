@@ -1,0 +1,17 @@
+---
+# Headlamp at headlamp.${DOMAIN} (root). OIDC (Dex) works at root with its original redirect URI.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: headlamp
+  namespace: headlamp
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+  hostnames:
+    - headlamp.${DOMAIN}
+  rules:
+    - backendRefs:
+        - name: headlamp
+          port: 80

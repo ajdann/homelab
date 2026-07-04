@@ -4,3 +4,6 @@ kind: Kustomization
 resources:
   - grafana.yaml
   - alertmanager.yaml
+  - headlamp.yaml
+  - hubble.yaml
+  - policy-reporter.yaml

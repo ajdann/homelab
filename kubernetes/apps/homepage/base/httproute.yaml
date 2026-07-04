@@ -1,7 +1,5 @@
 ---
-# Homepage is the dashboard -> served at the Gateway ROOT path. More specific routes (/grafana,
-# /headlamp, ...) win over this catch-all per Gateway API precedence. Homepage serves at root and
-# allows all hosts (HOMEPAGE_ALLOWED_HOSTS='*'), so no sub-path rewrite is needed.
+# Homepage at homepage.${DOMAIN} (root). Subdomain routing; homepage allows all hosts already.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -11,11 +9,9 @@ spec:
   parentRefs:
     - name: homelab
       namespace: gateway
+  hostnames:
+    - homepage.${DOMAIN}
   rules:
-    - matches:
-        - path:
-            type: PathPrefix
-            value: /
-      backendRefs:
+    - backendRefs:
         - name: homepage
           port: 80
