@@ -221,3 +221,9 @@
       - 'FluxInstance ready: {{ fluxinstance_status.resources | length > 0 }}'
       - "Controllers ready: {{ flux_controllers_result.results | selectattr('resources', 'defined') | list | length }}"
       - "CRDs ready: {{ flux_crds_result.results | selectattr('resources', 'defined') | list | length }}"
+
+# Fast-path ingress entry: node kernel tailscale serve -> Envoy Gateway NodePort (post-Flux, so the
+# EG-provisioned proxy Service exists). Skipped in fast bootstrap where Flux waves settle async.
+- name: Configure node tailscale serve -> Envoy Gateway
+  ansible.builtin.import_tasks: tailscale-serve-gateway.yaml
+  when: not (k8s_bootstrap_fast | default(true) | bool)
