@@ -46,6 +46,8 @@ resources:
 
 # --- TLS: cert-manager (local CA for *.home.lab wildcard cert used by the Gateway HTTPS listener) ---
 - ../../cert-manager/overlays/dev
+# Local-CA issuers + *.home.lab wildcard cert (needs cert-manager CRDs to exist first).
+- ../../cert-manager/issuers/overlays/dev
 
 # --- Ingress: Envoy Gateway (pod-based Gateway API) behind node kernel tailscale serve ---
 # Cilium Gateway API was abandoned (co-located envoy->backend bug; docs/cilium-gateway-api-findings.md).
