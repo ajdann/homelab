@@ -14,4 +14,9 @@ kube-apiserver-arg:
 {% if (headlamp_oidc_k8s_group | default('') | trim | length) > 0 %}
   - "oidc-groups-claim=groups"
 {% endif %}
+{% if (k3s_apiserver_oidc_ca_file | default('') | trim | length) > 0 %}
+  # Issuer (dex.${DOMAIN}) is served by Envoy Gateway with the local home.lab CA. The apiserver must
+  # trust that CA to fetch JWKS; it does not use the system trust store for OIDC.
+  - "oidc-ca-file={{ k3s_apiserver_oidc_ca_file | trim }}"
+{% endif %}
 {% endif %}

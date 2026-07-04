@@ -35,15 +35,15 @@
             else (k3s_apiserver_oidc_client_id | default('headlampHomelabK8s') | trim)
           }}
 
-    - name: Require issuer URL or TAILSCALE_DOMAIN for apiserver OIDC
+    - name: Require issuer URL or app_domain for apiserver OIDC
       ansible.builtin.assert:
         that:
           - >-
             ((k3s_apiserver_oidc_issuer_input | trim | length) > 0) or
-            ((env_vars.get('TAILSCALE_DOMAIN', '') | default('', true) | trim | length) > 0)
+            ((app_domain | default('', true) | trim | length) > 0)
         fail_msg: >-
           K3s apiserver OIDC is enabled but neither k3s_apiserver_oidc_issuer_url (Ansible),
-          K3S_APISERVER_OIDC_ISSUER_URL (legacy secrets/.env), nor TAILSCALE_DOMAIN is set.
+          K3S_APISERVER_OIDC_ISSUER_URL (legacy secrets/.env), nor app_domain is set.
 
     - name: Compute OIDC issuer URL for kube-apiserver
       ansible.builtin.set_fact:
@@ -51,11 +51,45 @@
           {{
             (k3s_apiserver_oidc_issuer_input | trim)
             if (k3s_apiserver_oidc_issuer_input | trim | length) > 0
-            else ('https://' ~ (oidc_idp_host | default('dex') | trim) ~ '.' ~ env_vars.TAILSCALE_DOMAIN)
+            else ('https://' ~ (oidc_idp_host | default('dex') | trim) ~ '.' ~ (app_domain | trim))
           }}
 
-    # kube-apiserver runs on the node (not in-cluster DNS). *.ts.net only resolves with Tailscale MagicDNS
-    # or manual /etc/hosts; otherwise JWKS fetch fails → 401 on all bearer tokens.
+    - name: Derive OIDC issuer host (for node /etc/hosts + CA gating)
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_issuer_host: "{{ k3s_apiserver_oidc_issuer_effective | regex_replace('^https?://', '') | regex_replace('/.*$', '') }}"
+        k3s_apiserver_oidc_issuer_is_local: "{{ (k3s_apiserver_oidc_issuer_effective | regex_replace('^https?://', '') | regex_replace('/.*$', '')).endswith(app_domain | default('') | trim) and (app_domain | default('') | trim | length) > 0 }}"
+
+    # dex.<app_domain> is served by Envoy Gateway (LoadBalancer :443 via ServiceLB) behind the node.
+    # The apiserver runs on the node, so it needs a hosts entry + the local CA to fetch JWKS over HTTPS.
+    - name: Ensure node resolves the OIDC issuer host to the gateway (local domain only)
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "127.0.0.1 {{ k3s_apiserver_oidc_issuer_host }}"
+        regexp: " {{ k3s_apiserver_oidc_issuer_host | regex_escape }}$"
+        state: present
+      become: true
+      when: k3s_apiserver_oidc_issuer_is_local | bool
+
+    - name: Extract local CA for apiserver OIDC (from cert-manager secret)
+      ansible.builtin.shell: >-
+        set -o pipefail;
+        k3s kubectl -n {{ k3s_apiserver_oidc_ca_secret_namespace | default('cert-manager') }}
+        get secret {{ k3s_apiserver_oidc_ca_secret | default('home-lab-ca') }}
+        -o jsonpath='{.data.tls\.crt}' | base64 -d > {{ k3s_apiserver_oidc_ca_file }}
+        && cp {{ k3s_apiserver_oidc_ca_file }} /usr/local/share/ca-certificates/home-lab-ca.crt
+        && update-ca-certificates
+      args:
+        executable: /bin/bash
+      become: true
+      register: k3s_oidc_ca_extract
+      changed_when: "'added' in (k3s_oidc_ca_extract.stdout | lower) or 'updated' in (k3s_oidc_ca_extract.stdout | lower)"
+      when:
+        - k3s_apiserver_oidc_issuer_is_local | bool
+        - (k3s_apiserver_oidc_ca_file | default('') | trim | length) > 0
+
+    # kube-apiserver runs on the node (not in-cluster DNS). dex.<app_domain> resolves via the /etc/hosts
+    # entry above (-> 127.0.0.1 -> ServiceLB :443 -> Envoy Gateway); the local CA is trusted above so this
+    # curl verifies TLS. Otherwise JWKS fetch fails → 401 on all bearer tokens.
     # IdP occasionally returns 5xx during cold start / restarts — retry before failing the play.
     - name: Verify kube-apiserver host can reach OIDC discovery (JWKS prerequisite)
       when: not (k3s_apiserver_oidc_skip_reachability_check | default(false) | bool)

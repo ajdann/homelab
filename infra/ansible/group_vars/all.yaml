@@ -52,8 +52,13 @@ k3s_apiserver_oidc_username_claim: email
 k3s_apiserver_oidc_skip_reachability_check: false
 k3s_apiserver_oidc_discovery_retries: 30
 k3s_apiserver_oidc_discovery_delay: 15
-# Empty = derive https://<oidc_idp_host>.<TAILSCALE_DOMAIN> from secrets/.env at bootstrap.
+# Empty = derive https://<oidc_idp_host>.<app_domain> (e.g. https://dex.home.lab), served by Envoy Gateway.
 k3s_apiserver_oidc_issuer_url: ''
+# Dex is served over the local home.lab CA via the gateway. The apiserver needs this CA (extracted from
+# the cert-manager secret at bootstrap) to fetch JWKS, and dex.<app_domain> must resolve on the node.
+k3s_apiserver_oidc_ca_file: /var/lib/rancher/k3s/server/tls/home-lab-ca.crt
+k3s_apiserver_oidc_ca_secret: home-lab-ca
+k3s_apiserver_oidc_ca_secret_namespace: cert-manager
 k3s_apiserver_oidc_client_id: headlampHomelabK8s
 # Kubernetes RBAC Group subject (not the built-in ClusterRole "admin"); default requested name:
 headlamp_oidc_k8s_group: admin
