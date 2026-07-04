@@ -16,6 +16,14 @@ spec:
   description: Default-deny ingress for Dex; allow OIDC/healthz (5556) from host, Tailscale proxy, and Grafana.
   endpointSelector: {}
   ingress:
+    # Envoy Gateway proxy pods front Dex (dex.${DOMAIN}) behind the node kernel tailscale serve.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+      toPorts:
+        - ports:
+            - port: "5556"
+              protocol: TCP
     - fromEntities:
         - host
         - remote-node

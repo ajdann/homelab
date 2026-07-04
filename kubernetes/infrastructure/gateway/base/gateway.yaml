@@ -12,10 +12,15 @@ metadata:
 spec:
   gatewayClassName: eg
   listeners:
-    - name: http
-      protocol: HTTP
-      port: 8080
+    - name: https
+      protocol: HTTPS
+      port: 443
       hostname: '*.${DOMAIN}'
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: home-lab-tls
       allowedRoutes:
         namespaces:
           from: All

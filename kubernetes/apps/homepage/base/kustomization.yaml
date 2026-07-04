@@ -5,7 +5,8 @@ resources:
   - namespace.yaml
   - deployment.yaml
   - service.yaml
-  - ingress.yaml
+  # RETIRED operator ingress: served via Envoy Gateway (homepage.${DOMAIN}). Tailscale = kube-API only.
+  # - ingress.yaml
   - httproute.yaml
   - rbac.yaml
   - configmap.yaml

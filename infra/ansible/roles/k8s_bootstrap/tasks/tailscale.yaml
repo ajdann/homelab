@@ -102,7 +102,10 @@
         labels:
           app.kubernetes.io/managed-by: ansible
       data:
-        DOMAIN: '{{ env_vars.TAILSCALE_DOMAIN }}'
+        # DOMAIN = primary app/ingress/OIDC domain (custom, served via Envoy Gateway). TS_DOMAIN =
+        # the Tailscale tailnet domain, used only where a MagicDNS/tailnet name is required.
+        DOMAIN: '{{ app_domain }}'
+        TS_DOMAIN: '{{ env_vars.TAILSCALE_DOMAIN }}'
     kubeconfig: '{{ bootstrap_kubeconfig_path }}'
   register: tailscale_configmap_result
   failed_when: tailscale_configmap_result.failed

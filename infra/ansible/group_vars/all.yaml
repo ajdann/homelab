@@ -7,6 +7,10 @@ remote_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
 vm_user: "{{ 'vagrant' if vagrant_run | default(false) else lookup('file', playbook_dir + '/../../../secrets/vm_user') }}"
 vm_password: "{{ '' if vagrant_run | default(false) else lookup('file', playbook_dir + '/../../../secrets/vm_password') }}"
 vm_ssh_pub_key: "{{ '' if vagrant_run | default(false) else lookup('file', playbook_dir + '/../../../secrets/vm_ssh_pub_key') }}"
+# Primary app/ingress/OIDC domain, served via the Envoy Gateway (custom domain, not the tailnet).
+# Substituted into manifests as ${DOMAIN}. The Tailscale tailnet domain (secrets/.env TAILSCALE_DOMAIN)
+# is exposed separately as ${TS_DOMAIN} for the few tailnet-only bits.
+app_domain: home.lab
 local_env_file_path: '{{ playbook_dir }}/../../../secrets/.env'
 remote_env_file_path: '{{ ansible_user_dir }}/.env'
 kubeconfig_dest_path: '{{ playbook_dir }}/../../../secrets/kubeconfig'

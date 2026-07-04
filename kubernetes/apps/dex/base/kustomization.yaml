@@ -6,4 +6,6 @@ resources:
   - pvc.yaml
   - deployment.yaml
   - service.yaml
-  - ingress.yaml
+  - httproute.yaml
+  # RETIRED operator ingress: Dex served via Envoy Gateway (dex.${DOMAIN}). Tailscale = kube-API only.
+  # - ingress.yaml

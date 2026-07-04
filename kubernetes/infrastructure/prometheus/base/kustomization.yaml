@@ -5,4 +5,5 @@ resources:
   - namespace.yaml
   - helm-repository.yaml
   - helm-release.yaml
-  - alertmanager-ingress.yaml
+  # RETIRED: Alertmanager served via Envoy Gateway (alertmanager.${DOMAIN}). Tailscale = kube-API only.
+  # - alertmanager-ingress.yaml

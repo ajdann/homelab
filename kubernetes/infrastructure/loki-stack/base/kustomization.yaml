@@ -5,10 +5,9 @@ resources:
 - namespace.yaml
 - helm-repository.yaml
 - helm-release.yaml
-# Transition: kept the operator Ingress (grafana.${DOMAIN}) ACTIVE for reachability while we move to
-# subdomain routing via Envoy Gateway (kubernetes/infrastructure/gateway/routes/grafana.yaml). Once
-# DNS/entry points grafana.${DOMAIN} at the Gateway, retire this operator Ingress.
-- ingress.yaml
+# RETIRED: Grafana is served via Envoy Gateway (grafana.${DOMAIN}) behind the node. Tailscale operator
+# ingress disabled (Tailscale is now only the kube-API proxy). Reversible: uncomment.
+# - ingress.yaml
 configMapGenerator:
   - name: loki-stack-grafana-homelab-dashboard
     files:
