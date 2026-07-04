@@ -196,6 +196,10 @@ spec:
     alertmanager:
       enabled: true
       alertmanagerSpec:
+        # Served behind the Envoy Gateway at /alertmanager (node tailscale serve). routePrefix makes
+        # Alertmanager serve under the sub-path; externalUrl fixes generated links/silences.
+        routePrefix: /alertmanager
+        externalUrl: 'https://k3s-master-1.${DOMAIN}/alertmanager'
         resources:
           requests:
             memory: 128Mi

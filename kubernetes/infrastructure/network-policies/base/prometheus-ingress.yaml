@@ -5,9 +5,13 @@ metadata:
   name: prometheus-ingress
   namespace: prometheus
 spec:
-  description: Default-deny ingress; allow control-plane, intra-ns, and Grafana (monitoring) queries.
+  description: Default-deny ingress; allow control-plane, Envoy Gateway (Alertmanager UI), intra-ns, and Grafana (monitoring) queries.
   endpointSelector: {}
   ingress:
+    # Envoy Gateway proxy pods front the Alertmanager UI (/alertmanager) behind node tailscale serve.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
     - fromEntities:
         - host
         - remote-node

@@ -3,3 +3,4 @@ kind: Kustomization
 # No namespace transformer: each HTTPRoute keeps its own backend namespace.
 resources:
   - grafana.yaml
+  - alertmanager.yaml

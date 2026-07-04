@@ -1,0 +1,20 @@
+---
+# Alertmanager UI at /alertmanager. Prefix KEPT (Alertmanager runs with routePrefix=/alertmanager +
+# externalUrl, set in kubernetes/infrastructure/prometheus/base/helm-release.yaml).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: alertmanager
+  namespace: prometheus
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /alertmanager
+      backendRefs:
+        - name: prometheus-kube-prometheus-alertmanager
+          port: 9093
