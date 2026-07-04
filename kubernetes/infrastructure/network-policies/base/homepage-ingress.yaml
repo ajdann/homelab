@@ -5,9 +5,13 @@ metadata:
   name: homepage-ingress
   namespace: homepage
 spec:
-  description: Default-deny ingress; allow control-plane, intra-ns, Prometheus scraping, and Tailscale UI proxy.
+  description: Default-deny ingress; allow control-plane, Envoy Gateway, intra-ns, Prometheus scraping, and Tailscale UI proxy.
   endpointSelector: {}
   ingress:
+    # Envoy Gateway proxy pods front Homepage (root path) behind the node kernel tailscale serve.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
     - fromEntities:
         - host
         - remote-node
