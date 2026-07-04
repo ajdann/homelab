@@ -76,3 +76,16 @@ spec:
       requests:
         cpu: 50m
         memory: 96Mi
+  # Dex issuer (https://dex.${DOMAIN}) is served by Envoy Gateway with the local home.lab CA, which the
+  # Headlamp pod does not trust. Chart 0.41.0 emits no oidc-skip-tls-verify/oidc-ca-file flag, so inject
+  # it here. In-cluster discovery to Dex only; keep as skip-verify for the homelab local CA.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: headlamp
+            patch: |
+              - op: add
+                path: /spec/template/spec/containers/0/args/-
+                value: -oidc-skip-tls-verify=true

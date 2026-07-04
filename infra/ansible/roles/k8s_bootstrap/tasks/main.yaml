@@ -104,6 +104,12 @@
   ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
   when: k8s_bootstrap_coredns_magicdns | default(true) | bool
 
+# In-cluster *.home.lab DNS (pods) -> Envoy Gateway, so backend OIDC clients (Headlamp, Grafana,
+# Policy Reporter) can reach https://dex.${app_domain} for discovery/token exchange.
+- name: CoreDNS rewrite for in-cluster home.lab resolution via Envoy Gateway
+  ansible.builtin.import_tasks: coredns-homelab-gateway.yaml
+  when: not (k8s_bootstrap_fast | default(true) | bool)
+
 # Best-effort Authentik readiness before OIDC (homelab may still be reconciling).
 - name: Wait for Authentik HelmRelease to be Ready
   kubernetes.core.k8s_info:
