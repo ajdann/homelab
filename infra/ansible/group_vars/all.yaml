@@ -47,6 +47,9 @@ oidc_idp_host: dex
 # Apiserver maps claim -> User without a visible prefix in k3s v1.35 (oidc-username-prefix is kept for compatibility).
 # ClusterRoleBindings must use the exact username (admin@homelab.local), not Dex userID or encoded sub.
 k3s_apiserver_oidc_enable: true
+# Dex is served behind the Envoy Gateway (dex.${app_domain}), not a Tailscale ingress, so the stale-proxy
+# heal task is disabled. Set true only if you expose the IdP as a Tailscale ingress again.
+k3s_apiserver_oidc_via_tailscale_ingress: false
 k3s_apiserver_oidc_username_claim: email
 # Set true only if you intentionally configure OIDC before DNS (bootstrap will skip discovery check).
 k3s_apiserver_oidc_skip_reachability_check: false

@@ -99,6 +99,13 @@
   ansible.builtin.import_tasks: flux-homelab-wait.yaml
   when: not (k8s_bootstrap_fast | default(true) | bool)
 
+# Node kernel tailscale serve :443 -> Envoy Gateway HTTPS NodePort. Runs AFTER flux-homelab-wait so the
+# EG-provisioned proxy Service actually exists (previously imported at the end of flux.yaml, before the
+# wait, so it usually raced the Gateway and left ingress unconfigured).
+- name: Configure node tailscale serve -> Envoy Gateway (post homelab reconcile)
+  ansible.builtin.import_tasks: tailscale-serve-gateway.yaml
+  when: not (k8s_bootstrap_fast | default(true) | bool)
+
 # In-cluster *.ts.net DNS (pods). Optional; host OIDC does not need this. Skipped when DNSConfig not ready yet.
 - name: CoreDNS stub for in-cluster Tailscale MagicDNS resolution
   ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
@@ -158,9 +165,14 @@
   ansible.builtin.import_tasks: ../../tailscale_agent/tasks/load-tailscale-oauth-env.yaml
   when: k3s_apiserver_oidc_enable | default(false) | bool
 
+# Only relevant when the IdP is exposed as a Tailscale ingress. Since Dex moved behind the Envoy Gateway
+# (issuer dex.${app_domain}), this heal task waits on a tailscale.com/parent-resource=dex proxy that no
+# longer exists and would fail the play (~6 min) on a fresh bootstrap. Gated off for the gateway path.
 - name: Heal stale Tailscale ingress proxies before OIDC discovery
   ansible.builtin.import_tasks: tailscale-heal-stale-proxies.yaml
-  when: k3s_apiserver_oidc_enable | default(false) | bool
+  when:
+    - k3s_apiserver_oidc_enable | default(false) | bool
+    - k3s_apiserver_oidc_via_tailscale_ingress | default(false) | bool
 
 # Headlamp OIDC id_tokens are only accepted by kube-apiserver when OIDC flags are set (see .env.example).
 - name: K3s kube-apiserver OIDC for Authentik (Headlamp)

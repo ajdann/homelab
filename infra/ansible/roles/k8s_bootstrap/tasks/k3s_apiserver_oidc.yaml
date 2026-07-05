@@ -70,6 +70,28 @@
       become: true
       when: k3s_apiserver_oidc_issuer_is_local | bool
 
+    # cert-manager may still be issuing the CA when we reach this point; wait for the secret so the
+    # extraction below cannot race (would otherwise fail the play with "secret not found").
+    - name: Wait for local CA secret before OIDC CA extraction
+      kubernetes.core.k8s_info:
+        kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+        api_version: v1
+        kind: Secret
+        name: '{{ k3s_apiserver_oidc_ca_secret | default("home-lab-ca") }}'
+        namespace: '{{ k3s_apiserver_oidc_ca_secret_namespace | default("cert-manager") }}'
+      register: k3s_oidc_ca_secret_info
+      until: >
+        (k3s_oidc_ca_secret_info.resources | default([]) | length) > 0 and
+        ((k3s_oidc_ca_secret_info.resources[0].data | default({}))['tls.crt'] | default('') | length) > 0
+      retries: "{{ k3s_apiserver_oidc_ca_secret_retries | default(30) }}"
+      delay: "{{ k3s_apiserver_oidc_ca_secret_delay | default(10) }}"
+      vars:
+        ansible_python_interpreter: /opt/pyenv/bin/python3
+      become: true
+      when:
+        - k3s_apiserver_oidc_issuer_is_local | bool
+        - (k3s_apiserver_oidc_ca_file | default('') | trim | length) > 0
+
     - name: Extract local CA for apiserver OIDC (from cert-manager secret)
       ansible.builtin.shell: >-
         set -o pipefail;

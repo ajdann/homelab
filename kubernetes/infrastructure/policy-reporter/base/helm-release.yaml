@@ -60,11 +60,10 @@ spec:
       openIDConnect:
         enabled: true
         callbackUrl: https://policy-reporter.${DOMAIN}/callback
-        # OIDC via Dex (Pocket-ID retired). Client policyReporterHomelabK8s in the Dex config
-        # (kubernetes/apps/dex/overlays/dev/dex-config.secret) — secret must match here.
-        discoveryUrl: https://dex.${DOMAIN}/.well-known/openid-configuration
-        clientId: policyReporterHomelabK8s
-        clientSecret: pRdX7kL2mQ9vN4wZ8cH1fJ6sT0bY5eA3iU7oM2qW9xR4vD6yG1tK5hP8jL0nC3
+        # OIDC via Dex (Pocket-ID retired). discoveryUrl/clientId/clientSecret/skipTLS come from the
+        # SOPS secret policy-reporter-oidc (overlays/dev/policy-reporter-oidc.secret.enc.yaml); the
+        # clientSecret must match the Dex staticClient policyReporterHomelabK8s.
+        secretRef: policy-reporter-oidc
         scopes:
           - openid
           - profile
