@@ -149,7 +149,7 @@ Full rules: `.cursor/rules/git-workflow.mdc`
 - **Flux default branch:** `dev` in `gitrepository.yaml` (feature branches are temporary)
 - **GitOps interval**: GitRepository polls every 10s, Kustomization reconciles every 1m
 - **infrastructure/ has 11 active components** (2 core: Tailscale + Reloader, 7 security, 1 monitoring: loki-stack, 1 app). Others (dashboard, traefik, prometheus, etc.) are commented out in `kubernetes/infrastructure/overlays/dev/kustomization.yaml`
-- **Only 1 app active** in `apps/`: Homepage. Others (adguard, gitea, authentik, nextcloud, seafile) commented out in `kubernetes/apps/overlays/dev/kustomization.yaml`
+- **2 apps active** in `apps/`: Homepage + **Dex** (the OIDC IdP for Grafana/Headlamp/Policy Reporter, served via the Envoy Gateway at `dex.${DOMAIN}`). Others (pocket-id, authentik, adguard, gitea, nextcloud, seafile) commented out in `kubernetes/apps/overlays/dev/kustomization.yaml` — pocket-id/authentik superseded by Dex
 - **All 7 security tools active** in infrastructure dev overlay
 - **Only 1 of 16 Kyverno policies enabled** (`require-labels`). Rest available but commented out in `kubernetes/infrastructure/kyverno/base/policies/kustomization.yaml`
 - **`clusters/production/`** is scaffolded but INACTIVE — future production cluster placeholder

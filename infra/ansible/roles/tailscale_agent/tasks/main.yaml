@@ -16,20 +16,7 @@
   register: tailscale_verify
   changed_when: false
 
-# Kernel-mode ingress: terminate TLS on the node's tailnet name (:443, valid cert) and forward to
-# the Cilium Gateway host-network listener (:8080). One mount at '/'; the Gateway routes by path
-# (HTTPRoutes). Replaces the slow userspace operator ingress proxies. Serve config persists in
-# tailscaled state; safe to set before the Gateway is up (returns 502 until it is).
-- name: Configure tailscale serve (kernel ingress -> Cilium Gateway)
-  ansible.builtin.command:
-    argv:
-      - tailscale
-      - serve
-      - --bg
-      - --https=443
-      - '{{ tailscale_serve_gateway_target }}'
-  register: tailscale_serve
-  changed_when: "'started' in (tailscale_serve.stdout | lower) or 'available' in (tailscale_serve.stdout | lower)"
-  failed_when: tailscale_serve.rc != 0
-  become: true
-  when: tailscale_serve_gateway | default(true) | bool
+# NOTE: node kernel `tailscale serve` for ingress is configured post-Flux (TCP passthrough :443 ->
+# Envoy Gateway HTTPS NodePort) by k8s_bootstrap/tasks/tailscale-serve-gateway.yaml, once the EG proxy
+# Service exists. The old pre-Flux `--https=443 -> :8080` (Cilium Gateway) serve was removed: Cilium
+# Gateway is retired and it would conflict with the new --tcp=443 passthrough.

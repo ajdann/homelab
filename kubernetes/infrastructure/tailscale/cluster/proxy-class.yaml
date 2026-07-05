@@ -16,8 +16,9 @@ metadata:
 spec:
   # Serve Tailscale proxy metrics on <pod-ip>:9002 + auto-create a Prometheus ServiceMonitor
   # (labelled release=prometheus so kube-prometheus-stack scrapes it) for standing VPN-layer
-  # visibility (throughput, dropped packets). NOTE: metrics are silently unsupported for the two
-  # cluster-traffic ingress proxies (dex, headlamp — they use experimental-forward-cluster-traffic).
+  # visibility (throughput, dropped packets). NOTE: the per-service ingress proxies (dex, headlamp,
+  # grafana, ...) are retired — apps are served via the Envoy Gateway; the operator now runs only the
+  # kube-API proxy, which this ProxyClass still governs.
   metrics:
     enable: true
     serviceMonitor:

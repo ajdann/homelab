@@ -20,6 +20,24 @@ Gate: `kubernetes/infrastructure/overlays/dev/kustomization.yaml` and `kubernete
 
 pfSense export: `infra/pfsense/pfsense-config.xml`
 
+## Edge / ingress exposure
+
+All app ingress funnels through a **single entry point**: the node's kernel-mode `tailscale serve` on `:443`
+(tailnet-only) does TCP passthrough to the **Envoy Gateway** HTTPS NodePort, which terminates TLS with the
+local `home.lab` CA and routes by hostname (`*.home.lab`). Apps are reachable only over the tailnet (plus a
+hosts-file entry); no per-service Tailscale ingresses remain — the operator serves **only** the kube-API proxy.
+
+- **Firewall requirement (important):** the Envoy Gateway proxy Service is type `LoadBalancer`, so k3s
+  ServiceLB binds host `:443` (and the `30000–32767` NodePort range) on **all** interfaces, including the
+  public VPS IP. The firewall / pfSense **must block `:443` and the NodePort range from the public internet**
+  so the only ingress path is the tailnet. Verify: `kubectl -n envoy-gateway-system get svc` (LoadBalancer),
+  and from outside the tailnet confirm `:443` is not reachable.
+- **Single point of failure:** one node's Tailscale + one Envoy proxy front everything (no HA). Acceptable for
+  a single-node homelab; if that node/Tailscale restarts, all app ingress blips until it recovers.
+- **apiserver OIDC linchpin:** the kube-apiserver reaches `dex.home.lab` via `/etc/hosts` → `127.0.0.1:443`
+  (ServiceLB). If the Gateway Service is switched away from `LoadBalancer`, both the browser path and
+  Headlamp's cluster login break.
+
 Grafana security dashboards (Falco, Kubescape, Trivy): **Security** folder — [../kubernetes/infrastructure/loki-stack/base/README.md](../kubernetes/infrastructure/loki-stack/base/README.md).
 
 ## Hardware sizing (single node, full stack)

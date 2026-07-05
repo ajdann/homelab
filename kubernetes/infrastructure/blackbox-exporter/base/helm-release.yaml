@@ -1,9 +1,9 @@
 ---
-# Blackbox exporter: synthetic HTTP probes of the Tailscale-fronted ingress hosts so we can
-# measure real end-to-end request latency (DNS + connect + TLS + first byte) per site. This is
-# the signal that distinguishes "VPN/TLS/proxy slow" from "backend/app slow". Probes reach the
-# external MagicDNS URLs because CoreDNS forwards ${DOMAIN} to the ts-dns nameserver
-# (infra/ansible/.../coredns-tailscale-magicdns.yaml).
+# Blackbox exporter: synthetic HTTP probes that measure real request latency (DNS + connect + first
+# byte) per app. The active probes (base/probes.yaml, module http_internal) hit in-cluster Service
+# endpoints over plain HTTP (e.g. loki-stack-grafana.monitoring.svc:80), so they reflect backend/app
+# latency independent of the gateway/TLS path and need no external DNS. The http_2xx (external HTTPS)
+# module is kept but unused; end-to-end *.${DOMAIN} probing would need TLS-skip for the local CA.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
