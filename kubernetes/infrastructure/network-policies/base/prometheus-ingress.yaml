@@ -16,12 +16,11 @@ spec:
         - host
         - remote-node
         - kube-apiserver
+    # Intra-namespace (Prometheus self-scrape + operator/alertmanager). Was `- {}` (all pods); scoped
+    # since the audit showed only host/envoy/intra-ns/monitoring as ingress sources.
     - fromEndpoints:
-        - {}
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: prometheus
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
-    # Tailscale proxy fronts the Alertmanager UI ingress (alertmanager.${DOMAIN} -> alertmanager:9093).
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: tailscale
