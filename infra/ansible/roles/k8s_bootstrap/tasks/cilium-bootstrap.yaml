@@ -9,10 +9,11 @@
     mode: '0644'
   become: true
 
-# Gateway API CRDs must exist before Cilium's Gateway API controller starts (gatewayAPI.enabled).
-# Standard channel = GatewayClass/Gateway/HTTPRoute/GRPCRoute/ReferenceGrant (no TLSRoute needed;
-# TLS is terminated by the node's `tailscale serve`). Version must match Cilium 1.17 (Gateway API v1.2).
-- name: Install Gateway API CRDs (before Cilium Gateway API)
+# Gateway API CRDs (standard channel: GatewayClass/Gateway/HTTPRoute/GRPCRoute/ReferenceGrant) must
+# exist before the homelab Kustomization applies Gateway/HTTPRoute resources. Consumed by Envoy Gateway
+# (Cilium's own gatewayAPI is disabled — see docs/cilium-gateway-api-findings.md). v1.4.1 tracks the
+# Gateway API version supported by the current stack.
+- name: Install Gateway API CRDs (before Gateway/HTTPRoute resources)
   ansible.builtin.command:
     argv:
       - k3s
@@ -44,6 +45,27 @@
   register: prom_crds
   changed_when: "'serverside-applied' in prom_crds.stdout or 'created' in prom_crds.stdout or 'configured' in prom_crds.stdout"
   failed_when: prom_crds.rc != 0
+  become: true
+
+# cert-manager CRDs before Flux reconciles the homelab Kustomization (see var comment). The local-CA
+# ClusterIssuer + wildcard Certificate share that Kustomization with cert-manager, so without the CRDs
+# the whole apply is rejected on unknown kinds and cert-manager never installs. server-side apply: the
+# CRDs exceed the client-side last-applied annotation size limit.
+- name: Install cert-manager CRDs (before homelab Kustomization / cert-manager HelmRelease)
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - apply
+      - --server-side
+      - --force-conflicts
+      - -f
+      - '{{ k3s_cert_manager_crds_url }}'
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: certmgr_crds
+  changed_when: "'serverside-applied' in certmgr_crds.stdout or 'created' in certmgr_crds.stdout or 'configured' in certmgr_crds.stdout"
+  failed_when: certmgr_crds.rc != 0
   become: true
 
 - name: Add Cilium Helm repository

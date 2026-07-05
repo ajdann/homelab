@@ -1,8 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-# cert-manager CRDs must already exist (installed by the cert-manager HelmRelease). On a FRESH
-# cluster these CRs would fail dry-run until cert-manager installs its CRDs — install cert-manager
-# CRDs at bootstrap or split into a dependent Kustomization to make fresh deploys self-heal.
+# cert-manager CRDs are pre-installed at bootstrap (infra/ansible: cilium-bootstrap.yaml ->
+# k3s_cert_manager_crds_url) so these ClusterIssuer/Certificate CRs don't fail the homelab Kustomization
+# apply on a fresh cluster. The cert-manager HelmRelease (crds.enabled + CreateReplace) then adopts them.
 resources:
   - local-ca.yaml
   - wildcard-home-lab.yaml

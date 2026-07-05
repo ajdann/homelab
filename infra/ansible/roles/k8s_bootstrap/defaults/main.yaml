@@ -50,5 +50,13 @@ k3s_gateway_api_crds_url: 'https://github.com/kubernetes-sigs/gateway-api/releas
 # Keep roughly aligned with the kube-prometheus-stack version in kubernetes/infrastructure/prometheus.
 k3s_prometheus_operator_crds_url: 'https://github.com/prometheus-operator/prometheus-operator/releases/download/v0.85.0/stripped-down-crds.yaml'
 
+# cert-manager CRDs (Certificate/ClusterIssuer/Issuer/...). Installed at bootstrap for the same reason
+# as prometheus-operator: the local-CA ClusterIssuer + wildcard Certificate live in the same 'homelab'
+# Kustomization that installs cert-manager, so the whole Kustomization apply fails on unknown kinds until
+# these CRDs exist. Keep the version aligned with the cert-manager chart in
+# kubernetes/infrastructure/cert-manager/base/helm-release.yaml. The chart (crds.enabled + CreateReplace)
+# adopts them afterwards.
+k3s_cert_manager_crds_url: 'https://github.com/cert-manager/cert-manager/releases/download/v1.20.3/cert-manager.crds.yaml'
+
 # SOPS Age private key on Ansible controller (gitignored secrets/age.key).
 sops_age_key_path: '{{ playbook_dir }}/../../../secrets/age.key'
