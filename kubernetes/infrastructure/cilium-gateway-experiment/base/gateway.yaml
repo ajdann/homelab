@@ -1,0 +1,22 @@
+---
+# EXPERIMENT — Cilium Gateway API (gatewayClassName: cilium) running ALONGSIDE the primary Envoy Gateway
+# (eg). Uses a separate host port :8443 (Cilium gatewayAPI.hostNetwork) so it never collides with Envoy
+# Gateway's :443. Purpose: re-test the co-located cilium-envoy -> backend bug without touching production
+# ingress. See docs/research/cilium-gateway-api-findings.md. Safe to delete this whole component.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: cilium-experiment
+  namespace: gateway
+  labels:
+    app.kubernetes.io/name: cilium-gateway-experiment
+spec:
+  gatewayClassName: cilium
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8443
+      hostname: '*.${DOMAIN}'
+      allowedRoutes:
+        namespaces:
+          from: All

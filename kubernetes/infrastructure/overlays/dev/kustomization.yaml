@@ -50,9 +50,13 @@ resources:
 - ../../cert-manager/issuers/overlays/dev
 
 # --- Ingress: Envoy Gateway (pod-based Gateway API) behind node kernel tailscale serve ---
-# Cilium Gateway API was abandoned (co-located envoy->backend bug; docs/research/cilium-gateway-api-findings.md).
+# PRIMARY ingress. Cilium Gateway had a co-located envoy->backend bug (docs/research/cilium-gateway-api-findings.md).
 - ../../envoy-gateway/overlays/dev
 - ../../gateway/overlays/dev
+# EXPERIMENT: Cilium Gateway (gatewayClassName: cilium) alongside Envoy Gateway, on a separate host port
+# (:8443), to re-test the co-located bug. Non-production; delete this line to remove. Requires
+# gatewayAPI.enabled on the cilium HelmRelease.
+- ../../cilium-gateway-experiment/overlays/dev
 
 # --- Network policies (Cilium) ---
 # Phased tightening: default-deny ingress per namespace (dex pilot first), egress later.
