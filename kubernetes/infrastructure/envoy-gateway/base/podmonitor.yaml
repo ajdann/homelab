@@ -1,0 +1,26 @@
+---
+# Scrape the Envoy Gateway data-plane (proxy) Prometheus metrics: RED signals per route/cluster
+# (request rate, response codes, upstream latency) for L7 ingress observability. The proxy pods expose
+# metrics on the named port `metrics` (19001) at /stats/prometheus. Access logs are already shipped to
+# Loki via promtail (structured JSON on stdout). release=prometheus so kube-prometheus-stack scrapes it.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: envoy-gateway-proxy
+  namespace: envoy-gateway-system
+  labels:
+    app.kubernetes.io/name: envoy-gateway
+    release: prometheus
+spec:
+  namespaceSelector:
+    matchNames:
+      - envoy-gateway-system
+  selector:
+    matchLabels:
+      app.kubernetes.io/managed-by: envoy-gateway
+      app.kubernetes.io/component: proxy
+  podMetricsEndpoints:
+    - port: metrics
+      path: /stats/prometheus
+      interval: 30s
+      scrapeTimeout: 10s

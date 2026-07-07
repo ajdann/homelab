@@ -15,6 +15,7 @@ into Prometheus / shipped to Loki and visualised in Grafana.
 | **metrics-server** | Resource Metrics API — powers `kubectl top`, HPAs, and the Homepage cluster widget. Runs with `hostNetwork` (Cilium/VPS kubelet-scrape path). |
 | **Hubble** (Cilium) | Network flow visibility; UI served at `hubble.${DOMAIN}` via the Envoy Gateway. |
 | **cilium-metrics** | PodMonitors/ServiceMonitor so Prometheus scrapes Cilium + Hubble metrics. |
+| **Envoy Gateway (ingress L7)** | Data-plane RED metrics scraped via PodMonitor (`envoy-gateway/base/podmonitor.yaml`, port 19001 `/stats/prometheus`): request rate, response codes, and upstream latency per route/cluster. Access logs stream as structured JSON to stdout → Loki (via promtail). |
 | **Tempo** (paused) | Trace store + Grafana datasource kept; disabled (no trace source while Beyla is off). |
 | **Beyla** (paused) | eBPF auto-instrumentation; disabled — Cilium sockmap bypasses the syscall path it reads ([overlay notes](../kubernetes/infrastructure/overlays/dev/kustomization.yaml)). |
 
@@ -28,6 +29,18 @@ into Prometheus / shipped to Loki and visualised in Grafana.
 
 `${DOMAIN}` = `home.lab` (resolve via your hosts file → node tailnet IP). Grafana login is OIDC via Dex —
 see [identity.md](identity.md).
+
+## Ingress L7 (Envoy Gateway)
+
+- **Metrics**: scraped into Prometheus (PodMonitor). Query e.g. `envoy_cluster_upstream_rq{}` for per-route
+  request/latency/status.
+- **Access logs**: already in Loki (structured JSON via promtail). Example LogQL:
+  `{namespace="envoy-gateway-system"} | json | response_code >= 500`.
+- **Traces**: not enabled — would require re-enabling **Tempo** and turning on Envoy Gateway OpenTelemetry
+  tracing (`EnvoyProxy` telemetry). Optional.
+
+> Note: this is L7 visibility for **ingress** (north-south). East-west L7/Hubble-HTTP needs Cilium's proxy
+> datapath, which is blocked on this single node — see [research/cilium-gateway-api-findings.md](research/cilium-gateway-api-findings.md).
 
 ## Dashboards
 
