@@ -16,7 +16,7 @@ into Prometheus / shipped to Loki and visualised in Grafana.
 | **Hubble** (Cilium) | Network flow visibility; UI served at `hubble.${DOMAIN}` via the Envoy Gateway. |
 | **cilium-metrics** | PodMonitors/ServiceMonitor so Prometheus scrapes Cilium + Hubble metrics. |
 | **Envoy Gateway (ingress L7)** | Data-plane RED metrics scraped via PodMonitor (`envoy-gateway/base/podmonitor.yaml`, port 19001 `/stats/prometheus`): request rate, response codes, and upstream latency per route/cluster. Access logs stream as structured JSON to stdout → Loki (via promtail). |
-| **Tempo** (paused) | Trace store + Grafana datasource kept; disabled (no trace source while Beyla is off). |
+| **Tempo** | Trace store (OTLP gRPC :4317). Receives ingress request traces from Envoy Gateway; queried by Grafana (Tempo datasource, trace→logs to Loki). |
 | **Beyla** (paused) | eBPF auto-instrumentation; disabled — Cilium sockmap bypasses the syscall path it reads ([overlay notes](../kubernetes/infrastructure/overlays/dev/kustomization.yaml)). |
 
 ## Access
@@ -36,11 +36,16 @@ see [identity.md](identity.md).
   request/latency/status.
 - **Access logs**: already in Loki (structured JSON via promtail). Example LogQL:
   `{namespace="envoy-gateway-system"} | json | response_code >= 500`.
-- **Traces**: not enabled — would require re-enabling **Tempo** and turning on Envoy Gateway OpenTelemetry
-  tracing (`EnvoyProxy` telemetry). Optional.
+- **Traces**: **enabled** — Envoy Gateway OpenTelemetry tracing (`EnvoyProxy.telemetry.tracing`, 100%
+  sampling) exports OTLP → **Tempo**. Each ingress request produces a trace (`service.name=homelab.gateway`)
+  with gateway + upstream/backend timing; view in Grafana → **Explore → Tempo** (search `service.name`),
+  and jump to the matching Loki access log via trace→logs. Config:
+  `kubernetes/infrastructure/envoy-gateway/base/envoy-proxy.yaml`.
 
-> Note: this is L7 visibility for **ingress** (north-south). East-west L7/Hubble-HTTP needs Cilium's proxy
-> datapath, which is blocked on this single node — see [research/cilium-gateway-api-findings.md](research/cilium-gateway-api-findings.md).
+> Scope: this traces **ingress** (north-south) requests — the user-facing request + backend response time,
+> covering essentially all the (single-tier) apps. It does not capture east-west app→app spans (that needs
+> Beyla, blocked by Cilium sockmap, or per-app instrumentation) — see
+> [research/cilium-gateway-api-findings.md](research/cilium-gateway-api-findings.md).
 
 ## Dashboards
 
