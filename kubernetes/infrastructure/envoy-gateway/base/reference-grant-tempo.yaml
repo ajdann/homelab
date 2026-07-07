@@ -1,0 +1,17 @@
+---
+# Allow the EnvoyProxy (envoy-gateway-system) tracing provider to reference the Tempo OTLP Service in the
+# tempo namespace (cross-namespace backendRef in envoy-proxy.yaml).
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: envoyproxy-tracing-to-tempo
+  namespace: tempo
+spec:
+  from:
+    - group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      namespace: envoy-gateway-system
+  to:
+    - group: ""
+      kind: Service
+      name: tempo

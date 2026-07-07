@@ -33,10 +33,9 @@ resources:
 # Hubble UI was operator-Ingress only — RETIRED. Now served via Envoy Gateway
 # (kubernetes/infrastructure/gateway/routes/hubble.yaml). Tailscale = kube-API only.
 # - ../../hubble/overlays/dev
-# Distributed tracing: Tempo (trace store) PAUSED again — the Beyla experiment produced no traces, so no
-# source. Re-enable purposefully when wiring Envoy Gateway OTel tracing (the reliable ingress-trace path).
-# OTLP gRPC :4317 / HTTP :4318; Grafana Tempo datasource kept.
-# - ../../tempo/overlays/dev
+# Distributed tracing: Tempo (trace store) — ENABLED as the sink for Envoy Gateway OTel tracing (ingress
+# request traces). OTLP gRPC :4317 / HTTP :4318; Grafana Tempo datasource (uid: tempo) queries :3200.
+- ../../tempo/overlays/dev
 # Beyla (eBPF auto-instrumentation) PAUSED again — the socketLB.hostNamespaceOnly=true experiment did NOT
 # unblock it (still 0 spans; Beyla v3.20 also showed no instrumentation activity → a separate Beyla-side
 # issue). See docs/research/cilium-gateway-api-findings.md "Beyla + socketLB experiment".

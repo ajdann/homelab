@@ -5,4 +5,6 @@ resources:
   - helm-repository.yaml
   - helm-release.yaml
   - gateway-class.yaml
+  - envoy-proxy.yaml
+  - reference-grant-tempo.yaml
   - podmonitor.yaml
