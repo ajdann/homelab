@@ -33,16 +33,14 @@ resources:
 # Hubble UI was operator-Ingress only — RETIRED. Now served via Envoy Gateway
 # (kubernetes/infrastructure/gateway/routes/hubble.yaml). Tailscale = kube-API only.
 # - ../../hubble/overlays/dev
-# Distributed tracing: Tempo (trace store) PAUSED — no trace source while Beyla is disabled, so it
-# was idle overhead on a constrained node. Manifests + Grafana Tempo datasource are kept; re-enable
-# this line (and Beyla or an OTel-SDK source) to restore tracing.
-# - ../../tempo/overlays/dev
-# Beyla (eBPF auto-instrumentation) PAUSED. Diagnosis: eBPF probes attach and fire (confirmed
-# sys_bind on gunicorn:80), but NO HTTP request/response payload is ever captured -> zero spans,
-# for real apps and a trivial httpbin control. Strong evidence of a Cilium sockmap/sockops eBPF
-# interaction that bypasses the tcp send/recv syscall path Beyla reads. Not fixable via Beyla
-# config; needs a Cilium datapath change or upstream Beyla/Cilium fix. Disabled to reclaim node CPU.
-# - ../../beyla/overlays/dev
+# Distributed tracing: Tempo (trace store) — RE-ENABLED as the sink for the Beyla experiment (see below)
+# and future Envoy Gateway OTel tracing. OTLP gRPC :4317 / HTTP :4318; Grafana Tempo datasource.
+- ../../tempo/overlays/dev
+# Beyla (eBPF auto-instrumentation) — RE-ENABLED to test whether cilium socketLB.hostNamespaceOnly=true
+# fixes the sockmap bypass that previously blocked HTTP span capture (see the cilium HelmRelease + the
+# beyla base/helm-release.yaml KNOWN ISSUE box + docs/research/cilium-gateway-api-findings.md). If Beyla
+# still captures 0 spans, disable this line again to reclaim node CPU.
+- ../../beyla/overlays/dev
 
 # --- TLS: cert-manager (local CA for *.home.lab wildcard cert used by the Gateway HTTPS listener) ---
 - ../../cert-manager/overlays/dev

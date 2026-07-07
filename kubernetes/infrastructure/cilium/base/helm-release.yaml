@@ -31,6 +31,11 @@ spec:
     kubeProxyReplacement: true
     k8sServiceHost: 127.0.0.1
     k8sServicePort: 6443
+    # Socket-LB only for the host namespace, so POD socket traffic uses the per-packet datapath (not the
+    # sockmap short-circuit). Required for eBPF L7 observers (Beyla) to see pod HTTP on the tcp send/recv
+    # path — see docs/research/cilium-gateway-api-findings.md (Beyla could not capture spans otherwise).
+    socketLB:
+      hostNamespaceOnly: true
     # Cilium Gateway API: ENABLED to run ALONGSIDE Envoy Gateway as an experiment (the co-located
     # hostNetwork-envoy -> backend bug — cilium#33243/#30510 — is being re-investigated). Envoy Gateway
     # (gatewayClassName: eg) remains the PRIMARY ingress on :443; the experimental cilium-class Gateway

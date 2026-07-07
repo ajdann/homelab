@@ -4,6 +4,10 @@
 kubeProxyReplacement: true
 k8sServiceHost: 127.0.0.1
 k8sServicePort: 6443
+# Socket-LB host-namespace only, so pod socket traffic stays on the per-packet path that eBPF L7
+# observers (Beyla) can read (sockmap short-circuit otherwise bypasses tcp send/recv).
+socketLB:
+  hostNamespaceOnly: true
 # Cilium Gateway API ENABLED alongside Envoy Gateway (experiment; co-located envoy->backend bug under
 # re-investigation — see docs/research/cilium-gateway-api-findings.md). Envoy Gateway (eg) is the PRIMARY
 # ingress on :443; the experimental cilium Gateway uses a separate host port (:8443). Cilium stays the CNI.
