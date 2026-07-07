@@ -81,5 +81,33 @@ release the ports: `kubectl -n kube-system delete pod <old-cilium/operator> --gr
   routing fail, so this is a long shot but cheap to check.
 - **Multi-node** — envoy and backend on different nodes avoids the co-located path entirely.
 
-## To fully revert the experiment
-Delete the `cilium-gateway-experiment` component + set `gatewayAPI.enabled: false` again.
+## Beyla + socketLB experiment (2026-07-07)
+
+Hypothesis: the documented Beyla mitigation `socketLB.hostNamespaceOnly: true` (Cilium `bpf-lb-sock-hostns-only`)
+would keep pod socket traffic on the per-packet path so Beyla's eBPF could read HTTP.
+
+Done: set `socketLB.hostNamespaceOnly: true` (confirmed live: `bpf-lb-sock-hostns-only=true`), re-enabled
+Tempo (sink) + Beyla, generated in-cluster HTTP to Grafana.
+
+**Result: FAILED / inconclusive.** Beyla still produced **0 spans**; Tempo received **no traces**
+(`/api/search/tag/service.name/values` empty). Beyla's own log showed **no instrumentation activity at all**
+(just "Starting main node") — i.e. it attached to nothing, unlike the 2026-07-02 run where its eBPF fired.
+That points to a **separate Beyla v3.20.0 side issue** (config/discovery/version) on top of — or instead of —
+the datapath question, so this run doesn't cleanly confirm or refute the socketLB theory.
+
+Left state: Beyla + Tempo **disabled again** (0 value, reclaim resources). `socketLB.hostNamespaceOnly: true`
+**kept** (benign; reverting needs another disruptive single-node cilium roll — see the hostPort deadlock note).
+
+Next if pursuing Beyla: debug Beyla v3.20 standalone (`BEYLA_BPF_DEBUG=1`, verify the v3.20 config schema
+for `discovery`/`otel` keys, confirm it instruments a process) BEFORE attributing anything to Cilium. The
+lower-risk tracing win remains **Envoy Gateway OTel tracing → Tempo** (ingress request traces, no eBPF).
+
+## Cilium single-node operational note
+Every cilium roll on this single node hits the hostPort deadlock (new pod `Pending: no free ports` while old
+`Terminating`) — force-delete the old cilium/operator pods to clear it. Post-roll pod churn can also throw
+transient `cilium-cni ... putEndpointIdTooManyRequests (429)` (pods stuck `ContainerCreating`); it self-clears.
+
+## To fully revert the experiments
+- Beyla/Tempo: already disabled (overlay lines commented).
+- Cilium Gateway: delete the `cilium-gateway-experiment` component + set `gatewayAPI.enabled: false`.
+- socketLB: remove `socketLB.hostNamespaceOnly` (triggers a cilium roll).
