@@ -43,5 +43,6 @@ configMapGenerator:
     files:
       - pod-health.json=dashboards/pod-health.json
       - resource-saturation.json=dashboards/resource-saturation.json
+      - envoy-gateway-ingress.json=dashboards/envoy-gateway-ingress.json
     options:
       disableNameSuffixHash: true
