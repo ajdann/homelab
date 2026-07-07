@@ -44,5 +44,7 @@ configMapGenerator:
       - pod-health.json=dashboards/pod-health.json
       - resource-saturation.json=dashboards/resource-saturation.json
       - envoy-gateway-ingress.json=dashboards/envoy-gateway-ingress.json
+      # Official Envoy Gateway "Envoy Global" dashboard (upstream v1.8; datasource uid normalized).
+      - envoy-proxy-global.json=dashboards/envoy-proxy-global.json
     options:
       disableNameSuffixHash: true
