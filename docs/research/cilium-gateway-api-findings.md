@@ -53,6 +53,33 @@ Our single-node topology *triggers* it (envoy + every pod always co-located). It
 ## Decision
 Use a **pod-based ingress (Envoy Gateway)** behind the node kernel `tailscale serve`. Controller→backend is ordinary pod-to-pod (proven working). Do **not** route in Tailscale — Tailscale serve is only the fast kernel entry hop; routing stays Gateway-API (Envoy Gateway reuses the `Gateway`/`HTTPRoute` manifests). Cilium stays the CNI with `kubeProxyReplacement`, `gatewayAPI.enabled: false`.
 
-## To retry Cilium Gateway later
-- Re-enable `gatewayAPI.enabled: true` in `kubernetes/infrastructure/cilium/base/helm-release.yaml` + the bootstrap template; add back the Gateway API CRDs install; point the `Gateway` `gatewayClassName` back to `cilium`.
-- Re-test after a Cilium release that closes #33243/#30510 for tunnel/single-node, or on a multi-node cluster (envoy and backend on different nodes may avoid the co-located path).
+## Coexistence experiment (2026-07-07)
+
+Cilium Gateway now runs **alongside** Envoy Gateway (which stays the primary ingress), so the bug can be
+re-investigated without touching production:
+
+- `gatewayAPI.enabled: true` + `hostNetwork.enabled: true` on the cilium HelmRelease + bootstrap template.
+- Experimental `Gateway` (`gatewayClassName: cilium`) on a **separate host port `:8443`** +
+  `HTTPRoute` → Grafana: `kubernetes/infrastructure/cilium-gateway-experiment/`.
+- Status: GatewayClass `cilium` Accepted; Gateway `Accepted=True, Programmed=False:AddressNotAssigned`
+  (cosmetic under hostNetwork — envoy still listens); HTTPRoute Accepted + ResolvedRefs.
+
+**Baseline re-confirmed on 1.19.5:** `curl -H 'Host: cilium-experiment.home.lab' http://127.0.0.1:8443/`
+→ `503 upstream connect error ... connection timeout` (~5s). The co-located `cilium-envoy → backend` path
+still fails. Envoy Gateway ingress was unaffected throughout (grafana/dex/homepage all served).
+
+Gotcha: on a single node, `kubectl rollout restart` of cilium **deadlocks on hostPorts** (new operator/agent
+`Pending: didn't have free ports` while the old pod is still `Terminating`). Force-delete the old pods to
+release the ports: `kubectl -n kube-system delete pod <old-cilium/operator> --grace-period=0 --force`.
+
+## Levers still untried (to actually fix it)
+- **Cilium 1.18.x** — shown working for the Gateway datapath in #46447 (`1.18.* work`, `1.19.1-4 fail`,
+  `1.19.5 work` for that case). ⚠️ This is a **downgrade** from 1.19.5 — risky (CRD/state schema); test on a
+  throwaway cluster first, don't downgrade the live CNI casually.
+- **#36004 environment fixes** — single-node case fixed via cgroup/`/lib/modules` access
+  (`cgroup.autoMount.enabled=false`, `cgroup.hostRoot`, mount `/lib/modules`). Our node already had legacy
+  routing fail, so this is a long shot but cheap to check.
+- **Multi-node** — envoy and backend on different nodes avoids the co-located path entirely.
+
+## To fully revert the experiment
+Delete the `cilium-gateway-experiment` component + set `gatewayAPI.enabled: false` again.
