@@ -2976,7 +2976,7 @@
   },
   "timezone": "",
   "title": "Envoy Global",
-  "uid": "$${datasource}",
+  "uid": "envoy-global-official",
   "version": 1,
   "weekStart": ""
 }
