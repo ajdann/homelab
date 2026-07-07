@@ -1,21 +1,41 @@
 # Documentation
 
-Brief, topic-per-file docs describing what is deployed and what it provides.
+Topic-per-file docs describing what is deployed and what it provides. Start with **setup**, then read the
+platform topics as needed.
 
-| Guide | Contents |
-|-------|----------|
-| [setup.md](setup.md) | Bootstrap, secrets, service URLs, kubectl, GitOps |
-| [networking.md](networking.md) | Network flow into the cluster: Cilium CNI, Tailscale → Envoy Gateway ingress, DNS, network policies |
-| [certificates.md](certificates.md) | cert-manager local CA, `*.home.lab` TLS, CA trust, Tailscale API certs |
+## Getting started
+
+| Doc | Contents |
+|-----|----------|
+| [setup.md](setup.md) | Requirements, secrets, bootstrap (`make ... -cluster`), service URLs, `kubectl`, GitOps |
+
+## Platform & architecture
+
+| Doc | Contents |
+|-----|----------|
+| [networking.md](networking.md) | **Network flow into the cluster**: Cilium CNI, Tailscale → Envoy Gateway ingress path, DNS, network policies |
+| [certificates.md](certificates.md) | cert-manager local CA, `*.home.lab` TLS, who trusts the CA, Tailscale API certs |
 | [identity.md](identity.md) | Dex OIDC provider, app clients, kube-apiserver OIDC |
 | [observability.md](observability.md) | Prometheus, Grafana, Loki, blackbox, metrics-server, Hubble, dashboards |
-| [security.md](security.md) | Security tools, edge exposure/firewall, sizing, storage, HA |
-| [tailscale.md](tailscale.md) | OAuth, ACL grants, API proxy, troubleshooting |
-| [SOPS.md](SOPS.md) | Secret encryption (SOPS + Age) |
-| [k3s/README.md](k3s/README.md) | K3s install path, apiserver OIDC |
-| [headlamp/README.md](headlamp/README.md) | Headlamp OIDC (Dex) and RBAC |
-| [cilium-gateway-api-findings.md](cilium-gateway-api-findings.md) | Why Cilium Gateway API was abandoned for Envoy Gateway |
+| [security.md](security.md) | Security stack, edge exposure/firewall, sizing, storage, HA |
 
-**Kubernetes manifests:** [kubernetes/AGENTS.md](../kubernetes/AGENTS.md)  
-**Project layout & commands:** [AGENTS.md](../AGENTS.md)  
-**Debug scripts:** [scripts/debugging/README.md](../scripts/debugging/README.md)
+## Operations
+
+| Doc | Contents |
+|-----|----------|
+| [tailscale.md](tailscale.md) | OAuth, ACL grants, Kubernetes API proxy, troubleshooting |
+| [SOPS.md](SOPS.md) | Secret encryption (SOPS + Age) |
+| [k3s/README.md](k3s/README.md) | K3s install path, kube-apiserver OIDC |
+| [headlamp/README.md](headlamp/README.md) | Headlamp OIDC (Dex) + RBAC |
+
+## Research & findings
+
+| Doc | Contents |
+|-----|----------|
+| [research/](research/README.md) | Investigations, decisions, worked-around issues (e.g. why Envoy Gateway over Cilium Gateway API) |
+
+---
+
+**Kubernetes manifests:** [../kubernetes/AGENTS.md](../kubernetes/AGENTS.md) ·
+**Project layout & commands:** [../AGENTS.md](../AGENTS.md) ·
+**Debug scripts:** [../scripts/debugging/README.md](../scripts/debugging/README.md)

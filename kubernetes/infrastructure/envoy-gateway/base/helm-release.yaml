@@ -1,6 +1,6 @@
 ---
 # Envoy Gateway: pod-based Gateway API controller (replaces Cilium Gateway API, which cannot reach
-# co-located backends on this single node — see docs/cilium-gateway-api-findings.md). The controller
+# co-located backends on this single node — see docs/research/cilium-gateway-api-findings.md). The controller
 # watches Gateway/HTTPRoute and provisions an Envoy proxy Deployment per Gateway.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease

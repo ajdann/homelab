@@ -50,7 +50,7 @@ resources:
 - ../../cert-manager/issuers/overlays/dev
 
 # --- Ingress: Envoy Gateway (pod-based Gateway API) behind node kernel tailscale serve ---
-# Cilium Gateway API was abandoned (co-located envoy->backend bug; docs/cilium-gateway-api-findings.md).
+# Cilium Gateway API was abandoned (co-located envoy->backend bug; docs/research/cilium-gateway-api-findings.md).
 - ../../envoy-gateway/overlays/dev
 - ../../gateway/overlays/dev
 

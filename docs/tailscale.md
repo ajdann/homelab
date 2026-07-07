@@ -55,5 +55,5 @@ kubectl --kubeconfig secrets/kubeconfig-tailscale get nodes
 | Symptom | Check |
 |---------|--------|
 | TLS handshake timeout | HTTPS certs enabled; combined grant; delete stale `tailscale-operator` device in admin console |
-| Headlamp 401 after login | Node must resolve Pocket ID issuer / JWKS — [headlamp/README.md](headlamp/README.md) |
+| Headlamp 401 after login | apiserver OIDC must trust Dex (`dex.home.lab`) + node resolves it — [headlamp/README.md](headlamp/README.md), [identity.md](identity.md) |
 | Cursor MCP fails | `make setup-mcp` → `make mcp-check` — [.cursor/MCP.md](../.cursor/MCP.md) |

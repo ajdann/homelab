@@ -49,22 +49,28 @@ From **WSL** at the repo root:
 make contabo-cluster
 ```
 
-This runs automatically: stale Tailscale device prune (cold VM only) → K3s + host Tailscale → full Flux/homelab wait → Pocket ID ingress + OIDC → healthcheck. Expect **30–60 minutes**. No manual `fix-tailscale-stale-remote` or OIDC skip flags on a clean VM.
+This runs automatically: stale Tailscale device prune (cold VM only) → K3s + host Tailscale → full Flux/homelab wait → node `tailscale serve` → Envoy Gateway + Dex/apiserver OIDC → healthcheck. Expect **30–60 minutes**. No manual `fix-tailscale-stale-remote` or OIDC skip flags on a clean VM.
 
 For iterative fixes on an existing cluster, use `make remote-k3s-bootstrap` (faster, skips full homelab wait).
 
 ## Service URLs
 
-Replace `<TAILSCALE_DOMAIN>` with your tailnet (from `.env`):
+Apps are served at `*.home.lab` (`${DOMAIN}`) through the Envoy Gateway behind the node's kernel Tailscale.
+Add a hosts-file entry mapping the app names to the node's tailnet IP, and install the local CA — see
+[networking.md](networking.md) and [certificates.md](certificates.md).
 
 | Service | URL |
 |---------|-----|
-| Homepage | `https://homepage.<TAILSCALE_DOMAIN>` |
-| Grafana | `https://grafana.<TAILSCALE_DOMAIN>` |
-| Headlamp | `https://headlamp.<TAILSCALE_DOMAIN>` |
-| Pocket ID | `https://pocket-id.<TAILSCALE_DOMAIN>` |
+| Homepage | `https://homepage.home.lab` |
+| Grafana | `https://grafana.home.lab` |
+| Headlamp | `https://headlamp.home.lab` |
+| Alertmanager | `https://alertmanager.home.lab` |
+| Hubble | `https://hubble.home.lab` |
+| Policy Reporter | `https://policy-reporter.home.lab` |
+| Dex (OIDC) | `https://dex.home.lab` |
 
-Pocket ID first login: `/setup` (admin + passkey) — [../kubernetes/apps/pocket-id/README.md](../kubernetes/apps/pocket-id/README.md).
+Login to Grafana / Headlamp / Policy Reporter is OIDC via **Dex** (`admin@homelab.local`) — see
+[identity.md](identity.md).
 
 ## kubectl
 

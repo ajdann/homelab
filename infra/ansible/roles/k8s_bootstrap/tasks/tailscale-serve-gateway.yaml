@@ -2,7 +2,7 @@
 # Node kernel `tailscale serve` -> Envoy Gateway proxy NodePort.
 # Runs AFTER Flux so the Envoy-Gateway-provisioned proxy Service (dynamic name + NodePort) exists.
 # This is the fast path: browser -> tailnet :443 (kernel WireGuard, TLS) -> node -> EG NodePort ->
-# Envoy proxy pod -> backend pod. (Cilium Gateway was replaced; see docs/cilium-gateway-api-findings.md.)
+# Envoy proxy pod -> backend pod. (Cilium Gateway was replaced; see docs/research/cilium-gateway-api-findings.md.)
 - name: Wait for Envoy Gateway proxy Service (homelab gateway) with a NodePort
   kubernetes.core.k8s_info:
     kubeconfig: '{{ bootstrap_kubeconfig_path }}'

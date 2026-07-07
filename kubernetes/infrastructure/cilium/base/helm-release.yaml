@@ -33,7 +33,7 @@ spec:
     k8sServicePort: 6443
     # Cilium Gateway API DISABLED: on this single node its hostNetwork envoy could not reach a
     # co-located backend pod (cx_connect_fail; cilium#33243/#30510, not fixed on 1.17.4 or 1.19.5).
-    # Ingress is handled by Envoy Gateway (pod-based) instead — see docs/cilium-gateway-api-findings.md
+    # Ingress is handled by Envoy Gateway (pod-based) instead — see docs/research/cilium-gateway-api-findings.md
     # and kubernetes/infrastructure/envoy-gateway/. Cilium stays the CNI (kube-proxy replacement).
     gatewayAPI:
       enabled: false

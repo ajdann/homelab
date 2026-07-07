@@ -1,39 +1,42 @@
-# Headlamp + Pocket ID
+# Headlamp + Dex OIDC
 
 ## What ties them together
 
-- **Pocket ID** is the OIDC provider. Headlamp is registered as an OIDC client (issuer, client id, redirect URL).
-- **Headlamp** signs users in through Pocket ID (passkey), then uses the returned **id_token** as the **Kubernetes API bearer token** for in-cluster calls (read-only server mode uses the user’s token, not a static admin kubeconfig).
+- **Dex** is the OIDC provider (`https://dex.${DOMAIN}`). Headlamp is registered as a Dex `staticClient`.
+- **Headlamp** signs users in through Dex, then uses the returned **id_token** as the **Kubernetes API
+  bearer token** for in-cluster calls (the user's token, not a static admin kubeconfig).
 
-So Pocket ID proves *who the user is*; the cluster decides *what they may do* via normal RBAC on the identities extracted from that JWT.
+So Dex proves *who the user is*; the cluster decides *what they may do* via RBAC on the identities in that JWT.
+
+See [../identity.md](../identity.md) for the full OIDC picture and [../certificates.md](../certificates.md)
+for the local-CA trust.
 
 ## Cluster side (K3s API)
 
-The **kube-apiserver** must trust the same issuer and audience as Headlamp:
+The **kube-apiserver** must trust the same issuer and client as Headlamp
+(`infra/ansible/roles/k8s_bootstrap/tasks/k3s_apiserver_oidc.yaml`; vars in `group_vars/all.yaml`):
 
-- **Ansible** (`infra/ansible/roles/k8s_bootstrap/tasks/k3s_apiserver_oidc.yaml`) writes K3s `kube-apiserver-arg` OIDC settings (issuer URL, client id, username claim, optional groups claim). Toggles and defaults live in `infra/ansible/group_vars/all.yaml` (`k3s_apiserver_oidc_*`, `headlamp_oidc_k8s_group`).
-- Default issuer when `k3s_apiserver_oidc_issuer_url` is empty: `https://pocket-id.<TAILSCALE_DOMAIN>` (no trailing slash; must match Pocket ID discovery `issuer`).
-- The **node** must resolve the issuer host and reach JWKS (e.g. Tailscale MagicDNS on the host when using `*.ts.net` names).
-
-Client id in Pocket ID, Headlamp’s OIDC secret, and `k3s_apiserver_oidc_client_id` should stay aligned (default: `headlampHomelabK8s`).
+- Issuer (derived from `app_domain` when `k3s_apiserver_oidc_issuer_url` is empty): `https://dex.${DOMAIN}`
+  (i.e. `https://dex.home.lab`) — must match Dex discovery `issuer`.
+- `--oidc-ca-file` trusts the local `home.lab` CA so the apiserver can fetch JWKS.
+- The **node** resolves `dex.home.lab` via `/etc/hosts` → `127.0.0.1:443` (ServiceLB → Envoy Gateway).
+- Client id stays aligned across Dex, Headlamp's secret, and `k3s_apiserver_oidc_client_id`
+  (default `headlampHomelabK8s`).
 
 ## RBAC
 
-The API maps JWT **username** and **groups** to Kubernetes `User` / `Group` subjects. Bindings are GitOps-managed with Headlamp:
+The API maps JWT **username** (`email`) and **groups** to Kubernetes subjects. Bindings are GitOps-managed:
 
-- `kubernetes/infrastructure/headlamp/base/clusterrole-headlamp-oidc-nodes.yaml` — `ClusterRoleBinding` to built-in **`view`** plus a small **`headlamp-oidc-nodes`** role (core `nodes` / `nodes/status`), for the OIDC group (default **`admin`**).
+- `kubernetes/infrastructure/headlamp/base/clusterrole-headlamp-oidc-nodes.yaml` — binds the OIDC group
+  (default **`admin`**) to built-in **`view`** plus a small **`headlamp-oidc-nodes`** role (`nodes`).
 
-Create a Pocket ID user group named **`admin`** and request the **`groups`** scope on the Headlamp OIDC client so the id_token includes `"groups": ["admin"]`.
+The Dex user `admin@homelab.local` has group `admin` (Dex `staticPasswords`), and the Headlamp client
+requests the `groups` scope.
 
 ## Flux / secrets
 
-- Helm release and namespace: `kubernetes/infrastructure/headlamp/`.
-- OIDC env for the chart: `kubernetes/infrastructure/headlamp/overlays/dev/headlamp-oidc.secret.yaml`.
-- IdP app: `kubernetes/apps/pocket-id/` — see `README.md` for `/setup`, passkey, and OIDC client creation.
-
-## Debugging
-
-```bash
-bash /vagrant/scripts/debugging/diag-headlamp-oidc.sh
-bash /vagrant/scripts/debugging/check-pocket-id-oidc.sh
-```
+- Helm release + namespace: `kubernetes/infrastructure/headlamp/`.
+- OIDC config (SOPS): `kubernetes/infrastructure/headlamp/overlays/dev/headlamp-oidc.secret.enc.yaml`.
+- In-cluster TLS: Headlamp uses `-oidc-skip-tls-verify` for the local-CA-fronted `dex.home.lab`
+  (chart postRenderer) — see [../certificates.md](../certificates.md).
+- IdP app: `kubernetes/apps/dex/` (login: `admin@homelab.local`, see its `README.md`).

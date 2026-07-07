@@ -1,6 +1,6 @@
 ---
 # cert-manager: issues the local-CA wildcard *.home.lab cert used by the Envoy Gateway HTTPS
-# listener (custom-domain ingress). See docs/cilium-gateway-api-findings.md / the home.lab plan.
+# listener (custom-domain ingress). See docs/research/cilium-gateway-api-findings.md / the home.lab plan.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
