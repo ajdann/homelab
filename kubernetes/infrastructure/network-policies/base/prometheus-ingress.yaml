@@ -5,7 +5,7 @@ metadata:
   name: prometheus-ingress
   namespace: prometheus
 spec:
-  description: Default-deny ingress; allow control-plane, Envoy Gateway (Alertmanager UI), intra-ns, and Grafana (monitoring) queries.
+  description: Default-deny ingress; allow control-plane, Envoy Gateway (Alertmanager UI), intra-ns, Grafana (monitoring) queries, and Tempo remote-write (service-graph metrics).
   endpointSelector: {}
   ingress:
     # Envoy Gateway proxy pods front the Alertmanager UI (/alertmanager) behind node tailscale serve.
@@ -24,3 +24,11 @@ spec:
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
+    # Tempo metrics-generator remote-writes service-graph + span RED metrics to Prometheus (:9090).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tempo
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP
