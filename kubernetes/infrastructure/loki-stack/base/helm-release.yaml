@@ -267,7 +267,7 @@ spec:
               orgId: 1
               folder: Monitoring
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-overview
@@ -276,7 +276,7 @@ spec:
               orgId: 1
               folder: Monitoring
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab
@@ -284,7 +284,7 @@ spec:
               orgId: 1
               folder: Security
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-security
@@ -292,7 +292,7 @@ spec:
               orgId: 1
               folder: Monitoring
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-node
@@ -300,7 +300,7 @@ spec:
               orgId: 1
               folder: Network
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-network
@@ -308,7 +308,7 @@ spec:
               orgId: 1
               folder: Monitoring
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-blackbox
@@ -316,7 +316,7 @@ spec:
               orgId: 1
               folder: Monitoring
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-sre
