@@ -36,6 +36,10 @@ spec:
       # it once (it already sets the containerd socket). falcosecurity/charts#888.
       config_files:
         - /dummy
+      # config_files points at a nonexistent path, so config-file watching has nothing valid
+      # to inotify-watch ("could not initialize inotify handler"). Not needed under GitOps —
+      # config changes arrive via a pod restart.
+      watch_config_files: false
     resources:
       requests:
         cpu: 50m
