@@ -37,6 +37,11 @@ spec:
       metricsGenerator:
         enabled: true
         remoteWriteUrl: 'http://prometheus-kube-prometheus-prometheus.prometheus.svc.cluster.local:9090/api/v1/write'
+        # service_graphs: draw virtual nodes for uninstrumented peers (from the span peer.service tag set
+        # on the Envoy proxy) so the graph shows homelab.gateway -> each backend host, not just user -> gateway.
+        processor:
+          service_graphs:
+            enable_virtual_node_label: true
       overrides:
         defaults:
           metrics_generator:

@@ -30,3 +30,11 @@ spec:
           environment:
             name: ENVOY_POD_NAME
             defaultValue: "-"
+        # peer.service = the requested host (grafana.home.lab, dex.home.lab, ...). Tempo's service-graph
+        # processor (peer_attributes default includes peer.service) uses this to draw an edge from
+        # homelab.gateway to a virtual node per backend — enriching the graph beyond user -> gateway.
+        "peer.service":
+          type: RequestHeader
+          requestHeader:
+            name: ":authority"
+            defaultValue: unknown
