@@ -340,9 +340,12 @@ spec:
           root_url: 'https://grafana.${DOMAIN}/'
           domain: 'grafana.${DOMAIN}'
           serve_from_sub_path: false
-        # Landing page = provisioned "Homelab Overview" dashboard (uid must match dashboards/homelab-overview.json).
+        # Landing page = provisioned "Homelab Overview" dashboard. Use the file path (not uid):
+        # default_home_dashboard_uid needs a DB lookup at startup, which races dashboard provisioning
+        # (Grafana reads config before the file provider imports the dashboard) and silently falls back
+        # to the welcome page. The path is resolved at request time, so it is provisioning-order safe.
         dashboards:
-          default_home_dashboard_uid: homelab-overview
+          default_home_dashboard_path: /var/lib/grafana/dashboards/homelab-overview/homelab-overview.json
         security:
           admin_user: admin
           admin_password: admin
