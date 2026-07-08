@@ -103,10 +103,6 @@ spec:
       enabled: false
 
     prometheus-node-exporter:
-      # systemd collector talks to host D-Bus; K3s/containerd AppArmor blocks it without unconfined.
-      # https://github.com/prometheus-community/helm-charts/issues/2304
-      podAnnotations:
-        container.apparmor.security.beta.kubernetes.io/node-exporter: unconfined
       # hostRootFsMount adds --path.rootfs in the chart; also listing it in extraArgs duplicates the flag and crashes node-exporter.
       hostRootFsMount:
         enabled: false
@@ -116,15 +112,16 @@ spec:
           mountPath: /host/root
           readOnly: true
           type: Directory
-      # Core metrics + PSI, plus systemd/processes/tcpstat (default-disabled in node-exporter)
-      # so the node-exporter-full dashboard's systemd/PID/thread/process/TCP panels populate.
-      # systemd talks to host D-Bus (needs the apparmor unconfined annotation above).
+      # Core metrics + PSI, plus processes/tcpstat (default-disabled in node-exporter) so the
+      # node-exporter-full dashboard's PID/thread/process/TCP-stat/socket panels populate.
+      # NOTE: --collector.systemd is intentionally omitted — it needs the host systemd private /
+      # D-Bus socket mounted into the pod (privileged), which isn't worth it for a single homelab
+      # node, so the dashboard's "Systemd *" panels stay empty by design.
       extraArgs:
         - --path.rootfs=/host/root
         - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
         - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
         - --collector.pressure
-        - --collector.systemd
         - --collector.processes
         - --collector.tcpstat
       # CPU 50m -> 100m: node-exporter was ~72% throttled (scrape latency/gaps).
