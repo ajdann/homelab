@@ -18,66 +18,44 @@ spec:
         kind: HelmRepository
         name: kubescape
         namespace: kubescape
-  # node-agent (eBPF runtime scanner) was CPU-starved (200m limit, 82% throttled) so its
-  # 1s /livez probe timed out -> liveness SIGTERM (exit 143) -> 600+ CrashLoopBackOff restarts,
-  # which itself burned CPU. Relax the probes so a busy node doesn't trigger false liveness kills.
+  # kube-prometheus-stack only scrapes ServiceMonitors labelled release=prometheus. The chart's
+  # SMs (kubescape-monitor, prometheus-exporter) omit that label, so Kubescape's compliance
+  # metrics were never scraped into Prometheus/Grafana. Add it to every ServiceMonitor the chart
+  # renders. JSON6902 + target selector (a bare strategic-merge patch gets a [noNs] Id from Flux
+  # and won't match namespaced resources).
   postRenderers:
     - kustomize:
         patches:
-          # target-selector + JSON6902 (not bare strategic merge: Flux computes a [noNs] Id for
-          # merge patches and cannot match namespaced resources). node-agent is the sole container.
           - target:
-              group: apps
+              group: monitoring.coreos.com
               version: v1
-              kind: DaemonSet
-              name: node-agent
-              namespace: kubescape
+              kind: ServiceMonitor
             patch: |
-              - op: replace
-                path: /spec/template/spec/containers/0/livenessProbe/initialDelaySeconds
-                value: 90
-              - op: replace
-                path: /spec/template/spec/containers/0/livenessProbe/periodSeconds
-                value: 10
-              - op: replace
-                path: /spec/template/spec/containers/0/livenessProbe/timeoutSeconds
-                value: 5
-              - op: replace
-                path: /spec/template/spec/containers/0/livenessProbe/failureThreshold
-                value: 6
-              - op: replace
-                path: /spec/template/spec/containers/0/readinessProbe/periodSeconds
-                value: 10
-              - op: replace
-                path: /spec/template/spec/containers/0/readinessProbe/timeoutSeconds
-                value: 5
-              - op: replace
-                path: /spec/template/spec/containers/0/readinessProbe/failureThreshold
-                value: 6
+              - op: add
+                path: /metadata/labels/release
+                value: prometheus
   values:
     clusterName: homelab
     global:
       # K3s: node-agent must find runc under rancher path (/host = chart mount prefix).
       overrideRuntimePath: /host/var/lib/rancher/k3s/data/current/bin/runc
     capabilities:
-      # Scheduled scans only (kubescapeScheduler / kubevulnScheduler); no continuous API watch.
-      configurationScan: enable
+      # Trimmed to configuration/posture scanning only. Image CVEs are covered by Trivy Operator
+      # and runtime detection by Falco, so vulnerabilityScan + relevancy are OFF — which also
+      # removes the eBPF node-agent DaemonSet that was crash-looping (1200+ restarts).
+      configurationScan: enable      # NSA / MITRE / CIS framework posture scan (the unique value)
+      nodeScan: enable               # host/kubelet CIS checks (on-demand scan pod, no daemon)
+      prometheusExporter: enable      # exposes compliance scores -> Prometheus/Grafana
       continuousScan: disable
-      nodeScan: enable
-      vulnerabilityScan: enable
-      relevancy: enable
-      prometheusExporter: enable
-      # Runtime/malware overlap Falco; network/seccomp services are always-on, not cron-based.
-      runtimeDetection: disable
+      vulnerabilityScan: disable     # Trivy Operator covers image CVEs
+      relevancy: disable             # eBPF relevancy needs the node-agent -> removed
+      runtimeDetection: disable      # Falco covers runtime
       malwareDetection: disable
       networkPolicyService: disable
       seccompProfileService: disable
     kubescapeScheduler:
-      # Weekly Sunday 03:00 — cluster configuration scan.
+      # Weekly Sunday 03:00 — cluster configuration/posture scan.
       scanSchedule: "0 3 * * 0"
-    kubevulnScheduler:
-      # Weekly Sunday 04:00 — image vulnerability scan (after config scan).
-      scanSchedule: "0 4 * * 0"
     kubescape:
       submit: false
       serviceMonitor:
@@ -98,24 +76,6 @@ spec:
         limits:
           cpu: 200m
           memory: 128Mi
-    nodeAgent:
-      resources:
-        requests:
-          cpu: 50m
-          memory: 128Mi
-        # Bumped from 200m/128Mi: eBPF scanner needs CPU headroom to keep /livez responsive
-        # and avoid the throttle -> probe-timeout -> restart death spiral.
-        limits:
-          cpu: 500m
-          memory: 256Mi
-    kubevuln:
-      resources:
-        requests:
-          cpu: 25m
-          memory: 64Mi
-        limits:
-          cpu: 200m
-          memory: 256Mi
     prometheusExporter:
       enableWorkloadMetrics: false
       resources:
