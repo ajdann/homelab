@@ -44,9 +44,9 @@ spec:
       # and runtime detection by Falco, so vulnerabilityScan + relevancy are OFF — which also
       # removes the eBPF node-agent DaemonSet that was crash-looping (1200+ restarts).
       configurationScan: enable      # NSA / MITRE / CIS framework posture scan (the unique value)
-      nodeScan: enable               # host/kubelet CIS checks (on-demand scan pod, no daemon)
       prometheusExporter: enable      # exposes compliance scores -> Prometheus/Grafana
       continuousScan: disable
+      nodeScan: disable              # host/kubelet CIS; deploys the eBPF node-agent DaemonSet -> off
       vulnerabilityScan: disable     # Trivy Operator covers image CVEs
       relevancy: disable             # eBPF relevancy needs the node-agent -> removed
       runtimeDetection: disable      # Falco covers runtime
