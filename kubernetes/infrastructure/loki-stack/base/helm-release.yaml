@@ -54,6 +54,15 @@ spec:
           retention_period: 72h
         limits_config:
           retention_period: 72h
+          # Single-binary, low-volume Loki: stop splitting each query into many subqueries.
+          # A Grafana dashboard opening many panels at once otherwise overruns the frontend
+          # queue -> "too many outstanding requests" errors on the panels.
+          split_queries_by_interval: 0
+          max_query_parallelism: 8
+        frontend:
+          max_outstanding_per_tenant: 4096
+        querier:
+          max_concurrent: 8
 
       # Security context
       podSecurityContext:
