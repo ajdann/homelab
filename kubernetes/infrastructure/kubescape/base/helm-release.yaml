@@ -40,19 +40,28 @@ spec:
       # K3s: node-agent must find runc under rancher path (/host = chart mount prefix).
       overrideRuntimePath: /host/var/lib/rancher/k3s/data/current/bin/runc
     capabilities:
-      # Trimmed to configuration/posture scanning only. Image CVEs are covered by Trivy Operator
-      # and runtime detection by Falco, so vulnerabilityScan + relevancy are OFF — which also
-      # removes the eBPF node-agent DaemonSet that was crash-looping (1200+ restarts).
+      # Trimmed to configuration/posture scanning + Prometheus export ONLY. Everything that would
+      # deploy the eBPF node-agent DaemonSet (host SBOM/scan, relevancy, runtime observability,
+      # network/seccomp/http/profile services) is disabled — the node-agent was crash-looping and
+      # its jobs overlap Trivy (image CVEs) and Falco (runtime). configurationScan is API-based, so
+      # it needs no daemon. NOTE: these all default to "enable", so each must be set explicitly.
       configurationScan: enable      # NSA / MITRE / CIS framework posture scan (the unique value)
-      prometheusExporter: enable      # exposes compliance scores -> Prometheus/Grafana
+      prometheusExporter: enable     # exposes compliance scores -> Prometheus/Grafana
+      # --- all node-agent drivers OFF (removes the DaemonSet) + kubevuln (Trivy covers CVEs) ---
       continuousScan: disable
-      nodeScan: disable              # host/kubelet CIS; deploys the eBPF node-agent DaemonSet -> off
-      vulnerabilityScan: disable     # Trivy Operator covers image CVEs
-      relevancy: disable             # eBPF relevancy needs the node-agent -> removed
-      runtimeDetection: disable      # Falco covers runtime
-      malwareDetection: disable
+      nodeScan: disable
+      nodeSbomGeneration: disable
+      vulnerabilityScan: disable
+      relevancy: disable
+      runtimeObservability: disable
       networkPolicyService: disable
+      networkEventsStreaming: disable
+      nodeProfileService: disable
+      httpDetection: disable
+      runtimeDetection: disable
+      malwareDetection: disable
       seccompProfileService: disable
+      admissionController: disable
     kubescapeScheduler:
       # Weekly Sunday 03:00 — cluster configuration/posture scan.
       scanSchedule: "0 3 * * 0"
