@@ -30,6 +30,12 @@ spec:
       http_output:
         enabled: true
         url: http://falcosidekick.falcosidekick.svc.cluster.local:2801/
+      # Falco 0.41+ bundles the container plugin AND an /etc/falco/config.d/ drop-in that
+      # loads it, while the chart also defines it in falco.yaml -> "found another plugin with
+      # name container" crash. Disable config.d loading so only the chart's falco.yaml defines
+      # it once (it already sets the containerd socket). falcosecurity/charts#888.
+      config_files:
+        - /dummy
     resources:
       requests:
         cpu: 50m
