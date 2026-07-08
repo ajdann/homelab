@@ -159,6 +159,9 @@ spec:
         labels:
           headlamp-prometheus: "true"
       prometheusSpec:
+        # Accept remote-write (Tempo metrics-generator pushes service-graph + span RED metrics here for
+        # the Grafana service graph). See kubernetes/infrastructure/tempo/base/helm-release.yaml.
+        enableRemoteWriteReceiver: true
         labels:
           app.kubernetes.io/name: prometheus
         podMetadata:

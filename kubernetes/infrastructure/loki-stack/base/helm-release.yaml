@@ -222,7 +222,8 @@ spec:
               jsonData:
                 implementation: prometheus
                 handleGrafanaManagedAlerts: false
-            # Tempo: distributed traces from Beyla (eBPF). Trace-to-logs links to Loki by pod/namespace.
+            # Tempo: ingress request traces from Envoy Gateway (OTel). nodeGraph + serviceMap enable the
+            # Grafana "Service Graph" node view (fed by Tempo metrics-generator -> Prometheus). Trace-to-logs -> Loki.
             - name: Tempo
               uid: tempo
               type: tempo

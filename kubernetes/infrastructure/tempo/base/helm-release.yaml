@@ -31,7 +31,19 @@ spec:
     fullnameOverride: tempo
     tempo:
       retention: 48h
-      # Enable OTLP ingest (Beyla exports OTLP gRPC on 4317).
+      # Metrics generator: derive a service graph + span (RED) metrics from traces and remote-write them to
+      # Prometheus, powering Grafana's Tempo "Service Graph" node view. Processors enabled via overrides.
+      # (Needs prometheusSpec.enableRemoteWriteReceiver — see infrastructure/prometheus/base/helm-release.yaml.)
+      metricsGenerator:
+        enabled: true
+        remoteWriteUrl: 'http://prometheus-kube-prometheus-prometheus.prometheus.svc.cluster.local:9090/api/v1/write'
+      overrides:
+        defaults:
+          metrics_generator:
+            processors:
+              - service-graphs
+              - span-metrics
+      # Enable OTLP ingest (Envoy Gateway exports OTLP gRPC on 4317).
       receivers:
         otlp:
           protocols:
