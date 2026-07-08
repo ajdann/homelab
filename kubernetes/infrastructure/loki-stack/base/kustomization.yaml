@@ -17,7 +17,6 @@ configMapGenerator:
   - name: loki-stack-grafana-homelab-security-dashboard
     files:
       - homelab-falco.json=dashboards/falco-loki.json
-      - homelab-kubescape.json=dashboards/kubescape-prometheus.json
       - homelab-trivy-operator.json=dashboards/trivy-operator.json
     options:
       disableNameSuffixHash: true
@@ -29,7 +28,6 @@ configMapGenerator:
   - name: loki-stack-grafana-cilium-dashboard
     files:
       - cilium-agent.json=dashboards/cilium-agent.json
-      - cilium-operator.json=dashboards/cilium-operator.json
       - hubble.json=dashboards/hubble.json
     options:
       disableNameSuffixHash: true

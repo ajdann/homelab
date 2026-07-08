@@ -37,21 +37,13 @@ spec:
       limits:
         cpu: 500m
         memory: 384Mi
+    # Default-deny egress (falco-egress CNP) has no internet access, so the falcoctl
+    # artifact downloader (ghcr.io) times out -> Init:CrashLoopBackOff. Disable it and
+    # use the ruleset bundled in the Falco image instead (no rule auto-updates, which
+    # keeps egress locked down). Re-enable + add toFQDNs egress if fresh rules are needed.
     falcoctl:
       artifact:
         install:
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              cpu: 200m
-              memory: 256Mi
+          enabled: false
         follow:
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              cpu: 200m
-              memory: 256Mi
+          enabled: false

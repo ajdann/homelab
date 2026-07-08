@@ -79,14 +79,17 @@ spec:
     hubble:
       enabled: true
       metrics:
+        # Source/destination label contexts so the Hubble Grafana dashboard's per-workload /
+        # per-namespace panels populate — bare contexts only emit cluster-aggregate series,
+        # which leaves most of the dashboard empty.
         enabled:
-          - dns
-          - drop
-          - tcp
-          - flow
+          - dns:query;ignoreAAAA
+          - drop:sourceContext=pod;destinationContext=pod
+          - tcp:sourceContext=pod;destinationContext=pod
+          - flow:sourceContext=pod;destinationContext=pod
           - port-distribution
           - icmp
-          - httpV2
+          - httpV2:exemplars=true;labelsContext=source_namespace,source_workload,destination_namespace,destination_workload,traffic_direction
         serviceMonitor:
           enabled: false
       relay:

@@ -116,12 +116,17 @@ spec:
           mountPath: /host/root
           readOnly: true
           type: Directory
-      # Homelab low-resource: core metrics + PSI only (drops processes/interrupts/tcpstat/systemd).
+      # Core metrics + PSI, plus systemd/processes/tcpstat (default-disabled in node-exporter)
+      # so the node-exporter-full dashboard's systemd/PID/thread/process/TCP panels populate.
+      # systemd talks to host D-Bus (needs the apparmor unconfined annotation above).
       extraArgs:
         - --path.rootfs=/host/root
         - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
         - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
         - --collector.pressure
+        - --collector.systemd
+        - --collector.processes
+        - --collector.tcpstat
       # CPU 50m -> 100m: node-exporter was ~72% throttled (scrape latency/gaps).
       resources:
         requests:
