@@ -77,7 +77,38 @@ spec:
       scanJobsConcurrentLimit: 2
       metricsFindingsEnabled: true
     trivy:
+      # Only report CVEs that have a fix available (no point flagging unpatchable ones).
       ignoreUnfixed: true
+      # --- .trivyignore: simple allow-list of CVE IDs to suppress -------------------------------
+      # Use for CVEs you've reviewed and accepted (e.g. a fixable CVE in an upstream image you
+      # can't bump yet, or one that isn't applicable to how we run it). One ID per line; put the
+      # reason + review date in a comment above each. Rendered into the trivy config as .trivyignore.
+      # Review periodically: an ignored CVE stays hidden even after the image is upgraded — prune
+      # stale entries so you don't mask a real regression.
+      ignoreFile: |
+        # --- accepted / not-applicable CVEs (add real entries below) ---
+        # Example (uncomment + document before use):
+        # grafana: fixable only in a chart bump we haven't taken yet; reviewed 2026-07-09
+        # CVE-2024-0001
+      # --- ignorePolicy: programmatic (Rego) suppression — the trivy-operator equivalent of VEX ---
+      # trivy-operator has no native VEX value, so justified/rule-based acceptance is done here.
+      # SAFE DEFAULT: ignore nothing (default ignore = false). Add rules to accept CVEs by ID,
+      # package, or severity with an explanatory comment. Most specific policy wins; per-namespace
+      # variants are possible via trivy.ignorePolicy.<namespace>.
+      # https://aquasecurity.github.io/trivy/latest/docs/configuration/filtering/#by-open-policy-agent
+      ignorePolicy: |
+        package trivy
+
+        default ignore = false
+
+        # --- justified suppressions (VEX-style); uncomment + document why before enabling ---
+        # Accept a specific CVE cluster-wide:
+        # ignore { input.VulnerabilityID == "CVE-2024-0001" }
+        # Accept a CVE only for one image (e.g. an upstream base we don't control):
+        # ignore {
+        #   input.VulnerabilityID == "CVE-2024-0001"
+        #   input.PkgName == "openssl"
+        # }
       resources:
         requests:
           cpu: 50m
