@@ -43,9 +43,11 @@ see [identity.md](identity.md).
   `kubernetes/infrastructure/envoy-gateway/base/envoy-proxy.yaml`.
 
 - **Service graph**: Tempo's metrics-generator derives `traces_service_graph_*` + `traces_spanmetrics_*`
-  into Prometheus (remote-write), viewable in Grafana → Explore → Tempo → **Service Graph**. Because traces
-  are ingress-only/single-tier, the graph is shallow (`user → homelab.gateway`); the richer live map is
-  **Hubble UI** (`hubble.${DOMAIN}`, L3/L4, per-namespace).
+  into Prometheus (remote-write), viewable in Grafana → Explore → Tempo → **Service Graph**. A `peer.service`
+  tag on the Envoy spans (the requested host) makes Tempo draw a virtual node per backend, so the graph is a
+  hub-and-spoke: `user → homelab.gateway → {grafana,dex,headlamp,homepage,hubble,alertmanager}.home.lab`.
+  (Edge direction is approximate — it's synthesised from single-tier ingress spans, not real backend spans.)
+  For a live L3/L4 map of all cluster traffic, **Hubble UI** (`hubble.${DOMAIN}`) is still the richer view.
 
 > Scope: this traces **ingress** (north-south) requests — the user-facing request + backend response time,
 > covering essentially all the (single-tier) apps. It does not capture east-west app→app spans (that needs
