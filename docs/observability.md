@@ -42,6 +42,11 @@ see [identity.md](identity.md).
   and jump to the matching Loki access log via trace→logs. Config:
   `kubernetes/infrastructure/envoy-gateway/base/envoy-proxy.yaml`.
 
+- **Service graph**: Tempo's metrics-generator derives `traces_service_graph_*` + `traces_spanmetrics_*`
+  into Prometheus (remote-write), viewable in Grafana → Explore → Tempo → **Service Graph**. Because traces
+  are ingress-only/single-tier, the graph is shallow (`user → homelab.gateway`); the richer live map is
+  **Hubble UI** (`hubble.${DOMAIN}`, L3/L4, per-namespace).
+
 > Scope: this traces **ingress** (north-south) requests — the user-facing request + backend response time,
 > covering essentially all the (single-tier) apps. It does not capture east-west app→app spans (that needs
 > Beyla, blocked by Cilium sockmap, or per-app instrumentation) — see
