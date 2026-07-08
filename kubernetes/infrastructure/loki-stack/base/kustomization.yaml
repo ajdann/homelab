@@ -9,6 +9,11 @@ resources:
 # ingress disabled (Tailscale is now only the kube-API proxy). Reversible: uncomment.
 # - ingress.yaml
 configMapGenerator:
+  - name: loki-stack-grafana-overview-dashboard
+    files:
+      - homelab-overview.json=dashboards/homelab-overview.json
+    options:
+      disableNameSuffixHash: true
   - name: loki-stack-grafana-homelab-dashboard
     files:
       - homelab-k8s-global.json=dashboards/k8s-views-global.json

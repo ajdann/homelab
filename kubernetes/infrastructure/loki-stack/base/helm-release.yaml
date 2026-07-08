@@ -253,6 +253,15 @@ spec:
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/default
+            # Landing page: single-screen "is anything on fire / host / k8s / user-facing" overview.
+            - name: homelab-overview
+              orgId: 1
+              folder: Monitoring
+              type: file
+              disableDeletion: true
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab-overview
             # Separate provider avoids duplicate dashboards-default volume with gnetId downloads.
             - name: homelab
               orgId: 1
@@ -306,6 +315,7 @@ spec:
       # Patched dashboards via ConfigMap (homelab provider). gnetId download sed breaks
       # modern dashboards that use datasource uid objects (e.g. ${ds_prometheus}).
       dashboardsConfigMaps:
+        homelab-overview: loki-stack-grafana-overview-dashboard
         homelab: loki-stack-grafana-homelab-dashboard
         homelab-security: loki-stack-grafana-homelab-security-dashboard
         homelab-node: loki-stack-grafana-node-exporter-dashboard
@@ -330,6 +340,9 @@ spec:
           root_url: 'https://grafana.${DOMAIN}/'
           domain: 'grafana.${DOMAIN}'
           serve_from_sub_path: false
+        # Landing page = provisioned "Homelab Overview" dashboard (uid must match dashboards/homelab-overview.json).
+        dashboards:
+          default_home_dashboard_uid: homelab-overview
         security:
           admin_user: admin
           admin_password: admin
