@@ -14,11 +14,24 @@ Gate: `kubernetes/infrastructure/overlays/dev/kustomization.yaml` and `kubernete
 | **Policy Reporter** | Policy violation UI                                    |
 | **Falco**           | Runtime syscall / K8s audit anomalies                  |
 | **Falcosidekick**   | Falco events → Loki                                    |
-| **Kubescape**       | Scheduled config + image vuln scans (weekly, not 24/7) |
-| **Trivy Operator**  | CIS compliance (replaces kube-bench)                   |
+| **Kubescape**       | Scheduled config/posture scan → NSA/MITRE/CIS (weekly; node-agent + image-vuln disabled) |
+| **Trivy Operator**  | Config-audit, RBAC & infra assessment + CIS compliance (image CVE scan off — see note) |
 | **Wazuh**           | SIEM / FIM — **commented out** in dev overlay (heavy)  |
 | **Nessus**          | Optional external Vagrant VM, not in cluster manifests |
 
+
+### Image vulnerability scanning: intentionally off
+
+Trivy's image CVE scanner (`vulnerabilityScannerEnabled: false`) and Kubescape's image-vuln path
+are **disabled on purpose**. This homelab builds no images, so image CVEs are mostly un-actionable
+(the only fix is bumping the upstream chart) and the per-image scan jobs are the heaviest workload.
+We keep only the scanners whose findings are actionable on our own manifests/cluster — **config
+audit, RBAC, infra assessment, CIS compliance** (Trivy) and **NSA/MITRE/CIS posture** (Kubescape).
+
+Image freshness (the real remediation for third-party CVEs) is handled by **Renovate**, which opens
+chart/image-bump PRs against `dev` — see [renovate.json5](../renovate.json5). To restore image CVE
+visibility, set `vulnerabilityScannerEnabled: true` in the Trivy HelmRelease (the colocated
+`.trivyignore` + `ignorePolicy` there stay dormant until then).
 
 pfSense export: `infra/pfsense/pfsense-config.xml`
 

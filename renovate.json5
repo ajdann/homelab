@@ -1,0 +1,44 @@
+{
+  // Renovate keeps third-party dependencies current — the real remediation for image CVEs in a
+  // homelab that builds no images (Trivy's image-vuln scanner is intentionally off; see
+  // docs/security.md). It opens update PRs against `dev` so Flux reconciles/tests them before they
+  // reach `main`.
+  //
+  // Managers auto-enabled by config:recommended and relevant here:
+  //   - flux         -> HelmRelease spec.chart.spec.version + HelmRepository (Cilium, kube-prometheus
+  //                     -stack, Loki, Trivy, Kubescape, Falco, cert-manager, Envoy Gateway, ...)
+  //   - helm-values  -> image tags inside HelmRelease values (e.g. Grafana image.tag)
+  //   - github-actions -> .github/workflows/*
+  //
+  // Runner: the Mend Renovate GitHub App (install once on the repo) OR the self-hosted workflow at
+  // .github/workflows/renovate.yml. Renovate reads THIS file from the repo DEFAULT branch (`main`),
+  // so it only takes effect once this config has been merged to `main`.
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: [
+    "config:recommended",
+    ":dependencyDashboard",
+    ":semanticCommits",
+  ],
+  // PRs target the deploy branch (Flux tracks `dev`), not the archive branch `main`.
+  baseBranches: ["dev"],
+  timezone: "Europe/Berlin",
+  // Batch updates into a weekly window so PRs don't trickle in all week.
+  schedule: ["before 7am on monday"],
+  labels: ["dependencies"],
+  prConcurrentLimit: 5,
+  prHourlyLimit: 2,
+  packageRules: [
+    {
+      // Majors can be breaking (CRD/API changes) — list them on the Dependency Dashboard and only
+      // open a PR after you tick the box, rather than auto-raising them.
+      matchUpdateTypes: ["major"],
+      dependencyDashboardApproval: true,
+      addLabels: ["major"],
+    },
+    {
+      // One rollup PR for CI action bumps instead of one per action.
+      matchManagers: ["github-actions"],
+      groupName: "github-actions",
+    },
+  ],
+}
