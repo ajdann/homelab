@@ -64,12 +64,14 @@ spec:
       cron: "0 3 * * *"
       reportType: summary
     trivyOperator:
-      # All scanners enabled so the Grafana "Trivy Operator" dashboard has data
-      # (vulnerabilities, config audit, RBAC, infra, secrets). Node headroom is
-      # ample (8 CPU / 24Gi, ~26% used); image-pull scan jobs are capped by
-      # scanJobsConcurrentLimit below.
+      # Image CVE scanning is DISABLED on purpose: this homelab builds no images, so image CVEs are
+      # mostly un-actionable (the only fix is bumping the upstream chart, tracked separately) and the
+      # per-image scan jobs are Trivy's heaviest workload. We keep the scanners whose findings ARE
+      # actionable on our own manifests/cluster — config audit, RBAC, infra, and CIS compliance.
+      # Re-enable vulnerabilityScannerEnabled for image CVE visibility (the .trivyignore +
+      # ignorePolicy below apply only to it and stay dormant until then).
       clusterComplianceEnabled: true
-      vulnerabilityScannerEnabled: true
+      vulnerabilityScannerEnabled: false
       configAuditScannerEnabled: true
       rbacAssessmentScannerEnabled: true
       infraAssessmentScannerEnabled: true
