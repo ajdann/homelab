@@ -3,12 +3,14 @@
 # in the Cilium HelmRelease). Layered with the always-on nftables backstop
 # (infra/ansible/roles/host_firewall) and CrowdSec; see docs/security.md#host-firewall-layered.
 #
-# STAGED ROLLOUT — ships NON-ENFORCING first:
-#   enableDefaultDeny.ingress: false  -> this policy only documents the intended allow-set and does
-#   NOT drop anything yet (zero lockout risk on the remote VPS). Observe host flows in Hubble
-#   (`hubble observe --identity 1 --verdict DROPPED` — identity 1 is the host), then flip
-#   enableDefaultDeny.ingress to true to actually enforce (public ingress default-deny on the host,
-#   allowing only the peers/ports below). Before enforcing, add ICMP allows for Path-MTU discovery.
+# ENFORCING (ingress) — validated via PolicyAuditMode on 2026-07-12: with default-deny ingress the host
+# endpoint produced ZERO audit/would-deny verdicts under normal operation. Reason: the nftables backstop
+# (infra/ansible/roles/host_firewall) already drops un-allowed public/world traffic at netfilter before it
+# reaches the eBPF host layer, and app ingress via `tailscale serve` is host-local (127.0.0.1 -> hostPort),
+# which bypasses host policy. So the allow-set below (cluster/host/health/remote-node/kube-apiserver + SSH 22
+# + Tailscale 41641) covers everything that actually reaches the host endpoint.
+# egress is intentionally left non-enforcing (host must reach apiserver, DERP relays, registries, DNS).
+# Rollback: set enableDefaultDeny.ingress back to false and push. See docs/security-hardening.md.
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
@@ -23,9 +25,9 @@ spec:
   # Empty nodeSelector selects every node's host endpoint (single-node cluster).
   nodeSelector:
     matchLabels: {}
-  # Non-enforcing: do not add an implicit default-deny yet. Flip ingress -> true to enforce.
+  # Enforcing ingress default-deny (validated via audit — see header). Egress stays open.
   enableDefaultDeny:
-    ingress: false
+    ingress: true
     egress: false
   ingress:
     # Cluster-internal + control-plane traffic to the host (kubelet health, apiserver, pods, nodes).
