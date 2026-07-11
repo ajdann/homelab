@@ -14,8 +14,8 @@ Gate: `kubernetes/infrastructure/overlays/dev/kustomization.yaml` and `kubernete
 | **Policy Reporter** | Policy violation UI                                    |
 | **Falco**           | Runtime syscall / K8s audit anomalies                  |
 | **Falcosidekick**   | Falco events → Loki                                    |
-| **Kubescape**       | Scheduled config/posture scan → NSA/MITRE/CIS (weekly; node-agent + image-vuln disabled) |
-| **Trivy Operator**  | Config-audit, RBAC & infra assessment + CIS compliance (image CVE scan off — see note) |
+| **Kubescape**       | **Disabled** — overlapped Trivy (config/compliance); use its CLI on-demand for MITRE ATT&CK |
+| **Trivy Operator**  | Config-audit, RBAC & infra assessment + CIS/NSA/PSS compliance (image CVE scan off — see note) |
 | **Wazuh**           | SIEM / FIM — **commented out** in dev overlay (heavy)  |
 | **Nessus**          | Optional external Vagrant VM, not in cluster manifests |
 
