@@ -15,7 +15,7 @@
     timeout: 120
 
 - name: Check whether metrics-server is already patched for hostNetwork
-  ansible.builtin.command: grep -q 'hostNetwork: true' {{ ms_deploy_file }}
+  ansible.builtin.command: "grep -q 'hostNetwork: true' {{ ms_deploy_file }}"
   register: ms_hostnetwork_check
   failed_when: false
   changed_when: false
