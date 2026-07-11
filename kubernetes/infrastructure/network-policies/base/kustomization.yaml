@@ -15,7 +15,8 @@ resources:
   - policy-reporter-ingress.yaml
   - falco-ingress.yaml
   - falcosidekick-ingress.yaml
-  - kubescape-ingress.yaml
+  # Kubescape disabled in the infra overlay (namespace not created) — policy would fail to apply.
+  # - kubescape-ingress.yaml
   - trivy-system-ingress.yaml
   - kyverno-ingress.yaml
   - kured-ingress.yaml
@@ -29,7 +30,8 @@ resources:
   - policy-reporter-egress.yaml
   - falco-egress.yaml
   - falcosidekick-egress.yaml
-  - kubescape-egress.yaml
+  # Kubescape disabled in the infra overlay (namespace not created) — policy would fail to apply.
+  # - kubescape-egress.yaml
   - trivy-system-egress.yaml
   - kyverno-egress.yaml
   - kured-egress.yaml
