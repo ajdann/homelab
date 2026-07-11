@@ -203,9 +203,10 @@ spec:
             kubernetes_sd_configs:
               - role: node
             relabel_configs:
+              # $${1} escapes Flux postBuild envsubst (renders to literal ${1} for Prometheus).
               - source_labels: [__address__]
                 regex: '(.*):.*'
-                replacement: '${1}:6060'
+                replacement: '$${1}:6060'
                 target_label: __address__
               - source_labels: [__meta_kubernetes_node_name]
                 target_label: instance
