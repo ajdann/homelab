@@ -11,9 +11,27 @@
 
 # Gateway API CRDs (standard channel: GatewayClass/Gateway/HTTPRoute/GRPCRoute/ReferenceGrant) must
 # exist before the homelab Kustomization applies Gateway/HTTPRoute resources. Consumed by Envoy Gateway
-# (Cilium's own gatewayAPI is disabled — see docs/research/cilium-gateway-api-findings.md). v1.4.1 tracks the
-# Gateway API version supported by the current stack. server-side apply: these CRDs exceed the client-side
-# last-applied annotation size limit, so plain `kubectl apply` fails with "Invalid" on re-apply.
+# (Cilium's own gatewayAPI is disabled — see docs/research/cilium-gateway-api-findings.md).
+# Skipped when already present: v1.5+ ships a ValidatingAdmissionPolicy that rejects installing an OLDER
+# bundle, so re-applying an equal/older pin on an already-upgraded cluster would fail. The bootstrap only
+# needs the CRDs to EXIST; version upgrades are handled out-of-band.
+- name: Check whether Gateway API CRDs already exist
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - get
+      - crd
+      - gatewayclasses.gateway.networking.k8s.io
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: gwapi_crd_check
+  changed_when: false
+  failed_when: false
+  become: true
+
+# server-side apply: these CRDs exceed the client-side last-applied annotation size limit, so plain
+# `kubectl apply` fails with "Invalid" on re-apply.
 - name: Install Gateway API CRDs (before Gateway/HTTPRoute resources)
   ansible.builtin.command:
     argv:
@@ -29,6 +47,7 @@
   register: gwapi_crds
   changed_when: "'serverside-applied' in gwapi_crds.stdout or 'created' in gwapi_crds.stdout or 'configured' in gwapi_crds.stdout"
   failed_when: gwapi_crds.rc != 0
+  when: gwapi_crd_check.rc != 0
   become: true
 
 # Prometheus-operator CRDs before Flux reconciles the homelab Kustomization (see var comment).
