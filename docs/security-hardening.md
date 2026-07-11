@@ -21,7 +21,7 @@ The security tools are **not one linear chain** — they act at different layers
 See [networking.md](networking.md) and [security.md](security.md#host-firewall-layered).
 
 - **Host / public-edge path** (SSH, direct-to-public-IP): `eth0` → nftables `homelab_backstop` (drop
-  non-allowed public) → nftables `crowdsec` bouncer (drop banned IPs) → Cilium Host Firewall (eBPF, audit).
+  non-allowed public) → nftables `crowdsec` bouncer (drop banned IPs) → Cilium Host Firewall (eBPF, **enforcing ingress**).
 - **App ingress path** (your services): `tailscale0` → `tailscale serve :443` → Envoy Gateway (TLS/routing)
   → Cilium NetworkPolicy → Service/Pod. **This path currently bypasses the nftables backstop and CrowdSec.**
 - **CrowdSec is detection-driven, not inline** — it analyzes logs and bans via the bouncer's nftables table.
@@ -32,7 +32,8 @@ See [networking.md](networking.md) and [security.md](security.md#host-firewall-l
 - [x] nftables backstop — default-deny on the public NIC (`infra/ansible/roles/host_firewall`)
 - [x] Cilium Host Firewall enabled (`hostFirewall.enabled`) + host CCNP shipped **non-enforcing**
       (`kubernetes/infrastructure/cilium/base/host-firewall-ccnp.yaml`)
-- [~] Host FW: **audit → enforce ingress** (runbook below) — building the real allow-set first
+- [x] Host FW: **enforcing ingress default-deny** — validated via PolicyAuditMode 2026-07-12 (0 would-deny;
+      the nftables backstop covers the world side, app ingress is host-local). Egress left open. (runbook below)
 - [ ] nftables `counter` statements + `nftables_exporter` (also unlocks the Option A map)
 - [ ] Decide: dynamic tailnet-only SSH close (drop public `22` once inventory is on the tailnet)
 
@@ -107,4 +108,9 @@ Scope: **ingress only**. Leave egress non-enforcing.
 
 - 2026-07-12 — Created tracker. Done so far: nftables backstop, CrowdSec (engine+bouncer+dashboard),
   Cilium Host Firewall enabled (non-enforcing), per-component network policies, Gateway API CRD/bootstrap
-  fixes. Next: host FW audit→enforce, detection layer (port scan, Envoy access-log dashboard, alerting).
+  fixes.
+- 2026-07-12 — **Cilium Host Firewall now ENFORCING ingress default-deny.** Ran the audit runbook
+  (fail-safe: Flux suspended, live-patched enforce + PolicyAuditMode) → **0 would-deny verdicts** →
+  committed `enableDefaultDeny.ingress: true`, unsuspended Flux, disabled audit. Verified: fresh SSH,
+  `dex` ingress 200, node Ready, no host drops. Egress remains non-enforcing.
+  Next: detection layer (external port scan, Envoy access-log dashboard, real alerting), then Option A map.
