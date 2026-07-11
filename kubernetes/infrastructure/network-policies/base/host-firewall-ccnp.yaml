@@ -1,0 +1,46 @@
+---
+# Cilium Host Firewall policy for the node's host endpoint (requires hostFirewall.enabled=true
+# in the Cilium HelmRelease). Layered with the always-on nftables backstop
+# (infra/ansible/roles/host_firewall) and CrowdSec; see docs/security.md#host-firewall-layered.
+#
+# STAGED ROLLOUT — ships NON-ENFORCING first:
+#   enableDefaultDeny.ingress: false  -> this policy only documents the intended allow-set and does
+#   NOT drop anything yet (zero lockout risk on the remote VPS). Observe host flows in Hubble
+#   (`hubble observe --identity 1 --verdict DROPPED` — identity 1 is the host), then flip
+#   enableDefaultDeny.ingress to true to actually enforce (public ingress default-deny on the host,
+#   allowing only the peers/ports below). Before enforcing, add ICMP allows for Path-MTU discovery.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: host-firewall
+  labels:
+    app.kubernetes.io/name: host-firewall
+spec:
+  description: >-
+    Host endpoint firewall (non-enforcing first). Allows cluster/control-plane traffic plus public
+    SSH (22) and the Tailscale WireGuard underlay (41641). Flip enableDefaultDeny.ingress to true to
+    enforce once Hubble confirms no unexpected host drops.
+  # Empty nodeSelector selects every node's host endpoint (single-node cluster).
+  nodeSelector:
+    matchLabels: {}
+  # Non-enforcing: do not add an implicit default-deny yet. Flip ingress -> true to enforce.
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # Cluster-internal + control-plane traffic to the host (kubelet health, apiserver, pods, nodes).
+    - fromEntities:
+        - cluster
+        - health
+        - remote-node
+        - kube-apiserver
+    # SSH for management (Ansible over the public IP). The nftables backstop also allows this.
+    - toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
+    # Tailscale WireGuard underlay (direct P2P; DERP still works without it).
+    - toPorts:
+        - ports:
+            - port: "41641"
+              protocol: UDP

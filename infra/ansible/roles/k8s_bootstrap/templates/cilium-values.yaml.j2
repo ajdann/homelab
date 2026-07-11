@@ -4,6 +4,13 @@
 kubeProxyReplacement: true
 k8sServiceHost: 127.0.0.1
 k8sServicePort: 6443
+# Host Firewall: eBPF enforcement of the node's host endpoint via CiliumClusterwideNetworkPolicy
+# (kubernetes/infrastructure/network-policies/base/host-firewall-ccnp.yaml). Devices auto-detected
+# (public NIC has the default route; tailscale0 does not, so tailnet traffic is not policed). The
+# host policy ships NON-ENFORCING first (enableDefaultDeny: false). The nftables backstop
+# (host_firewall role) protects the public ports regardless. Keep in sync with the Flux HelmRelease.
+hostFirewall:
+  enabled: true
 # Cilium Gateway API ENABLED alongside Envoy Gateway (experiment; co-located envoy->backend bug under
 # re-investigation — see docs/research/cilium-gateway-api-findings.md). Envoy Gateway (eg) is the PRIMARY
 # ingress on :443; the experimental cilium Gateway uses a separate host port (:8443). Cilium stays the CNI.

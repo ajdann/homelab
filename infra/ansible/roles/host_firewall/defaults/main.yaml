@@ -1,0 +1,22 @@
+---
+# nftables host-firewall backstop. Minimal, always-on, OS-level safety net that
+# closes the public NIC even if Cilium/CrowdSec are down. See docs/security.md.
+host_firewall_enable: true
+
+# Public-facing interface to lock down. Auto-detected from the default route so it
+# is never hardcoded (Contabo may present eth0 / ens18 / enp0s*). Override per host
+# only if the default route is not the internet-facing NIC.
+host_firewall_public_iface: "{{ ansible_default_ipv4.interface }}"
+
+# Inbound ports allowed ON THE PUBLIC NIC. Everything else on that NIC is dropped.
+# Traffic on other interfaces (tailscale0, lo, cilium_*/lxc*) is always accepted.
+# 22    = SSH (Ansible manages the node over the public IP for now)
+# 41641 = Tailscale WireGuard underlay (enables direct P2P; DERP still works without it)
+host_firewall_allow_tcp:
+  - 22
+host_firewall_allow_udp:
+  - 41641
+
+# Extra allow-lists for one-off additions without editing the base lists above.
+host_firewall_extra_allow_tcp: []
+host_firewall_extra_allow_udp: []

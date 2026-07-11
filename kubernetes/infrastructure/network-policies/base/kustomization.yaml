@@ -4,6 +4,8 @@ kind: Kustomization
 # Rolled out namespace-by-namespace (ingress first). Egress lockdown + cluster-wide DNS
 # allow baseline are added in a later phase.
 resources:
+  # Cluster-wide host firewall (Cilium Host Firewall; non-enforcing first). See host-firewall-ccnp.yaml.
+  - host-firewall-ccnp.yaml
   # Ingress (default-deny) per namespace
   - dex-ingress.yaml
   - headlamp-ingress.yaml

@@ -1,0 +1,40 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible role host_firewall. Do not edit by hand.
+#
+# Minimal always-on backstop: default-deny INBOUND on the public NIC only.
+# - Only this dedicated table is touched (add/delete/recreate) so Cilium and
+#   CrowdSec keep their own nftables tables intact. There is deliberately NO
+#   `flush ruleset` anywhere in this stack.
+# - policy accept on other interfaces via the early `iifname != <public>` accept,
+#   so tailnet (tailscale0), loopback and pod/cilium traffic are unaffected.
+
+# Idempotent single-table replace: ensure it exists, delete, then recreate.
+table inet homelab_backstop
+delete table inet homelab_backstop
+
+table inet homelab_backstop {
+    chain input {
+        type filter hook input priority -150; policy drop;
+
+        # Anything not arriving on the public NIC is fine (tailscale0, lo, cilium_*, lxc*).
+        iifname != "{{ host_firewall_public_iface }}" accept
+
+        # Return traffic for connections the host itself initiated.
+        ct state established,related accept
+
+        # ICMP is required for Path-MTU discovery (v4) and neighbor discovery (v6).
+        ip protocol icmp accept
+        ip6 nexthdr ipv6-icmp accept
+
+{% set allow_tcp = host_firewall_allow_tcp + host_firewall_extra_allow_tcp %}
+{% set allow_udp = host_firewall_allow_udp + host_firewall_extra_allow_udp %}
+{% if allow_tcp | length > 0 %}
+        # Allowed inbound TCP on the public NIC.
+        tcp dport { {{ allow_tcp | join(', ') }} } accept
+{% endif %}
+{% if allow_udp | length > 0 %}
+        # Allowed inbound UDP on the public NIC.
+        udp dport { {{ allow_udp | join(', ') }} } accept
+{% endif %}
+    }
+}

@@ -1,0 +1,8 @@
+# Managed by Ansible role crowdsec. Merged over /etc/crowdsec/config.yaml (.local override).
+# Exposes the Prometheus metrics endpoint for in-cluster scraping (see
+# kubernetes/infrastructure/prometheus/base/helm-release.yaml additionalScrapeConfigs).
+prometheus:
+  enabled: true
+  level: full
+  listen_addr: {{ crowdsec_prometheus_listen_addr }}
+  listen_port: {{ crowdsec_prometheus_listen_port }}

@@ -24,6 +24,7 @@ configMapGenerator:
       - homelab-falco.json=dashboards/falco-loki.json
       - homelab-trivy-operator.json=dashboards/trivy-operator.json
       - security-overview.json=dashboards/security-overview.json
+      - homelab-crowdsec.json=dashboards/crowdsec.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-node-exporter-dashboard

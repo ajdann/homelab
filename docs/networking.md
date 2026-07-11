@@ -33,6 +33,7 @@ app Service / pod       grafana, headlamp, homepage, hubble, alertmanager, polic
 | **HTTPRoutes** | One per app; match `<app>.${DOMAIN}` → backend Service. In `kubernetes/infrastructure/gateway/routes/` and `kubernetes/apps/*/base` (dex, homepage). |
 | **CoreDNS** | In-cluster resolution of `*.${DOMAIN}` → the Envoy Gateway service, so backend OIDC clients reach `dex.home.lab`. Custom rule from `coredns-homelab-gateway.yaml`. |
 | **Network policies** | Cilium default-deny ingress per namespace (+ egress). See below. |
+| **Host firewall** | Layered node protection on the public NIC: nftables backstop (Ansible `host_firewall` role) + Cilium Host Firewall (`CiliumClusterwideNetworkPolicy` on the host endpoint) + CrowdSec. See [security.md](security.md#host-firewall-layered). |
 
 ## DNS resolution (three separate paths)
 
@@ -61,3 +62,4 @@ Verify drops/flows with Hubble: `hubble observe --namespace <ns> --verdict DROPP
 - TLS / certificates: [certificates.md](certificates.md)
 - OIDC / Dex: [identity.md](identity.md)
 - Firewall / edge exposure: [security.md](security.md#edge--ingress-exposure)
+- Host firewall (nftables + Cilium + CrowdSec): [security.md](security.md#host-firewall-layered)

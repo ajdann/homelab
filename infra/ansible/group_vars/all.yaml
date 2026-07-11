@@ -35,6 +35,27 @@ tailscale_prune_stale_hostname_minutes: 5
 unattended_upgrades_enable: true
 unattended_upgrades_auto_reboot: false
 
+# --- nftables host-firewall backstop (host_firewall role) ---
+# Always-on, OS-level default-deny on the public NIC that closes :443, the NodePort
+# range (30000-32767), kubelet (10250) and the kube-API (6443) from the internet even
+# if Cilium/CrowdSec are down. Tailnet (tailscale0), loopback and pod/cilium traffic are
+# unaffected. SSH (22) is kept open on the public NIC so Ansible can manage the node.
+host_firewall_enable: true
+# Auto-detected from the default route; override only if that is not the public NIC.
+host_firewall_public_iface: "{{ ansible_default_ipv4.interface }}"
+host_firewall_allow_tcp:
+  - 22
+host_firewall_allow_udp:
+  - 41641
+host_firewall_extra_allow_tcp: []
+host_firewall_extra_allow_udp: []
+
+# --- CrowdSec detection + auto-ban (crowdsec role) ---
+# Security Engine + nftables firewall bouncer on the host. FOSS; dashboards via Grafana
+# (metrics scraped by Prometheus at node:6060). Its bouncer uses its own nftables table
+# (no collision with the host_firewall backstop). Set false to skip on smaller nodes.
+crowdsec_enable: true
+
 # --- K3s kube-apiserver OIDC (Headlamp + IdP) — not secrets; edit here or override per inventory ---
 # IdP hostname for MagicDNS issuer and Tailscale proxy heal (dex, pocket-id, authentik, …).
 oidc_idp_host: dex

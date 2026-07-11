@@ -1,0 +1,8 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible role host_firewall. Do not edit by hand.
+#
+# IMPORTANT: intentionally NO `flush ruleset` here. Cilium (eBPF + some iptables-nft
+# rules) and CrowdSec (cs-firewall-bouncer) create and own their own nftables tables;
+# flushing on load/boot would wipe them. This file only pulls in our dedicated
+# homelab_backstop table, which replaces itself idempotently.
+include "/etc/nftables.d/homelab-backstop.nft"

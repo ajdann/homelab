@@ -1,0 +1,71 @@
+---
+- name: Install and configure CrowdSec (Debian family)
+  when:
+    - crowdsec_enable | bool
+    - ansible_facts.os_family == 'Debian'
+  block:
+    - name: Check whether the CrowdSec apt repo is configured
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/crowdsec_crowdsec.list
+      register: crowdsec_repo
+
+    - name: Add CrowdSec apt repository (packagecloud bootstrap script)
+      ansible.builtin.shell:
+        cmd: "set -o pipefail && curl -s {{ crowdsec_install_script_url }} | bash"
+        executable: /bin/bash
+      args:
+        creates: /etc/apt/sources.list.d/crowdsec_crowdsec.list
+      when: not crowdsec_repo.stat.exists
+
+    - name: Install CrowdSec engine and nftables firewall bouncer
+      ansible.builtin.apt:
+        name:
+          - crowdsec
+          - crowdsec-firewall-bouncer-nftables
+        state: present
+        update_cache: true
+
+    - name: Deploy homelab whitelist parser
+      ansible.builtin.template:
+        src: homelab-whitelist.yaml.j2
+        dest: /etc/crowdsec/parsers/s02-enrich/homelab-whitelist.yaml
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart crowdsec
+
+    - name: Configure CrowdSec Prometheus listener (config.yaml.local override)
+      ansible.builtin.template:
+        src: config.yaml.local.j2
+        dest: /etc/crowdsec/config.yaml.local
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart crowdsec
+
+    - name: Install CrowdSec collections
+      ansible.builtin.command:
+        cmd: "cscli collections install {{ item }}"
+      register: cscli_install
+      changed_when: "'nothing to install' not in cscli_install.stdout and 'already' not in cscli_install.stdout"
+      failed_when:
+        - cscli_install.rc != 0
+        - "'already' not in cscli_install.stdout"
+      loop: "{{ crowdsec_collections }}"
+      notify: Restart crowdsec
+
+    - name: Enroll CrowdSec Console (optional, SaaS)
+      ansible.builtin.command:
+        cmd: "cscli console enroll {{ crowdsec_console_enroll_key }}"
+      when: crowdsec_console_enroll_key | length > 0
+      changed_when: true
+      notify: Restart crowdsec
+
+    - name: Enable and start CrowdSec engine + firewall bouncer
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        enabled: true
+        state: started
+      loop:
+        - crowdsec
+        - crowdsec-firewall-bouncer

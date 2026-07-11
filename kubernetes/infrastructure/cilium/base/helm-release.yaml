@@ -31,6 +31,15 @@ spec:
     kubeProxyReplacement: true
     k8sServiceHost: 127.0.0.1
     k8sServicePort: 6443
+    # Host Firewall: eBPF enforcement of the node's host endpoint via CiliumClusterwideNetworkPolicy
+    # (kubernetes/infrastructure/network-policies/base/host-firewall-ccnp.yaml). Devices are left to
+    # Cilium auto-detection (the public NIC has the default route; tailscale0 has none, so tailnet
+    # traffic is not policed). The host policy ships NON-ENFORCING first (enableDefaultDeny: false);
+    # flip it to enforce after confirming Hubble shows no unexpected host drops. The always-on
+    # nftables backstop (infra/ansible/roles/host_firewall) protects the public ports regardless.
+    # Keep in sync with infra/ansible/roles/k8s_bootstrap/templates/cilium-values.yaml.j2.
+    hostFirewall:
+      enabled: true
     # Cilium Gateway API: ENABLED to run ALONGSIDE Envoy Gateway as an experiment (the co-located
     # hostNetwork-envoy -> backend bug — cilium#33243/#30510 — is being re-investigated). Envoy Gateway
     # (gatewayClassName: eg) remains the PRIMARY ingress on :443; the experimental cilium-class Gateway

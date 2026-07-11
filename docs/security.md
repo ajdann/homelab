@@ -44,8 +44,9 @@ hosts-file entry); no per-service Tailscale ingresses remain — the operator se
 
 - **Firewall requirement (important):** the Envoy Gateway proxy Service is type `LoadBalancer`, so k3s
 ServiceLB binds host `:443` (and the `30000–32767` NodePort range) on **all** interfaces, including the
-public VPS IP. The firewall / pfSense **must block** `:443` **and the NodePort range from the public internet**
-so the only ingress path is the tailnet. Verify: `kubectl -n envoy-gateway-system get svc` (LoadBalancer),
+public VPS IP. This **must be blocked** from the public internet so the only ingress path is the tailnet.
+This is now enforced on the node by the **nftables backstop** (see [Host firewall](#host-firewall-layered)
+below) — no external pfSense needed. Verify: `kubectl -n envoy-gateway-system get svc` (LoadBalancer),
 and from outside the tailnet confirm `:443` is not reachable.
 - **Single point of failure:** one node's Tailscale + one Envoy proxy front everything (no HA). Acceptable for
 a single-node homelab; if that node/Tailscale restarts, all app ingress blips until it recovers.
@@ -54,6 +55,27 @@ a single-node homelab; if that node/Tailscale restarts, all app ingress blips un
 Headlamp's cluster login break.
 
 Grafana security dashboards (Falco, Kubescape, Trivy): **Security** folder — [../kubernetes/infrastructure/loki-stack/base/README.md](../kubernetes/infrastructure/loki-stack/base/README.md).
+
+## Host firewall (layered)
+
+Three complementary, all-FOSS layers protect the node's public interface. Enforcement is owned by
+Cilium; nftables is an always-on backstop; CrowdSec adds detection and auto-bans.
+
+| Layer | What | Where |
+| ----- | ---- | ----- |
+| **nftables backstop** | OS-level default-deny on the **public NIC only** (SSH `22` + Tailscale UDP `41641` + ICMP + established allowed; `:443`/`:80`, NodePorts `30000–32767`, kubelet `10250`, kube-API `6443` dropped). Boot-independent of k3s/Cilium, so exposure stays closed even if the CNI is down. | Ansible role `infra/ansible/roles/host_firewall/` (runs in `k8s-server.yaml` after `node_bootstrap`) |
+| **Cilium Host Firewall** | eBPF, identity-aware host enforcement via `CiliumClusterwideNetworkPolicy` on the host endpoint; flows visible in Hubble. Introduced in audit mode first. | `hostFirewall.enabled` in `kubernetes/infrastructure/cilium/base/helm-release.yaml` (+ bootstrap template) and `kubernetes/infrastructure/network-policies/base/host-firewall-ccnp.yaml` |
+| **CrowdSec** | Behavioural detection from host logs + community threat intel; bans via `cs-firewall-bouncer` (its own nftables table, no collision with the backstop). Metrics + Grafana dashboard. | Ansible role `infra/ansible/roles/crowdsec/` |
+
+Design notes:
+
+- **No `flush ruleset`** anywhere — the backstop replaces only its own `homelab_backstop` table, so the
+  Cilium and CrowdSec nftables tables are left intact.
+- **Interface auto-detected** from `ansible_default_ipv4.interface` (never hardcoded); override with
+  `host_firewall_public_iface`. Toggles: `host_firewall_enable`, `host_firewall_allow_tcp/udp` in
+  `infra/ansible/group_vars/all.yaml`.
+- **SSH stays public** for now so Ansible can manage the node over the public IP. Recovery path if a rule
+  locks you out: Contabo VNC console. Dynamic tailnet-only SSH close is a future step.
 
 ## Hardware sizing (single node, full stack)
 

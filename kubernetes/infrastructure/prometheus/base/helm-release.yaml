@@ -193,6 +193,24 @@ spec:
         retention: 3d
         scrapeInterval: 120s
         evaluationInterval: 120s
+        # CrowdSec Security Engine runs on the host (infra/ansible/roles/crowdsec) and exposes
+        # Prometheus metrics on node:6060. Discover the node via SD and rewrite the port; the
+        # nftables backstop blocks :6060 from the public internet. Dashboard: loki-stack "Security".
+        additionalScrapeConfigs:
+          - job_name: crowdsec
+            scheme: http
+            metrics_path: /metrics
+            kubernetes_sd_configs:
+              - role: node
+            relabel_configs:
+              - source_labels: [__address__]
+                regex: '(.*):.*'
+                replacement: '${1}:6060'
+                target_label: __address__
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: instance
+              - target_label: cluster
+                replacement: homelab
     # Enabled: the kube-prometheus default rules (KubePodCrashLooping, KubeContainerWaiting,
     # CPUThrottlingHigh, Kube*Overcommit, node PSI, etc.) were firing into the void because there
     # was no Alertmanager. With it enabled, Prometheus connects and the Alertmanager UI lists active
