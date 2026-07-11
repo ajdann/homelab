@@ -77,6 +77,9 @@ Design notes:
 - **SSH stays public** for now so Ansible can manage the node over the public IP. Recovery path if a rule
   locks you out: Contabo VNC console. Dynamic tailnet-only SSH close is a future step.
 
+Roadmap and open hardening items (audit→enforce runbook, detection layer, going-public checklist):
+[security-hardening.md](security-hardening.md).
+
 ## Hardware sizing (single node, full stack)
 
 
