@@ -5,5 +5,8 @@ resources:
   - namespace.yaml
   - helm-repository.yaml
   - helm-release.yaml
+  # Network policies (co-located with the component).
+  - prometheus-ingress.yaml
+  - prometheus-egress.yaml
   # RETIRED: Alertmanager served via Envoy Gateway (alertmanager.${DOMAIN}). Tailscale = kube-API only.
   # - alertmanager-ingress.yaml

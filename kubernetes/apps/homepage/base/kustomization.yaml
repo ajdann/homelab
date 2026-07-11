@@ -10,3 +10,6 @@ resources:
   - httproute.yaml
   - rbac.yaml
   - configmap.yaml
+  # Network policies (co-located with the app).
+  - homepage-ingress.yaml
+  - homepage-egress.yaml

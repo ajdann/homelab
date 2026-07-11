@@ -59,8 +59,9 @@ resources:
 - ../../cilium-gateway-experiment/overlays/dev
 
 # --- Network policies (Cilium) ---
-# Phased tightening: default-deny ingress per namespace (dex pilot first), egress later.
-- ../../network-policies/overlays/dev
+# Co-located with each component (`<component>/base/<ns>-ingress.yaml` + `-egress.yaml`); the
+# cluster-wide Host Firewall lives in cilium/base. Phased tightening: default-deny ingress per
+# namespace, egress lockdown per namespace.
 
 # --- Network visibility ---
 # Otterize network-mapper: OSS has no in-cluster UI/Grafana dashboard (CLI/Cloud only) — disabled.

@@ -7,5 +7,8 @@ resources:
   - deployment.yaml
   - service.yaml
   - httproute.yaml
+  # Network policies (co-located with the app).
+  - dex-ingress.yaml
+  - dex-egress.yaml
   # RETIRED operator ingress: Dex served via Envoy Gateway (dex.${DOMAIN}). Tailscale = kube-API only.
   # - ingress.yaml

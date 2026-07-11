@@ -5,3 +5,6 @@ resources:
   - namespace.yaml
   - helm-repository.yaml
   - helm-release.yaml
+  # Network policies (co-located with the component).
+  - falco-ingress.yaml
+  - falco-egress.yaml

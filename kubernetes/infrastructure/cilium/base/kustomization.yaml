@@ -3,3 +3,7 @@ kind: Kustomization
 resources:
   - helm-repository.yaml
   - helm-release.yaml
+  # Cluster-wide Cilium Host Firewall (CiliumClusterwideNetworkPolicy) — cluster-scoped, Cilium-specific
+  # (needs hostFirewall.enabled), no single app owner, so it lives with the CNI. Applied by the cilium
+  # Flux Kustomization (reconciles before workloads).
+  - host-firewall-ccnp.yaml

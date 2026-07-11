@@ -4,3 +4,7 @@ resources:
   - namespace.yaml
   - helm-repository.yaml
   - helm-release.yaml
+  # Network policies (co-located). Only apply when Kubescape is enabled in the infra overlay, so
+  # there's no stale-policy problem when the component is disabled.
+  - kubescape-ingress.yaml
+  - kubescape-egress.yaml
