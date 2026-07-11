@@ -12,19 +12,22 @@
 # Gateway API CRDs (standard channel: GatewayClass/Gateway/HTTPRoute/GRPCRoute/ReferenceGrant) must
 # exist before the homelab Kustomization applies Gateway/HTTPRoute resources. Consumed by Envoy Gateway
 # (Cilium's own gatewayAPI is disabled — see docs/research/cilium-gateway-api-findings.md). v1.4.1 tracks the
-# Gateway API version supported by the current stack.
+# Gateway API version supported by the current stack. server-side apply: these CRDs exceed the client-side
+# last-applied annotation size limit, so plain `kubectl apply` fails with "Invalid" on re-apply.
 - name: Install Gateway API CRDs (before Gateway/HTTPRoute resources)
   ansible.builtin.command:
     argv:
       - k3s
       - kubectl
       - apply
+      - --server-side
+      - --force-conflicts
       - -f
       - '{{ k3s_gateway_api_crds_url }}'
   environment:
     KUBECONFIG: '{{ remote_kubeconfig_path }}'
   register: gwapi_crds
-  changed_when: "'created' in gwapi_crds.stdout or 'configured' in gwapi_crds.stdout"
+  changed_when: "'serverside-applied' in gwapi_crds.stdout or 'created' in gwapi_crds.stdout or 'configured' in gwapi_crds.stdout"
   failed_when: gwapi_crds.rc != 0
   become: true
 
