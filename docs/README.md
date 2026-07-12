@@ -18,7 +18,6 @@ platform topics as needed.
 | [identity.md](identity.md) | Dex OIDC provider, app clients, kube-apiserver OIDC |
 | [observability.md](observability.md) | Prometheus, Grafana, Loki, blackbox, metrics-server, Hubble, dashboards |
 | [security.md](security.md) | Security stack, edge exposure/firewall, sizing, storage, HA |
-| [security-hardening.md](security-hardening.md) | **Living tracker/roadmap** for tightening the homelab (pre-public-exposure + multi-user): done/in-progress/planned + host-firewall audit→enforce runbook |
 
 ## Operations
 

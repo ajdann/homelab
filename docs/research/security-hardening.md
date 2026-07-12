@@ -2,7 +2,7 @@
 
 Living checklist for tightening this homelab, especially ahead of **exposing services publicly** and
 **onboarding other users**. This is the "what's done / in progress / planned" companion to
-[security.md](security.md) (which describes what *is* deployed) and [networking.md](networking.md).
+[security.md](../security.md) (which describes what *is* deployed) and [networking.md](../networking.md).
 
 Update this doc as items land. Keep the change log at the bottom dated.
 
@@ -18,7 +18,7 @@ Status: `[x]` done · `[~]` in progress · `[ ]` planned
 ## Mental model (important)
 
 The security tools are **not one linear chain** — they act at different layers and on two different paths.
-See [networking.md](networking.md) and [security.md](security.md#host-firewall-layered).
+See [networking.md](../networking.md) and [security.md](../security.md#host-firewall-layered).
 
 - **Host / public-edge path** (SSH, direct-to-public-IP): `eth0` → nftables `homelab_backstop` (drop
   non-allowed public) → nftables `crowdsec` bouncer (drop banned IPs) → Cilium Host Firewall (eBPF, **enforcing ingress**).
@@ -46,7 +46,7 @@ See [networking.md](networking.md) and [security.md](security.md#host-firewall-l
 - [ ] **Envoy access-log detection** dashboard: 4xx/401/403/404 spikes, top paths, top source IPs, GeoIP
 - [ ] **External port scan** (nmap/naabu CronJob against the public IP) + alert on unexpected open ports
 - [ ] **Falco detection** dashboard + alerts (shell-in-container, sensitive file reads, unexpected egress)
-- [ ] **Option A** edge-to-pod traffic-path map — see [research/traffic-path-map.md](research/traffic-path-map.md)
+- [ ] **Option A** edge-to-pod traffic-path map — see [traffic-path-map.md](traffic-path-map.md)
 
 ## 3. Access control (before going public / multi-user)
 
@@ -66,9 +66,32 @@ See [networking.md](networking.md) and [security.md](security.md#host-firewall-l
 
 - [x] Kyverno policies (Audit mode) + Policy Reporter UI
 - [x] Trivy Operator (config/RBAC/infra + CIS/NSA/PSS compliance)
-- [x] Cilium `CiliumNetworkPolicy` per namespace (default-deny ingress; co-located with each component)
+- [x] Cilium `CiliumNetworkPolicy` per namespace — default-deny **ingress** (co-located with each component)
+- [x] Cilium `CiliumNetworkPolicy` per namespace — default-deny **egress** for app/security namespaces
+      (allow DNS + kube-apiserver + cluster/host/remote-node, **no internet**): dex, homepage, prometheus,
+      monitoring, falco, falcosidekick, trivy-system, kyverno, kured, reloader, policy-reporter, headlamp
+- [ ] Extend egress default-deny to remaining namespaces (kube-system, flux-system, cert-manager, gateway,
+      envoy-gateway-system, tempo) — several legitimately need external egress (Flux→GitHub, OTLP); do carefully
 - [ ] Kyverno: move key policies Audit → Enforce (phased)
-- [ ] Cilium NetworkPolicy: egress lockdown per namespace (phased)
+- [ ] (Optional, HIGH-RISK) host egress default-deny — see "Egress lockdown" note below
+
+## Egress lockdown (host vs workload) — analysis
+
+There are **two** kinds of egress control; they are very different in value and risk.
+
+- **Workload/pod egress (recommended, mostly DONE):** per-namespace `CiliumNetworkPolicy` with
+  `endpointSelector: {}` and an `egress` allow-list (DNS + kube-apiserver + cluster/host/remote-node). This
+  is default-deny egress for pods — a compromised app in those namespaces **cannot phone home**. Already
+  applied to the app/security namespaces (see checklist). Extending it to the remaining namespaces is the
+  right next step, done carefully (Flux/source-controller needs GitHub; tempo may receive OTLP; etc.).
+- **Host egress (node's own outbound) — NOT recommended:** setting `enableDefaultDeny.egress: true` on the
+  Cilium Host Firewall CCNP would default-deny the **node's** outbound. The node must reach a long,
+  changing list: kube-apiserver, **Tailscale DERP relays**, **container registries** (image pulls), DNS,
+  NTP, apt security updates, **GitHub** (Flux), CrowdSec CTI/hub, etc. Allow-listing all of that on a
+  single node is fragile and high-lockout-risk for little real gain (the node is already tailnet-only
+  inbound + nftables-guarded). Recommendation: **keep host egress open**; invest in workload egress instead.
+  If host egress control is ever wanted, do it as a **targeted** block (specific bad destinations), not a
+  default-deny — and only via the same audit-first method as the ingress runbook.
 
 ## Runbook — Cilium Host Firewall: audit → enforce (ingress)
 
