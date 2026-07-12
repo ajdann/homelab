@@ -15,6 +15,18 @@ Status: `[x]` done · `[~]` in progress · `[ ]` planned
 - Non-negotiables: know **what is exposed**, **detect unauthorized access**, and **enforce least-privilege**
   at every layer — with alerts that actually fire.
 
+## Next up (agreed priorities — deferred, to do later)
+
+Decided 2026-07-12 to defer these and do them **gradually/properly** later:
+
+1. **Detection layer** — external port scan, Envoy access-log dashboard (401/403/404 + GeoIP), and real
+   Alertmanager notifications (see §2 + §4).
+2. **Extend workload egress default-deny** to the remaining namespaces — done gradually, one namespace at a
+   time, via a per-namespace **egress audit** (observe with Hubble → build allow-set → enforce). See the
+   "workload egress lockdown" runbook below.
+
+Host egress stays open (see egress analysis). These are the next work items when we return to hardening.
+
 ## Mental model (important)
 
 The security tools are **not one linear chain** — they act at different layers and on two different paths.
@@ -127,6 +139,27 @@ nftables allows `22`, because a packet must pass *both* netfilter and the eBPF h
 
 Scope: **ingress only**. Leave egress non-enforcing.
 
+## Runbook — workload egress lockdown (gradual, per namespace)
+
+For each remaining namespace, **audit before enforce** (same philosophy as the host ingress runbook):
+
+1. **Observe** what the namespace actually talks to (run for a representative period):
+   ```bash
+   k3s kubectl -n kube-system exec ds/cilium -- hubble observe --namespace <ns> \
+     --traffic-direction egress --last 500 -o compact
+   ```
+2. **Draft** a `CiliumNetworkPolicy` (`endpointSelector: {}`, `egress:`) allowing only what showed up: DNS
+   (kube-dns `:53`), kube-apiserver, required in-cluster peers, and any **genuinely needed external**
+   destinations (Flux source-controller → GitHub, registries). Prefer FQDN/CIDR rules for externals.
+3. **Roll out one namespace at a time**, lowest-risk first; watch drops after applying:
+   ```bash
+   k3s kubectl -n kube-system exec ds/cilium -- hubble observe --namespace <ns> --verdict DROPPED --last 200
+   ```
+4. Add any missed legitimate peer, then move to the next namespace. Do **not** batch all namespaces at once.
+
+Namespaces still open (need external egress — handle last / carefully): `flux-system` (GitHub),
+`cert-manager`, `gateway` / `envoy-gateway-system`, `tempo`, `kube-system`.
+
 ## Change log
 
 - 2026-07-12 — Created tracker. Done so far: nftables backstop, CrowdSec (engine+bouncer+dashboard),
@@ -137,3 +170,6 @@ Scope: **ingress only**. Leave egress non-enforcing.
   committed `enableDefaultDeny.ingress: true`, unsuspended Flux, disabled audit. Verified: fresh SSH,
   `dex` ingress 200, node Ready, no host drops. Egress remains non-enforcing.
   Next: detection layer (external port scan, Envoy access-log dashboard, real alerting), then Option A map.
+- 2026-07-12 — Deferred by decision: (1) detection layer (§2/§4) and (2) extending workload egress
+  default-deny (§5). To be done gradually later via per-namespace egress audit (see workload-egress runbook).
+  Host egress stays open.
