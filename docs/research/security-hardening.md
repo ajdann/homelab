@@ -58,7 +58,7 @@ See [networking.md](../networking.md) and [security.md](../security.md#host-fire
 - [ ] **Envoy access-log detection** dashboard: 4xx/401/403/404 spikes, top paths, top source IPs, GeoIP
 - [ ] **External port scan** (nmap/naabu CronJob against the public IP) + alert on unexpected open ports
 - [ ] **Falco detection** dashboard + alerts (shell-in-container, sensitive file reads, unexpected egress)
-- [ ] **Option A** edge-to-pod traffic-path map — see [traffic-path-map.md](traffic-path-map.md)
+- [ ] **Option A** edge-to-pod traffic-path map — see [security-observability.md](security-observability.md)
 
 ## 3. Access control (before going public / multi-user)
 

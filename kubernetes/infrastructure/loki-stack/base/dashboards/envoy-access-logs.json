@@ -1,0 +1,133 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 0,
+  "schemaVersion": 39,
+  "tags": ["security", "edge", "envoy", "detection"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "timezone": "",
+  "title": "Homelab Edge / Envoy access-log detection",
+  "uid": "homelab-envoy-access",
+  "refresh": "1m",
+  "panels": [
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "reqps", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 0 },
+      "id": 1,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Requests/s",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" [5m]))", "queryType": "instant", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "reqps", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 0.01 }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 6, "x": 6, "y": 0 },
+      "id": 2,
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "5xx /s",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=500 [5m]))", "queryType": "instant", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "reqps", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 0.05 }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 6, "x": 12, "y": 0 },
+      "id": 3,
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "4xx /s",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=400 | response_code<500 [5m]))", "queryType": "instant", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "short", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 6, "x": 18, "y": 0 },
+      "id": 4,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "value" },
+      "title": "Auth failures 401/403 (range)",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code=~\"401|403\" [$__range]))", "queryType": "instant", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 15, "showPoints": "never", "stacking": { "mode": "normal" } }, "unit": "reqps" }, "overrides": [{ "matcher": { "id": "byName", "options": "5xx" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } }] }, { "matcher": { "id": "byName", "options": "4xx" }, "properties": [{ "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } }] }] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 4 },
+      "id": 5,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "Requests by status class",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=200 | response_code<300 [$__auto]))", "legendFormat": "2xx", "refId": "A" },
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=300 | response_code<400 [$__auto]))", "legendFormat": "3xx", "refId": "B" },
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=400 | response_code<500 [$__auto]))", "legendFormat": "4xx", "refId": "C" },
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=500 [$__auto]))", "legendFormat": "5xx", "refId": "D" }
+      ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 10, "showPoints": "auto", "stacking": { "mode": "none" } }, "unit": "reqps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 4 },
+      "id": 6,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "Unauthorized / not-found (probing signal)",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code=401 [$__auto]))", "legendFormat": "401 unauthorized", "refId": "A" },
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code=403 [$__auto]))", "legendFormat": "403 forbidden", "refId": "B" },
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code=404 [$__auto]))", "legendFormat": "404 not-found", "refId": "C" }
+      ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true } }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 12 },
+      "id": 7,
+      "options": { "showHeader": true, "sortBy": [{ "displayName": "Value", "desc": true }] },
+      "title": "Top source IPs (x-forwarded-for)",
+      "type": "table",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(10, sum by (x_forwarded_for) (count_over_time({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | x_forwarded_for!=\"\" [$__range])))", "queryType": "instant", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true } }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 12 },
+      "id": 8,
+      "options": { "showHeader": true, "sortBy": [{ "displayName": "Value", "desc": true }] },
+      "title": "Top paths (x-envoy-origin-path)",
+      "type": "table",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(15, sum by (x_envoy_origin_path) (count_over_time({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" [$__range])))", "queryType": "instant", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true } }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 12 },
+      "id": 9,
+      "options": { "showHeader": true, "sortBy": [{ "displayName": "Value", "desc": true }] },
+      "title": "Top routes",
+      "type": "table",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(10, sum by (route_name) (count_over_time({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" [$__range])))", "queryType": "instant", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 10, "showPoints": "never" }, "unit": "ms" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 20 },
+      "id": 10,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "p95 request duration by route",
+      "type": "timeseries",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "quantile_over_time(0.95, {namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | unwrap duration [$__auto]) by (route_name)", "legendFormat": "{{route_name}}", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 20 },
+      "id": 11,
+      "options": { "dedupStrategy": "none", "enableLogDetails": true, "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true },
+      "title": "Recent 4xx/5xx responses",
+      "type": "logs",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "{namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=400 | line_format \"{{.response_code}} {{.method}} {{._authority}}{{.x_envoy_origin_path}} from {{.x_forwarded_for}}\"", "queryType": "range", "refId": "A" }]
+    }
+  ]
+}

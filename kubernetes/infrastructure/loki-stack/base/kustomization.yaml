@@ -28,6 +28,7 @@ configMapGenerator:
       - homelab-trivy-operator.json=dashboards/trivy-operator.json
       - security-overview.json=dashboards/security-overview.json
       - homelab-crowdsec.json=dashboards/crowdsec.json
+      - homelab-envoy-access.json=dashboards/envoy-access-logs.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-node-exporter-dashboard
@@ -39,6 +40,7 @@ configMapGenerator:
     files:
       - cilium-agent.json=dashboards/cilium-agent.json
       - hubble.json=dashboards/hubble.json
+      - traffic-path-overview.json=dashboards/traffic-path-overview.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-blackbox-dashboard

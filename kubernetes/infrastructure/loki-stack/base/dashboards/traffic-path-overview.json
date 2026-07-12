@@ -1,0 +1,75 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 0,
+  "schemaVersion": 39,
+  "tags": ["security", "network", "overview", "traffic-path"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "timezone": "",
+  "title": "Homelab Traffic Path (edge to pod)",
+  "uid": "homelab-traffic-path",
+  "refresh": "1m",
+  "panels": [
+    {
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+      "id": 1,
+      "type": "text",
+      "title": "Traffic path — edge to pod",
+      "options": {
+        "mode": "markdown",
+        "content": "## `Internet → nftables backstop → CrowdSec → Envoy Gateway → Cilium Host FW → Cilium NetworkPolicy → Pod`\n\nSimple first version of the traffic-path map (Phase 1). Live per-hop stats are below; the nftables node has no Grafana view yet (needs `nftables_exporter` — see roadmap). Full clickable Canvas/Node-Graph map is a later phase.\n\n**Drill-down per hop:**\n\n- **nftables backstop** — OS-level default-deny on the public NIC. View: SSH `nft list table inet homelab_backstop` _(Grafana view pending nftables_exporter)_.\n- **CrowdSec** — detection + bans (nftables bouncer). → [CrowdSec dashboard](/d/homelab-crowdsec)\n- **Envoy Gateway (edge L7)** — TLS + routing; access logs. → [Edge / Envoy access-log detection](/d/homelab-envoy-access)\n- **Cilium Host Firewall / NetworkPolicy** — eBPF enforcement + flow visibility. → Hubble UI: `https://hubble.home.lab` · Grafana **Network** folder (Hubble / Cilium Agent)\n- **Pods / cluster** — Grafana **Monitoring** folder (K8s views, node-exporter)\n\nRoadmap & design: `docs/research/security-observability.md`. Hardening tracker: `docs/research/security-hardening.md`."
+      }
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "reqps", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 5, "x": 0, "y": 8 },
+      "id": 2,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Envoy edge requests/s",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" [5m]))", "queryType": "instant", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "reqps", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 0.05 }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 5, "x": 5, "y": 8 },
+      "id": 3,
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Edge 4xx+5xx /s",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=400 [5m]))", "queryType": "instant", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }], "thresholds": { "mode": "absolute", "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 4, "x": 10, "y": 8 },
+      "id": 4,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "CrowdSec engine",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "up{job=\"crowdsec\"}", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "short", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 5, "x": 14, "y": 8 },
+      "id": 5,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "CrowdSec active buckets",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(cs_buckets)", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "pps", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "orange", "value": 1 }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 5, "x": 19, "y": 8 },
+      "id": 6,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Cilium/Hubble drops /s",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(hubble_drop_total[5m]))", "refId": "A" }]
+    }
+  ]
+}
