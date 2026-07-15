@@ -212,6 +212,35 @@ spec:
                 target_label: instance
               - target_label: cluster
                 replacement: homelab
+          # Blackbox HTTP auto-discovery: any Service annotated prometheus.io/probe="true" gets a
+          # synthetic probe via the blackbox exporter (module http_internal by default; override per
+          # service with annotation prometheus.io/probe-module). Opt-in so we don't probe headless or
+          # non-HTTP services. New apps get synthetic monitoring by adding the annotation — no edits here.
+          - job_name: blackbox-http-services
+            metrics_path: /probe
+            params:
+              module: [http_internal]
+            kubernetes_sd_configs:
+              - role: service
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_probe]
+                action: keep
+                regex: "true"
+              - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_probe_module]
+                target_label: __param_module
+                regex: (.+)
+              - source_labels: [__address__]
+                target_label: __param_target
+              - target_label: __address__
+                replacement: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+              - source_labels: [__param_target]
+                target_label: instance
+              - source_labels: [__meta_kubernetes_namespace]
+                target_label: namespace
+              - source_labels: [__meta_kubernetes_service_name]
+                target_label: service
+              - target_label: cluster
+                replacement: homelab
     # Enabled: the kube-prometheus default rules (KubePodCrashLooping, KubeContainerWaiting,
     # CPUThrottlingHigh, Kube*Overcommit, node PSI, etc.) were firing into the void because there
     # was no Alertmanager. With it enabled, Prometheus connects and the Alertmanager UI lists active

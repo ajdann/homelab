@@ -33,3 +33,38 @@ spec:
         - http://dex.dex.svc.cluster.local:5556/.well-known/openid-configuration
       labels:
         probe_group: ingress-internal
+---
+# End-to-end HTTPS probes through the Envoy Gateway — the path a real user hits. Hosts resolve via the
+# CoreDNS *.home.lab rewrite -> gateway ClusterIP, so this measures DNS + connect + TLS + routing +
+# backend as one number (phase breakdown in probe_http_duration_seconds). Compare with the
+# ingress-internal group: gateway probe slow/failing but internal healthy => gateway/TLS/routing layer.
+# NOTE: this is the in-cluster view of the public path; true external-perspective monitoring needs a
+# prober running OUTSIDE the cluster (second node / VPS / SaaS).
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: public-gateway-endpoints
+  namespace: blackbox-exporter
+  labels:
+    app.kubernetes.io/name: blackbox-exporter
+    release: prometheus
+spec:
+  interval: 60s
+  scrapeTimeout: 15s
+  module: http_home_lab
+  prober:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  targets:
+    staticConfig:
+      static:
+        - https://grafana.${DOMAIN}
+        - https://homepage.${DOMAIN}
+        - https://headlamp.${DOMAIN}
+        - https://hubble.${DOMAIN}
+        - https://policy-reporter.${DOMAIN}
+        - https://alertmanager.${DOMAIN}
+        - https://dex.${DOMAIN}/.well-known/openid-configuration
+      labels:
+        probe_group: gateway-public
