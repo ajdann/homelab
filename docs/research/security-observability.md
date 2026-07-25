@@ -93,9 +93,12 @@ nftables. Only after Option A proves the data sources and value.
 
 Each is a self-contained follow-on:
 
-1. **nftables visibility** — `nftables_exporter` Ansible role (mirror `host_firewall`/`crowdsec` roles) +
-   `counter` statements in the `homelab_backstop` ruleset + Prometheus scrape + an nftables dashboard, then
-   wire live data into D2's nftables node. *Shared dependency for the richer Option A map.*
+1. **nftables visibility** — DONE (Phase 2, 2026-07-25). Self-written stdlib-only host exporter
+   (`infra/ansible/roles/nftables_exporter`, systemd, node:9630) serving named-counter metrics
+   (`nftables_counter_{packets,bytes}_total{name,...}`); named `counter`s added to the `homelab_backstop`
+   ruleset (incl. `c_dropped` = public traffic blocked); Prometheus `nftables` scrape job; Grafana
+   "Homelab nftables backstop" dashboard (Network folder); D2 path-map nftables node now shows live
+   blocked-packet rate + links to the dashboard.
 2. **Real Alertmanager receiver** — currently the `null` receiver, so **nothing fires**. Add ntfy/Discord
    (needs a webhook/secret) + alert rules: unexpected open port, Falco critical, CrowdSec ban spike,
    401/403 spike, cert expiry, Flux reconcile failure.

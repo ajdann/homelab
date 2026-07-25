@@ -20,3 +20,7 @@ host_firewall_allow_udp:
 # Extra allow-lists for one-off additions without editing the base lists above.
 host_firewall_extra_allow_tcp: []
 host_firewall_extra_allow_udp: []
+
+# Named per-rule counters (packets/bytes) exposed to the nftables_exporter role.
+# c_dropped counts public traffic blocked by the backstop (the key exposure signal).
+host_firewall_counters: true

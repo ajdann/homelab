@@ -41,6 +41,7 @@ configMapGenerator:
       - cilium-agent.json=dashboards/cilium-agent.json
       - hubble.json=dashboards/hubble.json
       - traffic-path-overview.json=dashboards/traffic-path-overview.json
+      - nftables.json=dashboards/nftables.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-blackbox-dashboard

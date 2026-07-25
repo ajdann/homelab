@@ -46,7 +46,8 @@ See [networking.md](../networking.md) and [security.md](../security.md#host-fire
       (`kubernetes/infrastructure/cilium/base/host-firewall-ccnp.yaml`)
 - [x] Host FW: **enforcing ingress default-deny** — validated via PolicyAuditMode 2026-07-12 (0 would-deny;
       the nftables backstop covers the world side, app ingress is host-local). Egress left open. (runbook below)
-- [ ] nftables `counter` statements + `nftables_exporter` (also unlocks the Option A map)
+- [x] nftables `counter` statements + `nftables_exporter` (host exporter node:9630) + Grafana "nftables
+      backstop" dashboard; live blocked-packet rate on the traffic-path map (2026-07-25)
 - [ ] Decide: dynamic tailnet-only SSH close (drop public `22` once inventory is on the tailnet)
 
 ## 2. Detection & visibility

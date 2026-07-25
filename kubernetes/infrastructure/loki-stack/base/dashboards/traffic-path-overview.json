@@ -18,7 +18,7 @@
       "title": "Traffic path — edge to pod",
       "options": {
         "mode": "markdown",
-        "content": "## `Internet → nftables backstop → CrowdSec → Envoy Gateway → Cilium Host FW → Cilium NetworkPolicy → Pod`\n\nSimple first version of the traffic-path map (Phase 1). Live per-hop stats are below; the nftables node has no Grafana view yet (needs `nftables_exporter` — see roadmap). Full clickable Canvas/Node-Graph map is a later phase.\n\n**Drill-down per hop:**\n\n- **nftables backstop** — OS-level default-deny on the public NIC. View: SSH `nft list table inet homelab_backstop` _(Grafana view pending nftables_exporter)_.\n- **CrowdSec** — detection + bans (nftables bouncer). → [CrowdSec dashboard](/d/homelab-crowdsec)\n- **Envoy Gateway (edge L7)** — TLS + routing; access logs. → [Edge / Envoy access-log detection](/d/homelab-envoy-access)\n- **Cilium Host Firewall / NetworkPolicy** — eBPF enforcement + flow visibility. → Hubble UI: `https://hubble.home.lab` · Grafana **Network** folder (Hubble / Cilium Agent)\n- **Pods / cluster** — Grafana **Monitoring** folder (K8s views, node-exporter)\n\nRoadmap & design: `docs/research/security-observability.md`. Hardening tracker: `docs/research/security-hardening.md`."
+        "content": "## `Internet → nftables backstop → CrowdSec → Envoy Gateway → Cilium Host FW → Cilium NetworkPolicy → Pod`\n\nSimple first version of the traffic-path map (Phase 1). Live per-hop stats are below; the nftables node has no Grafana view yet (needs `nftables_exporter` — see roadmap). Full clickable Canvas/Node-Graph map is a later phase.\n\n**Drill-down per hop:**\n\n- **nftables backstop** — OS-level default-deny on the public NIC. \u2192 [nftables backstop dashboard](/d/homelab-nftables) (blocked-packet rate shown below).\n- **CrowdSec** — detection + bans (nftables bouncer). → [CrowdSec dashboard](/d/homelab-crowdsec)\n- **Envoy Gateway (edge L7)** — TLS + routing; access logs. → [Edge / Envoy access-log detection](/d/homelab-envoy-access)\n- **Cilium Host Firewall / NetworkPolicy** — eBPF enforcement + flow visibility. → Hubble UI: `https://hubble.home.lab` · Grafana **Network** folder (Hubble / Cilium Agent)\n- **Pods / cluster** — Grafana **Monitoring** folder (K8s views, node-exporter)\n\nRoadmap & design: `docs/research/security-observability.md`. Hardening tracker: `docs/research/security-hardening.md`."
       }
     },
     {
@@ -70,6 +70,16 @@
       "title": "Cilium/Hubble drops /s",
       "type": "stat",
       "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(hubble_drop_total[5m]))", "refId": "A" }]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "pps", "thresholds": { "mode": "absolute", "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 0.01 }] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 5, "x": 0, "y": 12 },
+      "id": 7,
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "nftables public blocked /s",
+      "type": "stat",
+      "targets": [{ "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(nftables_counter_packets_total{name=\"c_dropped\"}[5m]))", "refId": "A" }]
     }
   ]
 }

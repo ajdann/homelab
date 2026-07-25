@@ -212,6 +212,23 @@ spec:
                 target_label: instance
               - target_label: cluster
                 replacement: homelab
+          # nftables exporter (infra/ansible/roles/nftables_exporter) on node:9630 exposes the
+          # host_firewall backstop named-counter metrics. Blocked from the public internet by the
+          # backstop itself. Dashboard: loki-stack "Network" (Homelab nftables backstop).
+          - job_name: nftables
+            scheme: http
+            metrics_path: /metrics
+            kubernetes_sd_configs:
+              - role: node
+            relabel_configs:
+              - source_labels: [__address__]
+                regex: '(.*):.*'
+                replacement: '$${1}:9630'
+                target_label: __address__
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: instance
+              - target_label: cluster
+                replacement: homelab
           # Blackbox HTTP auto-discovery: any Service annotated prometheus.io/probe="true" gets a
           # synthetic probe via the blackbox exporter (module http_internal by default; override per
           # service with annotation prometheus.io/probe-module). Opt-in so we don't probe headless or

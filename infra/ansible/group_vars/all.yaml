@@ -56,6 +56,11 @@ host_firewall_extra_allow_udp: []
 # (no collision with the host_firewall backstop). Set false to skip on smaller nodes.
 crowdsec_enable: true
 
+# --- nftables exporter (nftables_exporter role) ---
+# Stdlib-only host exporter serving the host_firewall backstop named-counter metrics
+# (packets/bytes per rule, incl. c_dropped = public traffic blocked) to Prometheus on :9630.
+nftables_exporter_enable: true
+
 # --- K3s kube-apiserver OIDC (Headlamp + IdP) — not secrets; edit here or override per inventory ---
 # IdP hostname for MagicDNS issuer and Tailscale proxy heal (dex, pocket-id, authentik, …).
 oidc_idp_host: dex
