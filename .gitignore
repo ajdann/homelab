@@ -18,3 +18,5 @@ secrets/
 terraform/secrets.auto.tfvars
 *.tfstate
 *.tfstate.backup
+__pycache__/
+*.pyc
