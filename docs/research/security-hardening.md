@@ -232,3 +232,13 @@ whatever it can reach or call. Controls:
 - 2026-07-26 — Adopted the **assume-breach program** (threat model + phased plan + PSA tiering + AI security).
   Built [`scripts/security-smoke-test.sh`](../../scripts/security-smoke-test.sh) validation harness
   (baseline: PASS=13, FAIL=0). Next: Phase 1.1 (PSA/Kyverno enforce), audit-first + harness-gated.
+- 2026-07-26 — **Phase 1.1 PILOT.** PSA `enforce: restricted` on audit-clean namespaces **homepage,
+  blackbox-exporter, reloader** (validated: a non-compliant pod is rejected by PodSecurity; homepage still
+  rolls out; harness green). `warn`+`audit: restricted` (non-blocking) on **dex, headlamp, gateway**.
+  Kyverno kept at **Audit** (flip to Enforce only after the remediation backlog below is cleared).
+  **Remediation backlog for full enforce** (from live policy reports — these workloads currently FAIL
+  `require-security-context`/`prevent-privileged-containers`, i.e. missing explicit hardened fields, so
+  enforcing now would reject their pods): **cert-manager, envoy-gateway-system, policy-reporter, tempo,
+  prometheus (non node-exporter pods), kured**. Fix each component's securityContext in its
+  HelmRelease/manifest (audit-first, harness-gated), then promote its namespace to `enforce: restricted`
+  and finally flip the Kyverno policies Audit -> Enforce.
