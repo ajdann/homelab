@@ -12,7 +12,7 @@ metadata:
       Enforces homelab pod/container securityContext (non-root, seccomp, dropped caps).
       readOnlyRootFilesystem is not required — many charts need writable roots (Grafana, DBs).
 spec:
-  validationFailureAction: Audit
+  validationFailureAction: Enforce
   background: true
   rules:
     - name: check-security-context

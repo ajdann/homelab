@@ -37,3 +37,15 @@ spec:
             - prometheus
           names:
             - '*node-exporter*'
+      # Remediation backlog: these currently FAIL require-security-context / prevent-privileged-containers
+      # (missing explicit hardened securityContext fields). Excepted so the Audit->Enforce flip is
+      # reboot-safe; REMOVE each namespace once its securityContext is hardened. Tracked in
+      # docs/research/security-hardening.md (Phase 1.1 remediation backlog).
+      - resources:
+          namespaces:
+            - cert-manager
+            - envoy-gateway-system
+            - policy-reporter
+            - tempo
+            - kured
+            - prometheus
