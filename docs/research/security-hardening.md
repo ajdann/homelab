@@ -242,3 +242,13 @@ whatever it can reach or call. Controls:
   prometheus (non node-exporter pods), kured**. Fix each component's securityContext in its
   HelmRelease/manifest (audit-first, harness-gated), then promote its namespace to `enforce: restricted`
   and finally flip the Kyverno policies Audit -> Enforce.
+- 2026-07-26 — **Phase 1.1 PSA tiering completed cluster-wide** (harness green after each): `enforce:
+  restricted` on homepage/blackbox-exporter/reloader; `enforce: baseline` on cert-manager,
+  envoy-gateway-system, policy-reporter, tempo, falcosidekick, dex, headlamp, gateway (reboot-safe; blocks
+  breakout primitives; `warn/audit: restricted` marks the gap to restricted). Privileged/host-workload
+  namespaces (prometheus, monitoring, falco, kured, trivy-system, tailscale, kube-system, flux-system)
+  intentionally left exempt/privileged. Added top-level [SECURITY.md](../../SECURITY.md) (portfolio).
+- 2026-07-26 — **Phase 1.2 finding**: cannot be done blanket. e.g. **homepage uses the K8s API** (cluster
+  widget, has `rbac.yaml`) so `automountServiceAccountToken: false` would break it. Phase 1.2 requires
+  **per-app analysis** (which apps actually call the API) + functional verification — best done attended,
+  not unattended. Same for per-app egress lockdown / restricted remediation (needs exercising each app).
