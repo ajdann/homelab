@@ -9,7 +9,7 @@ metadata:
   name: tempo-egress
   namespace: tempo
 spec:
-  description: Default-deny egress; allow DNS + intra-cluster only (remote-write to Prometheus). No apiserver/world.
+  description: Default-deny egress; allow DNS + all in-cluster endpoints (remote-write to Prometheus). No world.
   endpointSelector: {}
   egress:
     - toEndpoints:
@@ -22,5 +22,8 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    - toEndpoints:
-        - {}
+    # toEntities: cluster = every in-cluster endpoint (cross-namespace pods incl. Prometheus, host,
+    # remote-node). NOTE: a namespaced CNP's `toEndpoints: [{}]` does NOT grant cross-namespace egress
+    # (it drops it), so `cluster` is required for the remote-write to Prometheus in another namespace.
+    - toEntities:
+        - cluster

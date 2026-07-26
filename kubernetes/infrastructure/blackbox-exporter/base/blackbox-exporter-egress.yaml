@@ -10,7 +10,7 @@ metadata:
   name: blackbox-exporter-egress
   namespace: blackbox-exporter
 spec:
-  description: Default-deny egress; allow DNS + intra-cluster only (all probe targets are in-cluster). No apiserver/world.
+  description: Default-deny egress; allow DNS + all in-cluster endpoints (all probe targets are in-cluster). No world.
   endpointSelector: {}
   egress:
     - toEndpoints:
@@ -23,5 +23,8 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
-    - toEndpoints:
-        - {}
+    # toEntities: cluster = every in-cluster endpoint (cross-namespace Service backends + the Envoy
+    # Gateway for the *.home.lab probes). NOTE: a namespaced CNP's `toEndpoints: [{}]` does NOT grant
+    # cross-namespace egress (it drops it), which is why probes to other namespaces need `cluster`.
+    - toEntities:
+        - cluster
