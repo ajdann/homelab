@@ -5,3 +5,4 @@ resources:
   - helm-repository.yaml
   - helm-release.yaml
   - probes.yaml
+  - blackbox-exporter-egress.yaml
