@@ -261,3 +261,10 @@ whatever it can reach or call. Controls:
   out cleanly (reboot-safe); harness green (13/13). Hardened `scripts/security-smoke-test.sh`: its cross-ns
   probe pod is now fully securityContext-compliant (so Kyverno admits it), and ephemeral trivy-operator
   scan/node-collector Jobs are excluded from the readiness gate (they cycle by design).
+- 2026-07-26 — **Phase 1.2 (dex) done + validated**: `automountServiceAccountToken: false` on the dex
+  Deployment (dex uses sqlite-on-PVC + a config Secret, no serviceAccountName, no RBAC → never calls the
+  API) and promoted dex namespace to **PSA enforce restricted** (its pod spec is fully restricted-clean).
+  Its `dex-egress` CiliumNetworkPolicy already allows only DNS + intra-cluster (no kube-apiserver), so the
+  "apiserver egress-deny" goal is already met for dex. Harness green (13/13); dex still serves HTTP 200.
+  **homepage is the counter-example**: it HAS `rbac.yaml` + a `kubernetes.yaml` widget and genuinely uses
+  the API, so its SA token must stay — do NOT blanket this change.
