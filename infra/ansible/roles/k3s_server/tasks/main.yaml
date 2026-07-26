@@ -10,6 +10,10 @@
   ansible.builtin.import_tasks: validate.yaml
   tags: ['k3s', 'k3s-validate']
 
+- name: Raise host inotify limits (prevents watcher-pod crashloops, e.g. Tailscale nameserver)
+  ansible.builtin.import_tasks: host-sysctl.yaml
+  tags: ['k3s', 'k3s-sysctl']
+
 - name: Install K3s server
   ansible.builtin.import_tasks: install.yaml
   tags: ['k3s', 'k3s-install']
