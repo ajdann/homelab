@@ -288,3 +288,15 @@ whatever it can reach or call. Controls:
     envoy-gateway both pods Running + all 7 end-to-end `gateway-public` probes succeed (routing intact);
     smoke harness 13/13 after each. Grafana MCP was unavailable (can't resolve the tailnet host from the
     dev box), so verification went through Prometheus `promtool` on the node instead.
+- 2026-07-26 — **Phase 1.3 ingress default-deny** added for **blackbox-exporter, tempo, cert-manager**
+  (each with `fromEntities: [host, remote-node, kube-apiserver]` so kubelet health probes AND the
+  cert-manager admission webhook are not blocked, plus scoped per-namespace sources). Verified: all pods
+  Ready; blackbox 13/13 probes succeeding; tempo scrape target `up=1`; **cert-manager webhook reachable**
+  (server-side dry-run of a Certificate returned "created (server dry run)"); certs still Ready; harness
+  13/13. **envoy-gateway-system ingress deliberately deferred** — it is the ingress data path (node
+  tailscale-serve -> proxy, xDS, blackbox gateway probes), so its allow-set needs a careful attended audit
+  before enforcing; its egress is already locked.
+  - **Remaining Phase 1.3:** egress+ingress for the two system namespaces **kube-system** and
+    **flux-system** (highest blast radius — CNI/DNS + GitOps self-heal loop; needs dedicated attended
+    analysis), and **envoy-gateway-system ingress**. Everything else (app + infra) now has default-deny on
+    both directions.
