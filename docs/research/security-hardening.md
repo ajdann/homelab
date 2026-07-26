@@ -300,3 +300,20 @@ whatever it can reach or call. Controls:
     **flux-system** (highest blast radius — CNI/DNS + GitOps self-heal loop; needs dedicated attended
     analysis), and **envoy-gateway-system ingress**. Everything else (app + infra) now has default-deny on
     both directions.
+- 2026-07-26 — **Phase 1.4 secrets-hygiene audit (read-only)**:
+  - ✅ **No hardcoded credentials** in any active workload: every sensitive env var uses `secretKeyRef`
+    (e.g. Wazuh `INDEXER_USERNAME/PASSWORD`, pocket-id `STATIC_API_KEY`); the literal `value:` fields are
+    all non-secret (URLs, file paths, `HOMEPAGE_ALLOWED_HOSTS='*'`, JVM opts).
+  - ✅ **Active app secrets are SOPS-encrypted** (`*.secret.enc.yaml`): dex-config, grafana-oidc,
+    headlamp-oidc, policy-reporter-oidc.
+  - ✅ The `gateway/base/gateway.yaml` "Secret" is only a TLS `certificateRefs` pointer to the
+    cert-manager-provisioned `home-lab-tls` (not a stored secret).
+  - ⚠️ **Finding (not deployed, low risk):** disabled/superseded apps (authentik, wazuh, gitea, nextcloud,
+    seafile, pocket-id) ship plaintext `*.secret.yaml` files with **placeholder** creds
+    ("ThisIsNotASecurePassword"). They are commented out of every overlay so nothing is live, but the
+    convention is inconsistent (a footgun if an app is enabled as-is). **Recommendation (attended):** before
+    enabling any of these, convert to `*.secret.enc.yaml` (SOPS) or delete the dead trees (all superseded by
+    Dex). Left as-is now to avoid destructive/out-of-scope changes.
+  - **Deferred (attended, cluster-RBAC):** enumerate ClusterRoles/Roles granting `secrets get/list/watch`
+    and trim to least privilege; document a rotation + break-glass procedure. These change live RBAC and
+    should be done with eyes on the cluster.
