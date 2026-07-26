@@ -25,6 +25,10 @@ spec:
         fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
+      # Phase 1.2 (assume-breach): dex uses sqlite on a PVC + a config Secret and never calls the K8s API
+      # (no serviceAccountName, no RBAC), so drop the auto-mounted SA token — a compromised dex then has no
+      # bearer token to reach kube-apiserver. See docs/research/security-hardening.md.
+      automountServiceAccountToken: false
       containers:
         - name: dex
           image: ghcr.io/dexidp/dex:v2.42.0
