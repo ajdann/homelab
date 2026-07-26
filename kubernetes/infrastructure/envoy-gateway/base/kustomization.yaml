@@ -8,3 +8,4 @@ resources:
   - envoy-proxy.yaml
   - reference-grant-tempo.yaml
   - podmonitor.yaml
+  - envoy-gateway-egress.yaml

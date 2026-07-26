@@ -1,0 +1,27 @@
+---
+# Phase 1.3 egress default-deny for envoy-gateway-system (the Gateway controller + the Envoy proxies).
+# The controller watches Gateway/HTTPRoute/Service via the K8s API; the proxies route to in-cluster
+# backends and export OTLP traces to Tempo. Allow DNS + kube-apiserver + in-cluster; no world egress.
+# This is the ingress data path — verified by the smoke test (dex.home.lab must still return 200).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: envoy-gateway-egress
+  namespace: envoy-gateway-system
+spec:
+  description: Default-deny egress; allow DNS + kube-apiserver + in-cluster (controller watch + proxy->backends/Tempo). No world.
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEntities:
+        - kube-apiserver
+        - cluster
