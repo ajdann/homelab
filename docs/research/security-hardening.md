@@ -252,3 +252,12 @@ whatever it can reach or call. Controls:
   widget, has `rbac.yaml`) so `automountServiceAccountToken: false` would break it. Phase 1.2 requires
   **per-app analysis** (which apps actually call the API) + functional verification — best done attended,
   not unattended. Same for per-app egress lockdown / restricted remediation (needs exercising each app).
+- 2026-07-26 — **Phase 1.1 Kyverno Audit->Enforce completed** for the 3 core security policies
+  (`require-security-context`, `prevent-privileged-containers`, `podsecurity-subrule-baseline`). Made
+  reboot-safe by expanding the `host-security-workloads` PolicyException to cover every current failer
+  (cert-manager, envoy-gateway-system, policy-reporter, tempo, kured, prometheus) — this exception list IS
+  the remediation backlog (remove per-namespace as each securityContext is hardened). Verified live: all 3
+  report `Enforce`; a non-compliant pod in `default` is **rejected**; an excepted ns (cert-manager) rolls
+  out cleanly (reboot-safe); harness green (13/13). Hardened `scripts/security-smoke-test.sh`: its cross-ns
+  probe pod is now fully securityContext-compliant (so Kyverno admits it), and ephemeral trivy-operator
+  scan/node-collector Jobs are excluded from the readiness gate (they cycle by design).

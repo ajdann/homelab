@@ -30,8 +30,10 @@ if $KUBECTL get nodes --no-headers 2>/dev/null | awk '{print $2}' | grep -qvx Re
 
 # No non-Ready pods (READY column is N/M; flag when N!=M, excluding Completed).
 # (awk has no regex backreferences, so split the field and compare numerically.)
+# Ephemeral trivy-operator scan/node-collector Jobs come and go (transient Init while pulling the
+# scanner image / vuln DB); they are not a platform regression, so exclude them from the gate.
 NOTREADY=$($KUBECTL get pods -A --no-headers 2>/dev/null \
-  | awk '$4!="Completed" && $4!="Succeeded" {split($3,a,"/"); if (a[1]!=a[2]) print $1"/"$2" ("$4")"}')
+  | awk '$4!="Completed" && $4!="Succeeded" && !($1=="trivy-system" && $2 ~ /^(scan-|node-collector)/) {split($3,a,"/"); if (a[1]!=a[2]) print $1"/"$2" ("$4")"}')
 if [ -n "$NOTREADY" ]; then bad "non-ready pods:"; echo "$NOTREADY" | sed 's/^/         /';
   else ok "all pods Ready/Completed"; fi
 
@@ -74,7 +76,7 @@ fi
 # Cross-namespace ingress must be DENIED into a default-deny service (best-effort probe pod)
 PROBE="smoke-probe-$$"
 OVERRIDES=$(cat <<JSON
-{"apiVersion":"v1","spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":100,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"c","image":"${PROBE_IMAGE}","command":["sh","-c","curl -s -o /dev/null --max-time 6 http://${CROSSNS_TARGET}; echo rc=\$?"],"securityContext":{"allowPrivilegeEscalation":false,"readOnlyRootFilesystem":true,"capabilities":{"drop":["ALL"]}}}]}}
+{"apiVersion":"v1","spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":1000,"runAsGroup":1000,"fsGroup":1000,"seccompProfile":{"type":"RuntimeDefault"}},"containers":[{"name":"c","image":"${PROBE_IMAGE}","command":["sh","-c","curl -s -o /dev/null --max-time 6 http://${CROSSNS_TARGET}; echo rc=\$?"],"securityContext":{"allowPrivilegeEscalation":false,"privileged":false,"runAsNonRoot":true,"runAsUser":1000,"readOnlyRootFilesystem":true,"capabilities":{"drop":["ALL"]},"seccompProfile":{"type":"RuntimeDefault"}}}]}}
 JSON
 )
 OUT=$($KUBECTL -n "$PROBE_NS" run "$PROBE" --image="$PROBE_IMAGE" --restart=Never --rm -i --quiet \
