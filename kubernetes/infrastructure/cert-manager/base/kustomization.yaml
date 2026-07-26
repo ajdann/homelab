@@ -5,3 +5,4 @@ resources:
   - helm-repository.yaml
   - helm-release.yaml
   - cert-manager-egress.yaml
+  - cert-manager-ingress.yaml

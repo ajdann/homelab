@@ -1,0 +1,22 @@
+---
+# Phase 1.3 ingress default-deny for the blackbox exporter. Only Prometheus reaches it (to trigger the
+# Probe scrapes on :9115). Allow control-plane (kubelet health probes / apiserver) + intra-ns + Prometheus.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: blackbox-exporter-ingress
+  namespace: blackbox-exporter
+spec:
+  description: Default-deny ingress; allow control-plane (kubelet probes) + intra-ns + Prometheus scrape.
+  endpointSelector: {}
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: blackbox-exporter
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: prometheus

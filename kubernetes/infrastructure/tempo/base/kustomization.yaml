@@ -5,3 +5,4 @@ resources:
   - helm-repository.yaml
   - helm-release.yaml
   - tempo-egress.yaml
+  - tempo-ingress.yaml

@@ -6,3 +6,4 @@ resources:
   - helm-release.yaml
   - probes.yaml
   - blackbox-exporter-egress.yaml
+  - blackbox-exporter-ingress.yaml

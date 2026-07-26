@@ -1,0 +1,29 @@
+---
+# Phase 1.3 ingress default-deny for Tempo. Inbound: Envoy proxies push OTLP (4317/4318), Prometheus
+# scrapes /metrics (3200), Grafana (monitoring) queries traces (3200). Allow control-plane (kubelet
+# probes) + intra-ns + those three namespaces.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tempo-ingress
+  namespace: tempo
+spec:
+  description: Default-deny ingress; allow control-plane + intra-ns + Envoy (OTLP), Prometheus (scrape), Grafana (query).
+  endpointSelector: {}
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tempo
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: prometheus
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
