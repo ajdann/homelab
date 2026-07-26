@@ -5,8 +5,10 @@ metadata:
   name: dex
   labels:
     app.kubernetes.io/name: dex
-    # PSA: warn/audit restricted (visibility). enforce deferred - dex is on the OIDC/ingress path;
-    # promote to enforce after confirming clean via audit. See docs/research/security-hardening.md.
+    # PSA: enforce baseline (reboot-safe); warn/audit restricted = gap to close. dex is on the OIDC/ingress
+    # path, so restricted is promoted only after confirming clean. See docs/research/security-hardening.md.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: latest
     pod-security.kubernetes.io/warn: restricted
     pod-security.kubernetes.io/warn-version: latest
     pod-security.kubernetes.io/audit: restricted
