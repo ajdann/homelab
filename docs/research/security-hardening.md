@@ -15,17 +15,41 @@ Status: `[x]` done · `[~]` in progress · `[ ]` planned
 - Non-negotiables: know **what is exposed**, **detect unauthorized access**, and **enforce least-privilege**
   at every layer — with alerts that actually fire.
 
-## Next up (agreed priorities — deferred, to do later)
+## Threat model (assume-breach)
 
-Decided 2026-07-12 to defer these and do them **gradually/properly** later:
+Design target: an attacker who gets **RCE in a public-facing pod cannot** escalate or exfiltrate. Each link
+in the kill-chain has a dedicated control:
 
-1. **Detection layer** — external port scan, Envoy access-log dashboard (401/403/404 + GeoIP), and real
-   Alertmanager notifications (see §2 + §4).
-2. **Extend workload egress default-deny** to the remaining namespaces — done gradually, one namespace at a
-   time, via a per-namespace **egress audit** (observe with Hubble → build allow-set → enforce). See the
-   "workload egress lockdown" runbook below.
+| Attack step | Control that stops it |
+|-------------|-----------------------|
+| Container → node breakout | PSA `restricted` + Kyverno **enforce** (no privileged/hostPath/hostPID, drop caps, seccomp) |
+| Steal ServiceAccount token → K8s API | `automountServiceAccountToken: false` + minimal RBAC + egress-deny to kube-apiserver from app ns |
+| Lateral movement to other namespaces | per-namespace default-deny **ingress** (cross-ns denied) |
+| Read secrets | RBAC-restricted secret reads + SOPS + no secrets in env |
+| Exfiltrate / C2 | per-namespace default-deny **egress** everywhere |
+| Initial RCE likelihood | edge auth (Dex) + WAF (CrowdSec AppSec) + rate limiting |
 
-Host egress stays open (see egress analysis). These are the next work items when we return to hardening.
+## Program (phased — see `.cursor/plans` / security-observability.md)
+
+Rolled out **audit-first**, one namespace/policy at a time, **gated by the validation harness** below.
+
+1. **Phase 1 — blast-radius containment** (before any public exposure): PSA tiering + Kyverno enforce ·
+   ServiceAccount/RBAC least-privilege + apiserver egress-deny · complete egress default-deny + cross-ns ·
+   secrets hygiene.
+2. **Phase 2 — edge security**: Dex auth at the edge · CrowdSec AppSec WAF · Envoy rate limiting · public TLS.
+3. **Phase 3 — detection & SIEM**: Alertmanager receiver + rules · K8s audit logs → Loki · CrowdSec→Loki+GeoIP
+   · Falco detection dashboard · external port scan · richer path map. (Wazuh later, on a dedicated node.)
+4. **Phase 4 — supply chain**: trusted registries + cosign verification + Trivy vuln gating.
+5. **Phase 5 — AI workload safety**: see "AI workload security" below.
+6. **Phase 6 — platform/ops**: OS/K8s CIS, backups + tested DR, HA/multi-node, incident-response runbook.
+
+## Validation harness (safety net for every deny)
+
+[`scripts/security-smoke-test.sh`](../../scripts/security-smoke-test.sh) — run **before and after** each
+rollout (on the node, e.g. `ansible ... -m script -a scripts/security-smoke-test.sh`). Positive checks
+(nodes/pods/Flux Ready, app ingress, host services, exporters) + guardrail checks (backstop default-drop,
+no web ports on the public NIC, cross-namespace reach **denied**). Exits non-zero on regression; extend it
+with new negative checks as each deny lands.
 
 ## Mental model (important)
 
@@ -161,6 +185,36 @@ For each remaining namespace, **audit before enforce** (same philosophy as the h
 Namespaces still open (need external egress — handle last / carefully): `flux-system` (GitHub),
 `cert-manager`, `gateway` / `envoy-gateway-system`, `tempo`, `kube-system`.
 
+## PSA per-namespace tiering (target)
+
+Pod Security Admission is set via namespace labels (`pod-security.kubernetes.io/{enforce,warn,audit}`).
+**The control plane is out of scope** (k3s = single process; static pods bypass admission by design). Exact
+levels are confirmed **audit-first** (`warn`+`audit` labels first, watch, then `enforce`). Kyverno
+`PolicyException`s cover per-workload carve-outs that PSA (namespace-level only) can't express.
+
+| Level | Namespaces | Why |
+|-------|-----------|-----|
+| `restricted` (enforce) | dex, homepage, headlamp, policy-reporter, reloader, cert-manager, gateway, envoy-gateway-system, blackbox-exporter, tempo, future apps + (sandboxed) AI | nonroot, drop-ALL, seccomp compatible — the real public attack surface |
+| `baseline` | monitoring (promtail hostPath), prometheus (node-exporter hostPath/hostNetwork), flux-system | mild host access; can't be `restricted` cleanly |
+| `privileged` / exempt | kube-system (Cilium, CoreDNS, svclb, local-path, metrics-server), falco, kured, trivy-system (node-collector), tailscale | legitimately need privileged/host access — forcing `restricted` breaks the CNI/agents |
+| none | control plane | not pod-scoped on k3s / static pods bypass PSA |
+
+## AI workload security (Phase 5)
+
+Treat models as an **untrusted, confused deputy** — prompt injection turns the model into a proxy for
+whatever it can reach or call. Controls:
+
+- **Isolation**: dedicated namespace, `automountServiceAccountToken: false`, tight RBAC, resource quotas —
+  the model pod holds **zero cluster credentials**.
+- **Strict egress allowlist** (CiliumNetworkPolicy): the model reaches **only** the specific endpoints it
+  needs. If injected, it cannot exfiltrate or call arbitrary URLs.
+- **Sandboxed runtime**: run inference + any tool code under **gVisor or Kata** (stronger than a normal container).
+- **Tool broker**: model "tools"/functions go through a least-privilege gateway with **allowlisted actions +
+  its own authz** — never direct access to secrets, the API, or other services. Assume every tool it has will
+  be abused.
+- **I/O guardrails**: input/output prompt-injection filtering; auth + rate limiting on the endpoint.
+- **Data minimization**: the model sees only what it needs; no secrets/data beyond that.
+
 ## Change log
 
 - 2026-07-12 — Created tracker. Done so far: nftables backstop, CrowdSec (engine+bouncer+dashboard),
@@ -174,3 +228,7 @@ Namespaces still open (need external egress — handle last / carefully): `flux-
 - 2026-07-12 — Deferred by decision: (1) detection layer (§2/§4) and (2) extending workload egress
   default-deny (§5). To be done gradually later via per-namespace egress audit (see workload-egress runbook).
   Host egress stays open.
+- 2026-07-25 — nftables visibility shipped (exporter + counters + dashboard).
+- 2026-07-26 — Adopted the **assume-breach program** (threat model + phased plan + PSA tiering + AI security).
+  Built [`scripts/security-smoke-test.sh`](../../scripts/security-smoke-test.sh) validation harness
+  (baseline: PASS=13, FAIL=0). Next: Phase 1.1 (PSA/Kyverno enforce), audit-first + harness-gated.
