@@ -268,3 +268,23 @@ whatever it can reach or call. Controls:
   "apiserver egress-deny" goal is already met for dex. Harness green (13/13); dex still serves HTTP 200.
   **homepage is the counter-example**: it HAS `rbac.yaml` + a `kubernetes.yaml` widget and genuinely uses
   the API, so its SA token must stay — do NOT blanket this change.
+- 2026-07-26 — **Phase 1.3 egress default-deny extended to every non-system namespace** (test-driven,
+  each verified functionally). Added `CiliumNetworkPolicy` egress to **tempo, blackbox-exporter,
+  cert-manager, envoy-gateway-system**. Now every app/infra namespace with pods has egress default-deny;
+  only **kube-system** and **flux-system** remain open (deliberately deferred — highest blast radius:
+  CNI/DNS and the GitOps self-heal loop; locking these wrong is hard to recover from and needs dedicated
+  analysis). gateway has no pods.
+  - **KEY CILIUM LEARNING (cost me a real regression, now documented):** in a *namespaced*
+    `CiliumNetworkPolicy`, `toEndpoints: [{}]` allows **intra-namespace only** — it does NOT grant
+    cross-namespace egress. My first tempo/blackbox attempt used `[{}]` and broke everything cross-ns
+    (tempo remote-write to Prometheus timed out; ALL blackbox probes went `probe_success=0`). Fix =
+    `toEntities: [cluster]` (all in-cluster endpoints incl. cross-ns pods/host/remote-node), which is the
+    same idiom the working `prometheus-egress` already uses. The repo's other policies (falcosidekick,
+    monitoring) reach cross-ns via *explicit* `toEndpoints{namespace: X}` rules — also valid. No existing
+    policy is silently broken.
+  - **Functional verification per component** (not just pod-Ready): blackbox `probe_success==1` for all 13
+    targets (Prometheus `promtool`); tempo remote-write errors `0/120s` + `traces_*`/`tempo_*` series
+    present in Prometheus; cert-manager Certificates + ClusterIssuers `READY=True`, 0 error logs;
+    envoy-gateway both pods Running + all 7 end-to-end `gateway-public` probes succeed (routing intact);
+    smoke harness 13/13 after each. Grafana MCP was unavailable (can't resolve the tailnet host from the
+    dev box), so verification went through Prometheus `promtool` on the node instead.
