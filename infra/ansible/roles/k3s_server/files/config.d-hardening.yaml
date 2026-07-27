@@ -11,3 +11,7 @@ kube-apiserver-arg:
 # Encrypt Secrets at rest in the datastore (etcd). After first enable, run `k3s secrets-encrypt reencrypt`
 # to encrypt pre-existing Secrets (the role does this once).
 secrets-encryption: true
+# CIS kubelet: fail-closed instead of silently overwriting kernel sysctls. REQUIRES the matching sysctls
+# (set by the k3s_server host-sysctl task: /etc/sysctl.d/90-kubelet-cis.conf) to be present first, or the
+# kubelet — and thus k3s — will not start. See docs/research/security-hardening.md.
+protect-kernel-defaults: true

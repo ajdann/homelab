@@ -19,7 +19,27 @@
   become: true
   register: k3s_inotify_sysctl
 
-- name: Apply inotify sysctl settings
+# CIS / kubelet: with protect-kernel-defaults=true (config.d-hardening.yaml) the kubelet REFUSES TO START
+# unless these kernel tunables already match its expected values, instead of silently overwriting them.
+# They MUST be present before k3s starts with that flag — hence set here, in the same role, before k3s.
+- name: Set kubelet-expected kernel sysctls (required for protect-kernel-defaults)
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/90-kubelet-cis.conf
+    owner: root
+    group: root
+    mode: '0644'
+    content: |
+      vm.overcommit_memory = 1
+      vm.panic_on_oom = 0
+      kernel.panic = 10
+      kernel.panic_on_oops = 1
+      kernel.keys.root_maxkeys = 1000000
+      kernel.keys.root_maxbytes = 25000000
+  become: true
+  register: k3s_cis_sysctl
+  when: k3s_hardening_enable | default(true) | bool
+
+- name: Apply sysctl settings
   ansible.builtin.command: sysctl --system
-  changed_when: k3s_inotify_sysctl.changed
+  changed_when: k3s_inotify_sysctl.changed or (k3s_cis_sysctl.changed | default(false))
   become: true
