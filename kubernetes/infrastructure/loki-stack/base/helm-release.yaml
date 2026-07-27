@@ -99,6 +99,33 @@ spec:
     promtail:
       enabled: true
 
+      # Extra host-log scrapes -> Loki (promtail already hostPath-mounts /var/log). Phase 3:
+      #   - kubernetes-audit: the k3s API audit log (CIS). Query: {job="kubernetes-audit"} | json
+      #   - crowdsec / crowdsec-firewall-bouncer: host IDS/IPS decisions (who/where/why banned). Requires
+      #     CrowdSec to log to file (common.log_media: file in the crowdsec role); until then these files
+      #     may be empty (a missing __path__ is harmless — promtail just waits for it).
+      config:
+        snippets:
+          extraScrapeConfigs: |
+            - job_name: kubernetes-audit
+              static_configs:
+                - targets: [localhost]
+                  labels:
+                    job: kubernetes-audit
+                    __path__: /var/log/kubernetes/audit.log
+            - job_name: crowdsec
+              static_configs:
+                - targets: [localhost]
+                  labels:
+                    job: crowdsec
+                    __path__: /var/log/crowdsec.log
+            - job_name: crowdsec-firewall-bouncer
+              static_configs:
+                - targets: [localhost]
+                  labels:
+                    job: crowdsec-firewall-bouncer
+                    __path__: /var/log/crowdsec-firewall-bouncer.log
+
       # Security context
       podSecurityContext:
         runAsNonRoot: false # Promtail needs to read host logs

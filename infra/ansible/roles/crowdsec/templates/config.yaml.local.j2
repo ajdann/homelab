@@ -6,3 +6,10 @@ prometheus:
   level: full
   listen_addr: {{ crowdsec_prometheus_listen_addr }}
   listen_port: {{ crowdsec_prometheus_listen_port }}
+# Log to a FILE (/var/log/crowdsec.log) instead of stdout/journald, so promtail (loki-stack) can ship
+# CrowdSec decisions/alerts to Loki for a queryable "who/where/why banned" view. See
+# docs/research/security-hardening.md (Phase 3 detection).
+common:
+  log_media: file
+  log_dir: /var/log/
+  log_level: info
