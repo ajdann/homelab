@@ -313,9 +313,23 @@ whatever it can reach or call. Controls:
     exfil/C2). Lesson: for a namespace that can't tolerate DNS flapping, prefer `world:443` over `toFQDNs`.
     Policy lives in `cilium/base/flux-system-egress.yaml` (applied by the cilium Flux Kustomization, which
     reconciles before `homelab`). Recovery: `kubectl delete cnp flux-egress -n flux-system`.
-  - **Still deferred:** `kube-system` egress (coredns upstream DNS + CNI — cluster-wide DNS at stake) and
-    `envoy-gateway-system` ingress (the ingress point; many OIDC clients legitimately reach it, so low
-    security value + high risk of missing a source).
+- 2026-07-27 — **kube-system egress default-deny DONE** (the highest-blast-radius change — cluster DNS).
+  Key insight from probing first: the CNI/control-plane pods (cilium, cilium-operator, cilium-envoy,
+  metrics-server) run **hostNetwork** → they carry the `host` identity and are **not** selected by a
+  namespaced CNP, so this policy can't break them. It governs only CoreDNS, hubble-relay/ui,
+  local-path-provisioner, svclb. CoreDNS does `forward . /etc/resolv.conf` to external upstreams, so the
+  policy allows `cluster` + `kube-apiserver` + **`world:53` (UDP/TCP)** and denies all other external egress.
+  Applied LIVE with an immediate external-DNS check: CoreDNS 0 errors, GitRepository resolved github.com and
+  advanced its revision, all Helm sources Ready, all selected pods Running. (A one-off harness FAIL right
+  after apply was Flux catching kyverno-operator/cilium **mid-reconcile** — `Ready=Unknown, Healthy=True` —
+  not a real failure; settled to green.) Policy: `cilium/base/kube-system-egress.yaml`. Recovery:
+  `kubectl delete cnp kube-system-egress -n kube-system`.
+  - **egress default-deny is now on EVERY namespace with pods.** Remaining Phase 1.3 gaps are ingress-only
+    on the two "meant-to-be-broadly-reachable" namespaces: `envoy-gateway-system` (the ingress point; many
+    OIDC clients + host tailscale-serve legitimately reach it) and `kube-system` (CoreDNS must be reachable
+    by every pod). Both are **low security value + high risk of missing a legitimate source**, so they are
+    intentionally left ingress-open. flux-system ingress is already default-denied by Flux's own
+    `networkPolicy: true` policies.
 - 2026-07-26 — **Phase 1.4 secrets-hygiene audit (read-only)**:
   - ✅ **No hardcoded credentials** in any active workload: every sensitive env var uses `secretKeyRef`
     (e.g. Wazuh `INDEXER_USERNAME/PASSWORD`, pocket-id `STATIC_API_KEY`); the literal `value:` fields are
