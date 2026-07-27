@@ -117,13 +117,27 @@ Each is a self-contained follow-on:
    open ports (the definitive "what's exposed" check; validates the nftables backstop).
 4. **CrowdSec decisions/alerts → Loki** — surface real bans (who/where/why) as logs, since these are not
    Prometheus metrics; enables a bans dashboard + GeoIP map.
-5. **GeoIP enrichment** — promtail/alloy GeoIP stage on Envoy access logs (+ CrowdSec GeoLite2) → a Grafana
-   **Geomap** of traffic/attack origins. STATUS (2026-07-27): deferred with rationale — the cluster is
-   **tailnet-only** (Envoy source IPs are Tailscale addresses, not geolocatable) and CrowdSec has **0 bans/24h**
-   (quiet node), so a Geomap + a "banned attacker IPs" threats panel would be **empty** today. Ready to wire
-   when services are publicly exposed / there is real attacker traffic. No MaxMind key required: use the free
-   **DB-IP** MMDB (CC-BY, direct download) via a promtail initContainer + `geoip` pipeline stage on the
-   CrowdSec/Envoy scrape, then a Grafana Geomap panel.
+5. **Threats & Origins dashboard** — DONE (2026-07-27). `loki-stack/base/dashboards/threats-origins.json`
+   (Security folder, uid `homelab-threats-origins`): banned attacker IPs + live CrowdSec ban/decision log,
+   top external source IPs at the gateway, top 4xx sources (probing), public scan pressure (nftables) and
+   Cilium policy drops, **plus a Geomap** of origins by country. All panels are pure Loki/Prometheus (zero
+   risk to the log pipeline). The map is **wired and ready** but stays empty until GeoIP enrichment is on and
+   real (public) client IPs arrive — see below.
+   **GeoIP enrichment — DEFERRED to public go-live (by design):**
+   - *Why not now:* cluster is **tailnet-only**, so `x_forwarded_for` holds Tailscale addresses (not
+     geolocatable) and CrowdSec has ~0 bans (quiet node) → the map would be empty regardless.
+   - *Why it waits on the exposure decision:* how the real client IP arrives differs per path (Tailscale
+     Funnel forwards it in a header / PROXY protocol; direct :443 puts it straight in XFF; Cloudflare uses
+     `CF-Connecting-IP`), which changes the IP-extraction step.
+   - *SAFE design (do NOT put the geoip stage on the shared promtail):* the promtail `geoip` stage opens its
+     MMDB at startup — a missing/failed DB **crashloops promtail and kills ALL logging** (Falco, audit, etc.).
+     Instead: (a) a monthly **CronJob** downloads the free **DB-IP** city MMDB (CC-BY, no MaxMind key) to a
+     host path `/var/lib/geoip/dbip-city.mmdb`; (b) **seed + verify the file exists first**; (c) only then
+     mount it read-only into promtail and enable a `match{namespace="envoy-gateway-system"}` → `json` →
+     `geoip(source=<client-ip field>)` → `labels{geoip_country_code}` pipeline (low-cardinality country label).
+     Two-phase + test-gate promtail health after each phase. Alternatively enrich in **CrowdSec** (isolated
+     from the log pipeline; `crowdsecurity/geoip-enrich`). Geomap query is already in place:
+     `sum by (geoip_country_code)(count_over_time({namespace="envoy-gateway-system", geoip_country_code=~".+"}[$__range]))`.
 6. **Falco detection dashboard** — beyond the current `falco-loki.json`: shell-in-container, sensitive file
    reads, unexpected egress, with severity breakdown.
 7. **Richer path map** — Grafana **Canvas/Node-Graph** with live per-hop metrics (Option A) once the

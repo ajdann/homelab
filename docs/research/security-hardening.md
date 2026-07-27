@@ -260,8 +260,57 @@ Kustomization's `decryption.secretRef`). That key is the **master key** — prot
 - Keep an **offline copy of the Age key** and the kubeconfig; without the Age key, encrypted secrets are
   unrecoverable.
 
+## Public go-live checklist (run this before flipping anything to the internet)
+
+The edge specifics are **blocked on one decision** (see the three questions below). Everything *not* tagged
+`[decision]` is exposure-independent and can/should be done regardless.
+
+**0. Exposure decision (pick first — everything edge-shaped depends on it):**
+- [decision] **Path:** Tailscale Funnel (safest for a single VM: TLS at Tailscale's edge, no NIC ports opened,
+  nftables backstop intact) · Cloudflare Tunnel (CF WAF/DDoS in front, hides origin) · direct :443 on the
+  public NIC (open firewall + Let's Encrypt + public DNS A record).
+- [decision] **Domain + TLS:** real domain → Let's Encrypt via cert-manager (replace the `home.lab` self-signed
+  CA for public routes) · or Funnel's `*.ts.net` cert (no custom domain).
+- [decision] **Auth posture:** everything behind Dex OIDC/forward-auth · mixed (some anonymous) · anonymous but
+  WAF+rate-limit+headers.
+
+**Already in place (reuse as-is):** nftables default-deny backstop · Cilium host firewall (ingress enforcing) ·
+per-namespace default-deny NetworkPolicies (ingress + cross-ns) · CrowdSec detect+ban · Envoy rate limiting
+(`BackendTrafficPolicy`) · Falco/Trivy/Kyverno · k3s CIS hardening + API audit log → Loki · full observability
+incl. the new **Threats & Origins** board.
+
+**Edge hardening (build once the path is chosen):**
+- [ ] [decision] Terminate real TLS for public hostnames (cert-manager + Let's Encrypt, or Funnel/CF cert). No
+  self-signed on public routes; HSTS on.
+- [ ] [decision] Security headers at the Gateway (HSTS, X-Content-Type-Options, Referrer-Policy, frame-ancestors/CSP).
+- [ ] [decision] Edge auth on sensitive routes (Dex OIDC `SecurityPolicy` / forward-auth). Default-deny routes;
+  allow-list only the hostnames meant to be public.
+- [ ] [decision] CrowdSec **AppSec/WAF** in front of public routes (HTTP attack rules), plus the existing bouncer.
+- [ ] Tighten rate limits per public route (lower burst than internal); add per-IP limits.
+- [ ] Ensure **NodePorts / kube-api / etcd / Grafana admin / Hubble** are NOT reachable publicly (confirm via the
+  external port-scan CronJob below; keep them tailnet-only).
+
+**Detection / response (do now, exposure-independent):**
+- [ ] Wire a **real Alertmanager receiver** (ntfy/Discord webhook) + rules already scaffolded
+  (`homelab-security-alerts`): unexpected open port, Falco critical, CrowdSec ban spike, 401/403 spike, cert
+  expiry, Flux reconcile fail. (Needs a webhook secret from you.)
+- [ ] **External port-scan CronJob** (nmap/naabu against the public IP from outside) → alert on unexpected open
+  ports. The definitive "what's actually exposed" check; validates the nftables backstop.
+- [ ] **GeoIP enrichment** for the Threats map — activate at go-live via the **safe** design in
+  security-observability.md §5 (DB-IP MMDB via CronJob→hostPath→seed→verify→promtail `match` geoip stage, or
+  CrowdSec-side). Extraction field depends on the chosen path (Funnel header / XFF / `CF-Connecting-IP`).
+
+**Data safety (do now, before anything public):**
+- [ ] Verify k3s **etcd/datastore snapshots** are running + **copy them off-node**; test a restore (p6-backups).
+  See [runbooks/incident-response.md](../runbooks/incident-response.md).
+
 ## Change log
 
+- 2026-07-27 — **Threats & Origins dashboard** shipped (`loki-stack/base/dashboards/threats-origins.json`,
+  uid `homelab-threats-origins`): banned IPs + CrowdSec log, top source IPs, top 4xx sources, scan pressure,
+  policy drops, + a geoip-ready Geomap. GeoIP enrichment deferred to public go-live with a pipeline-safe design
+  (security-observability.md §5). Added the **Public go-live checklist** above; edge build blocked on the
+  exposure decision (path / domain / auth all TBD by user).
 - 2026-07-12 — Created tracker. Done so far: nftables backstop, CrowdSec (engine+bouncer+dashboard),
   Cilium Host Firewall enabled (non-enforcing), per-component network policies, Gateway API CRD/bootstrap
   fixes.
