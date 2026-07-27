@@ -1,0 +1,213 @@
+{
+  "annotations": { "list": [ { "builtIn": 1, "datasource": { "type": "grafana", "uid": "grafana" }, "enable": true, "hide": true, "name": "Annotations & Alerts", "type": "dashboard" } ] },
+  "description": "Single-pane security cockpit: every defense layer top-to-bottom along the request path (edge/nftables -> CrowdSec -> Cilium NetworkPolicy/Hubble -> Envoy ingress -> runtime/audit). Verification + live traffic in one screen. Deep-dive via the linked per-layer dashboards, Hubble UI, and Policy Reporter.",
+  "editable": true,
+  "graphTooltip": 0,
+  "links": [
+    { "asDropdown": true, "icon": "external link", "tags": ["security"], "targetBlank": false, "title": "Security dashboards", "type": "dashboards" },
+    { "asDropdown": true, "icon": "external link", "tags": ["network"], "targetBlank": false, "title": "Network dashboards", "type": "dashboards" }
+  ],
+  "liveNow": false,
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["security", "network", "cockpit", "siem"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "timezone": "",
+  "title": "Security & Network Cockpit (homelab)",
+  "uid": "homelab-security-cockpit",
+  "version": 1,
+  "panels": [
+    { "type": "row", "id": 100, "title": "Posture at a glance", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
+
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "nftables backstop exporter reporting (host firewall default-deny on the public NIC).",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "mappings": [ { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } } ], "thresholds": { "mode": "absolute", "steps": [ { "color": "red" }, { "color": "green", "value": 1 } ] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+      "id": 1,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Host firewall (nftables)",
+      "type": "stat",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "max(nftables_up)", "instant": true, "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Public inbound packets BLOCKED by the nftables backstop (internet scans/attacks on the public IP).",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "pps", "thresholds": { "mode": "absolute", "steps": [ { "color": "green" }, { "color": "orange", "value": 5 }, { "color": "red", "value": 20 } ] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 4, "x": 4, "y": 1 },
+      "id": 2,
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Public blocked /s",
+      "type": "stat",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(nftables_counter_packets_total{name=\"c_dropped\"}[$__rate_interval]))", "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "CrowdSec Security Engine scrape health (host IDS/IPS).",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "mappings": [ { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } } ], "thresholds": { "mode": "absolute", "steps": [ { "color": "red" }, { "color": "green", "value": 1 } ] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 4, "x": 8, "y": 1 },
+      "id": 3,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "CrowdSec engine",
+      "type": "stat",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "max(up{job=\"crowdsec\"})", "instant": true, "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Cilium NetworkPolicy drops per second (Hubble) — enforcement of default-deny ingress/egress across namespaces.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "pps", "thresholds": { "mode": "absolute", "steps": [ { "color": "green" } ] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 4, "x": 12, "y": 1 },
+      "id": 4,
+      "options": { "colorMode": "value", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Cilium policy drops /s",
+      "type": "stat",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(hubble_drop_total[$__rate_interval]))", "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Ingress 4xx responses at the Envoy Gateway over the selected range (probing / unauthorized).",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "none", "thresholds": { "mode": "absolute", "steps": [ { "color": "green" }, { "color": "orange", "value": 20 }, { "color": "red", "value": 200 } ] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 4, "x": 16, "y": 1 },
+      "id": 5,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Ingress 4xx (range)",
+      "type": "stat",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=400 | response_code<500 [$__range]))", "queryType": "instant", "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Falco runtime detections at Warning severity or higher in the last 24h.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "none", "thresholds": { "mode": "absolute", "steps": [ { "color": "green" }, { "color": "orange", "value": 1 }, { "color": "red", "value": 25 } ] } }, "overrides": [] },
+      "gridPos": { "h": 4, "w": 4, "x": 20, "y": 1 },
+      "id": 6,
+      "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Falco Warning+ (24h)",
+      "type": "stat",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({priority=~\"Warning|Error|Critical|Alert|Emergency\"} [24h]))", "queryType": "instant", "refId": "A" } ]
+    },
+
+    { "type": "row", "id": 101, "title": "1 · Edge / host firewall (nftables + CrowdSec)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 } },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "nftables backstop packets/s per rule. c_dropped (red) = blocked public traffic; c_allowed_tcp = SSH.",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 15, "showPoints": "never", "stacking": { "mode": "none" } }, "unit": "pps" }, "overrides": [ { "matcher": { "id": "byName", "options": "c_dropped" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } } ] } ] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "id": 10,
+      "options": { "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "nftables backstop packets/s by rule",
+      "type": "timeseries",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum by (name) (rate(nftables_counter_packets_total{table=\"homelab_backstop\"}[$__rate_interval]))", "legendFormat": "{{name}}", "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Recent CrowdSec engine + bouncer activity (bans, scenarios, decisions). Empty = quiet.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "id": 11,
+      "options": { "showLabels": false, "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true, "enableLogDetails": true },
+      "title": "CrowdSec decisions / activity",
+      "type": "logs",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "{job=~\"crowdsec|crowdsec-firewall-bouncer\"} |~ \"(?i)ban|decision|overflow|blocklist|ip \"", "queryType": "range", "refId": "A" } ]
+    },
+
+    { "type": "row", "id": 102, "title": "2 · Network (Cilium NetworkPolicy · Hubble flows)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 14 } },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Cilium/Hubble dropped packets per second by reason — NetworkPolicy denials (cross-ns/egress) show here.",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 20, "showPoints": "never", "stacking": { "mode": "normal" } }, "unit": "pps" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 15 },
+      "id": 20,
+      "options": { "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "Hubble drops /s by reason",
+      "type": "timeseries",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum by (reason) (rate(hubble_drop_total[$__rate_interval]))", "legendFormat": "{{reason}}", "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Cilium flows per second by verdict (FORWARDED vs DROPPED) — overall policy enforcement picture.",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 15, "showPoints": "never", "stacking": { "mode": "none" } }, "unit": "pps" }, "overrides": [ { "matcher": { "id": "byName", "options": "DROPPED" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } } ] } ] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 15 },
+      "id": 21,
+      "options": { "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "Hubble flows /s by verdict",
+      "type": "timeseries",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum by (verdict) (rate(hubble_flows_processed_total[$__rate_interval]))", "legendFormat": "{{verdict}}", "refId": "A" } ]
+    },
+
+    { "type": "row", "id": 103, "title": "3 · Ingress (Envoy Gateway)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 23 } },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Envoy Gateway response classes over time (from access logs in Loki).",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 15, "showPoints": "never", "stacking": { "mode": "none" } }, "unit": "reqps" }, "overrides": [ { "matcher": { "id": "byName", "options": "4xx" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } } ] }, { "matcher": { "id": "byName", "options": "5xx" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } } ] } ] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 24 },
+      "id": 30,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "Ingress requests/s by status class",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=200 | response_code<300 [$__auto]))", "legendFormat": "2xx", "refId": "A" },
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=300 | response_code<400 [$__auto]))", "legendFormat": "3xx", "refId": "B" },
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=400 | response_code<500 [$__auto]))", "legendFormat": "4xx", "refId": "C" },
+        { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(rate({namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=500 [$__auto]))", "legendFormat": "5xx", "refId": "D" }
+      ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Recent 4xx+ requests at the gateway: status, method, host, path, source IP.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 24 },
+      "id": 31,
+      "options": { "showLabels": false, "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true, "enableLogDetails": false },
+      "title": "Recent 4xx/5xx requests",
+      "type": "logs",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "{namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code>=400 | line_format \"{{.response_code}} {{.method}} {{._authority}}{{.x_envoy_origin_path}} <- {{.x_forwarded_for}}\"", "queryType": "range", "refId": "A" } ]
+    },
+
+    { "type": "row", "id": 104, "title": "4 · Runtime & admission (Falco · K8s audit)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 32 } },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Falco runtime detections over time by priority. Spikes = investigate on the Falco dashboard.",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "bars", "fillOpacity": 60, "showPoints": "never", "stacking": { "mode": "normal" } }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 33 },
+      "id": 40,
+      "options": { "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["sum"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "Falco events by priority",
+      "type": "timeseries",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum by (priority) (count_over_time({priority=~\".+\"} [$__auto]))", "queryType": "range", "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "K8s API audit: recent write operations (create/update/patch/delete) — who changed what.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 33 },
+      "id": 41,
+      "options": { "showLabels": false, "showTime": true, "sortOrder": "Descending", "wrapLogMessage": true, "enableLogDetails": true },
+      "title": "K8s audit — write operations",
+      "type": "logs",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "{job=\"kubernetes-audit\"} | json | verb=~\"create|update|patch|delete|deletecollection\"", "queryType": "range", "refId": "A" } ]
+    },
+
+    { "type": "row", "id": 105, "title": "Verify & drill-down", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 41 } },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "End-to-end gateway availability: synthetic probes (blackbox) succeeding for the public *.home.lab hosts.",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "none", "thresholds": { "mode": "absolute", "steps": [ { "color": "red" }, { "color": "green", "value": 1 } ] } }, "overrides": [] },
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 42 },
+      "id": 50,
+      "options": { "colorMode": "value", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "value_and_name" },
+      "title": "Gateway probes OK",
+      "type": "stat",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "count(probe_success{probe_group=\"gateway-public\"} == 1)", "instant": true, "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "grafana", "uid": "grafana" },
+      "gridPos": { "h": 6, "w": 18, "x": 6, "y": 42 },
+      "id": 51,
+      "type": "text",
+      "title": "Drill-down & verification",
+      "options": {
+        "mode": "markdown",
+        "content": "**Per-layer dashboards** (see the *Security* / *Network* dashboard dropdowns top-right): Homelab nftables backstop · CrowdSec · Envoy access logs · Hubble · Cilium agent · Falco · Trivy Operator · Security Overview · Traffic-path overview.\n\n**Interactive tools:** Hubble UI (live flow map + policy verdicts) · Policy Reporter UI (Kyverno policy state).\n\n**Verify controls end-to-end:** run `scripts/security-smoke-test.sh` (positive checks + guardrail *deny* checks: cross-ns DENIED, backstop policy=drop, no web/API ports on public NIC). External attack surface: the `external-port-scan` GitHub Action.\n\n**Alerts:** `homelab-security-alerts` PrometheusRule (backstop integrity, drop-spike, CrowdSec, probe/cert) → Alertmanager UI."
+      }
+    }
+  ]
+}
