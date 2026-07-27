@@ -36,3 +36,40 @@
         enabled: true
         state: started
         daemon_reload: true
+
+    # --- nftables ruleset dump (posture "rules in place" view) ---
+    - name: Deploy nftables ruleset-dump service
+      ansible.builtin.template:
+        src: nftables-ruleset-dump.service.j2
+        dest: /etc/systemd/system/nftables-ruleset-dump.service
+        owner: root
+        group: root
+        mode: '0644'
+      when: nftables_ruleset_dump_enable | bool
+      tags: ['nft-ruleset']
+
+    - name: Deploy nftables ruleset-dump timer
+      ansible.builtin.template:
+        src: nftables-ruleset-dump.timer.j2
+        dest: /etc/systemd/system/nftables-ruleset-dump.timer
+        owner: root
+        group: root
+        mode: '0644'
+      when: nftables_ruleset_dump_enable | bool
+      tags: ['nft-ruleset']
+
+    - name: Enable and start nftables ruleset-dump timer (runs the dump now too)
+      ansible.builtin.systemd:
+        name: nftables-ruleset-dump.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      when: nftables_ruleset_dump_enable | bool
+      tags: ['nft-ruleset']
+
+    - name: Run an initial ruleset dump immediately
+      ansible.builtin.systemd:
+        name: nftables-ruleset-dump.service
+        state: started
+      when: nftables_ruleset_dump_enable | bool
+      tags: ['nft-ruleset']

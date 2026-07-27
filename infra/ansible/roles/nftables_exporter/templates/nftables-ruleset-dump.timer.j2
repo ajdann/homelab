@@ -1,0 +1,10 @@
+[Unit]
+Description=Periodic nftables ruleset dump for the posture view
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec={{ nftables_ruleset_dump_interval }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

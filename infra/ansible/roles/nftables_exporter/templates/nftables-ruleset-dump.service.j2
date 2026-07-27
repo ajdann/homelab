@@ -1,0 +1,16 @@
+[Unit]
+Description=Dump nftables ruleset to a log file (Loki/Grafana "rules in place" posture view)
+After=nftables.service
+Wants=nftables.service
+
+[Service]
+Type=oneshot
+# Overwrites the file each run so it always holds the CURRENT ruleset. Promtail (loki-stack) tails
+# /var/log/host/nftables-ruleset.log and ships it to Loki (job=nftables-ruleset). %% escapes the
+# systemd specifier so date(1) receives a literal % format.
+ExecStart=/usr/bin/env sh -c '{ echo "=== nftables ruleset @ $(date -u +%%Y-%%m-%%dT%%H:%%M:%%SZ) (host $(hostname)) ==="; {{ nftables_exporter_nft_bin }} list ruleset; } > {{ nftables_ruleset_dump_path }} 2>&1'
+User=root
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+PrivateTmp=true
