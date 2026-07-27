@@ -300,6 +300,22 @@ whatever it can reach or call. Controls:
     **flux-system** (highest blast radius — CNI/DNS + GitOps self-heal loop; needs dedicated attended
     analysis), and **envoy-gateway-system ingress**. Everything else (app + infra) now has default-deny on
     both directions.
+- 2026-07-27 — **flux-system egress default-deny DONE** (the self-defeating namespace — a wrong rule stops
+  git sync so Flux can't pull its own fix). Applied LIVE and validated BEFORE committing.
+  - **Tried Option B first (toFQDNs hostname allowlist)** — github/ghcr/`*.github.io`/`*.githubusercontent.com`/
+    jetstack/cilium/tailscale/`*.docker.io`. Initial burst reconcile went green, but a gentle re-check showed
+    HelmRepositories **flapping Ready↔NotReady** with `dial tcp: lookup <host>: i/o timeout`: the Cilium
+    **L7 DNS proxy** that `toFQDNs` requires intermittently timed out DNS for the hourly external Helm hosts.
+    Git survived (10s interval keeps it warm) but Helm chart refresh became unreliable.
+  - **Fell back to Option A (chosen):** DNS (plain) + kube-apiserver + intra-ns + `toEntities: world` on
+    :443 only. Re-validated: **zero** NOT-READY sources, no DNS timeouts, Flux pulled the very commit that
+    adds the policy (`homelab-repo` artifact advanced), harness 13/13. Still blocks the primary risk (non-443
+    exfil/C2). Lesson: for a namespace that can't tolerate DNS flapping, prefer `world:443` over `toFQDNs`.
+    Policy lives in `cilium/base/flux-system-egress.yaml` (applied by the cilium Flux Kustomization, which
+    reconciles before `homelab`). Recovery: `kubectl delete cnp flux-egress -n flux-system`.
+  - **Still deferred:** `kube-system` egress (coredns upstream DNS + CNI — cluster-wide DNS at stake) and
+    `envoy-gateway-system` ingress (the ingress point; many OIDC clients legitimately reach it, so low
+    security value + high risk of missing a source).
 - 2026-07-26 — **Phase 1.4 secrets-hygiene audit (read-only)**:
   - ✅ **No hardcoded credentials** in any active workload: every sensitive env var uses `secretKeyRef`
     (e.g. Wazuh `INDEXER_USERNAME/PASSWORD`, pocket-id `STATIC_API_KEY`); the literal `value:` fields are
