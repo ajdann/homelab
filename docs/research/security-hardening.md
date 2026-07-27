@@ -408,3 +408,28 @@ Kustomization's `decryption.secretRef`). That key is the **master key** — prot
 - 2026-07-27 — **Phase 1.4 completed**: RBAC secret-read audit (above) + removed homepage's cluster-wide
   secret read + added the secret rotation / break-glass runbook. Phase 1 (blast-radius containment) is now
   functionally complete.
+- 2026-07-27 — **Phase 3 detection status.** Already wired (verified): Falco→Loki + Falco dashboard,
+  Envoy access-logs→Loki + dashboard, CrowdSec metrics + dashboard, blackbox probes, nftables backstop
+  dashboard, and the new `homelab-security-alerts` PrometheusRule. **Three detection items deferred with
+  ready-to-apply plans** (each needs a watched op or external infra — they are visibility, not access
+  control, which is done):
+  - **CrowdSec decisions → Loki (+GeoIP):** CrowdSec logs to **journald** (no `/var/log/*.log`), so add a
+    promtail `journal` scrape (mount `/var/log/journal` + a `journal` scrape_config filtering
+    `_SYSTEMD_UNIT=crowdsec.service`/`crowdsec-firewall-bouncer.service`) in the loki-stack promtail values,
+    **or** set CrowdSec `common.log_media: file` (crowdsec role) to write a file promtail already sees under
+    `/var/log`. GeoIP = promtail `geoip` stage + a MaxMind GeoLite2 DB (needs a free license key). Verify
+    promtail stays Running (a bad snippet crashloops the log pipeline) then query `{job="crowdsec"}`.
+  - **K8s API audit logs → Loki (CIS):** add an audit policy file to the `k3s_server` role + apiserver args
+    `--audit-policy-file` + `--audit-log-path=/var/log/kubernetes/audit.log` (+ rotation) in
+    `k3s-config.yaml.j2`; the policy file MUST exist before k3s starts (order the tasks) or the apiserver
+    won't boot. This **restarts k3s (control-plane blip)** — do it watched, validate the policy, confirm
+    `kubectl` recovers, then add a promtail scrape for `/var/log/kubernetes/audit.log`. Recovery: remove the
+    audit args + restart via SSH/provider console.
+  - **External port scan:** true external-perspective scanning needs an **off-cluster vantage** (2nd
+    VPS/SaaS/GitHub-Action nmap against the public IP); an in-cluster CronJob hits hairpin NAT and is
+    low-fidelity. Meanwhile backstop integrity is covered by the `HostFirewallBackstopMissing` alert + the
+    harness "no web/API ports on public NIC" check.
+- 2026-07-27 — **Phase 1.2 + ingress completion + detection alerts landed** (this batch): SA-token drop for
+  API-less infra (postRenderers), `homelab-security-alerts` PrometheusRule, ingress default-deny on the
+  last two namespaces (kube-system + envoy-gateway-system → default-deny on 100% of namespaces), homepage
+  secret-RBAC removal, and the rotation/break-glass runbook. Harness green (13/13) throughout.
