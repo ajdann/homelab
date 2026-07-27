@@ -1,0 +1,42 @@
+---
+# Phase 1.3 egress default-deny for kube-system. HIGH blast radius (cluster DNS), so applied LIVE with an
+# immediate external-DNS check BEFORE commit. Recovery: kubectl delete cnp kube-system-egress -n kube-system.
+#
+# NOTE: the CNI/control-plane pods here (cilium, cilium-operator, cilium-envoy, metrics-server) run with
+# hostNetwork, so they carry the `host` identity and are NOT selected by this namespaced CNP — this policy
+# can't break them. It only governs the namespaced pods: CoreDNS, hubble-relay/ui, local-path-provisioner,
+# and the klipper svclb pod.
+#
+# Allowed egress: all in-cluster (`cluster` incl. host/remote-node — hubble-relay->cilium agent, svclb->
+# gateway, etc.) + kube-apiserver (CoreDNS k8s plugin, local-path, hubble) + DNS :53 to `world` (CoreDNS
+# `forward . /etc/resolv.conf` to the node's real upstream resolvers). Non-53 external egress is denied.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: kube-system-egress
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/name: kube-system-egress
+spec:
+  description: >-
+    Default-deny egress for namespaced kube-system pods (CoreDNS, hubble, local-path, svclb); allow all
+    in-cluster + kube-apiserver + DNS(:53) to world (CoreDNS upstream). Blocks non-53 external egress.
+    hostNetwork CNI/control-plane pods are unaffected (host identity).
+  endpointSelector: {}
+  egress:
+    # All in-cluster endpoints (intra-ns + host + remote-node): hubble-relay -> cilium Hubble server on the
+    # node, svclb -> gateway backend, hubble-ui -> hubble-relay, etc.
+    - toEntities:
+        - cluster
+    # API server: CoreDNS kubernetes plugin, local-path-provisioner, hubble.
+    - toEntities:
+        - kube-apiserver
+    # CoreDNS upstream DNS (forward . /etc/resolv.conf -> external resolvers). UDP + TCP (large answers).
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP

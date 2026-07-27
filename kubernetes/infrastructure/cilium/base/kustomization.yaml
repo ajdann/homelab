@@ -11,3 +11,7 @@ resources:
   # the cilium Flux Kustomization, which reconciles before the homelab Kustomization (dependsOn: cilium) so
   # the policy is present early. Validated live before commit; recovery = kubectl delete cnp flux-egress.
   - flux-system-egress.yaml
+  # kube-system egress default-deny (namespaced pods only — hostNetwork CNI/control-plane keep host identity
+  # and are unaffected). Allows in-cluster + apiserver + CoreDNS upstream DNS (world:53). Validated live
+  # (external DNS + git + all Helm sources Ready). Recovery = kubectl delete cnp kube-system-egress.
+  - kube-system-egress.yaml
