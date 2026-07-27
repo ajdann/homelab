@@ -28,6 +28,8 @@ configMapGenerator:
       - security-flow-map.json=dashboards/security-flow-map.json
       # Unified single-pane cockpit (all layers along the request path). See docs/security-architecture.md.
       - security-cockpit.json=dashboards/security-cockpit.json
+      # Attacker-focused: banned IPs, top source IPs, 4xx probing, scan pressure + world map (geoip-ready).
+      - threats-origins.json=dashboards/threats-origins.json
       - homelab-falco.json=dashboards/falco-loki.json
       - homelab-trivy-operator.json=dashboards/trivy-operator.json
       - homelab-crowdsec.json=dashboards/crowdsec.json
