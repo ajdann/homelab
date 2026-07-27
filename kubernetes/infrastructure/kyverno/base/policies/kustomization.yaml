@@ -6,6 +6,8 @@ resources:
   - require-labels.yaml
   - require-resource-limits.yaml
   - prevent-latest-tag.yaml
+  # Supply chain (audit only)
+  - restrict-image-registries.yaml
   # Security (audit only)
   - require-security-context.yaml
   - prevent-privileged-containers.yaml

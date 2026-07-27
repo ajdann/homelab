@@ -1,0 +1,45 @@
+---
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: restrict-image-registries
+  annotations:
+    policies.kyverno.io/title: Restrict Image Registries
+    policies.kyverno.io/category: Supply Chain Security
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Container images may only be pulled from an explicit trusted-registry allow-list. Blocks
+      typosquatting / pulling from untrusted or attacker-controlled registries (a common supply-chain
+      vector). Audit-first (review in Policy Reporter); promote to Enforce once the report is clean.
+spec:
+  # Audit-first: flip to Enforce after confirming Policy Reporter shows no legitimate violations.
+  validationFailureAction: Audit
+  background: true
+  rules:
+    - name: validate-registries
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      exclude:
+        any:
+          - resources:
+              namespaces:
+                # System namespaces run provider/distro images (k3s, klipper) that we do not control.
+                - kube-system
+                - kube-public
+                - kube-node-lease
+      validate:
+        message: >-
+          Image registry is not in the trusted allow-list (ghcr.io, docker.io, quay.io, registry.k8s.io,
+          gcr.io, public.ecr.aws, mcr.microsoft.com, cgr.dev).
+        pattern:
+          spec:
+            containers:
+              - image: "ghcr.io/* | docker.io/* | quay.io/* | registry.k8s.io/* | gcr.io/* | public.ecr.aws/* | mcr.microsoft.com/* | cgr.dev/*"
+            =(initContainers):
+              - image: "ghcr.io/* | docker.io/* | quay.io/* | registry.k8s.io/* | gcr.io/* | public.ecr.aws/* | mcr.microsoft.com/* | cgr.dev/*"
+            =(ephemeralContainers):
+              - image: "ghcr.io/* | docker.io/* | quay.io/* | registry.k8s.io/* | gcr.io/* | public.ecr.aws/* | mcr.microsoft.com/* | cgr.dev/*"
