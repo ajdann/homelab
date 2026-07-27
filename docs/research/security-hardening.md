@@ -452,4 +452,10 @@ Kustomization's `decryption.secretRef`). That key is the **master key** — prot
     restart + auto-rollback — recovered clean, encryption `Enabled`, audit.log writing). etcd snapshots
     confirmed running by default (every 12h, retain 5). Added the **incident-response + backup/DR runbook**
     ([../runbooks/incident-response.md](../runbooks/incident-response.md)). Remaining Phase 6: off-node
-    snapshot copies (needs S3/remote) + PVC backup + `protect-kernel-defaults` (needs matching sysctls).
+    snapshot copies (needs S3/remote) + PVC backup.
+- 2026-07-27 — **Phase 6/CIS: `protect-kernel-defaults` enabled** (kubelet fail-closes instead of silently
+  overwriting kernel sysctls). Set the six kubelet-expected sysctls first (`/etc/sysctl.d/90-kubelet-cis.conf`
+  via the `k3s_server` host-sysctl task: vm.overcommit_memory=1, vm.panic_on_oom=0, kernel.panic=10,
+  kernel.panic_on_oops=1, kernel.keys.root_maxkeys/maxbytes), then added `protect-kernel-defaults: true` to
+  the k3s hardening drop-in. Applied live with a WATCHED restart + auto-rollback — kubelet/apiserver came
+  back clean (node Ready), harness 13/13. Codified in the role (IaC).
