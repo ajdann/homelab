@@ -5,6 +5,9 @@ public-facing workload **cannot** break out to the node, steal cluster credentia
 exfiltrate data. Controls are layered (defense-in-depth), GitOps-enforced, and rolled out **audit-first**
 behind a validation harness so tightening never silently breaks the platform.
 
+**Visual overview:** [docs/security-architecture.md](docs/security-architecture.md) — layered defense,
+ingress paths, assume-breach containment, and the detection pipeline as diagrams (render on GitHub).
+
 Living detail lives in [docs/research/security-hardening.md](docs/research/security-hardening.md) (the
 enforcement tracker) and [docs/research/security-observability.md](docs/research/security-observability.md)
 (detection + traffic-path visibility). This file is the top-level summary.
