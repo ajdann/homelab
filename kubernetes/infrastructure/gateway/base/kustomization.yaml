@@ -4,3 +4,5 @@ namespace: gateway
 resources:
   - namespace.yaml
   - gateway.yaml
+  # Phase 2: local rate-limit backstop on the Gateway (flood/DoS protection).
+  - backendtrafficpolicy.yaml
