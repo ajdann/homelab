@@ -5,6 +5,8 @@ resources:
   - namespace.yaml
   - helm-repository.yaml
   - helm-release.yaml
+  # Homelab security/edge alert rules (Phase 3) — complements the kube-prometheus default rules.
+  - alert-rules.yaml
   # Network policies (co-located with the component).
   - prometheus-ingress.yaml
   - prometheus-egress.yaml

@@ -1,0 +1,97 @@
+---
+# Homelab security/edge alert rules (Phase 3). These complement the kube-prometheus-stack DEFAULT rules
+# (KubePodCrashLooping, TargetDown, KubePersistentVolumeFillingUp, node PSI, etc. — already enabled) with
+# the homelab-specific SECURITY signals the defaults don't cover: host firewall integrity, CrowdSec
+# detection, edge availability, and TLS cert expiry.
+#
+# Delivery: the Alertmanager route still uses the `null` receiver, so nothing is pushed externally YET —
+# these fire into the Alertmanager UI (alertmanager.${DOMAIN}) and Grafana Alerting. Wire a real receiver
+# (ntfy/Discord/etc.) later; the rules are ready. Label `release: prometheus` = picked up by the stack's
+# ruleSelector. See docs/research/security-hardening.md §4.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-security-alerts
+  namespace: prometheus
+  labels:
+    app.kubernetes.io/name: homelab-security-alerts
+    release: prometheus
+spec:
+  groups:
+    - name: homelab-edge-firewall
+      rules:
+        # The nftables backstop's drop counter vanishing means the default-deny table is NOT loaded — the
+        # public NIC may be wide open. This is the single most important host-firewall integrity alert.
+        - alert: HostFirewallBackstopMissing
+          expr: absent(nftables_counter_packets_total{name="c_dropped"})
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: nftables backstop drop counter is absent
+            description: >-
+              The homelab_backstop `c_dropped` counter is not being reported. The OS-level default-deny on
+              the public NIC may not be loaded (or the exporter is down) — the node could be exposed.
+              Check `nft list table inet homelab_backstop` and the nftables/nftables-exporter services.
+        # Sustained elevated public drops = active port scan / attack against the node's public IP.
+        - alert: NftablesBackstopDropSpike
+          expr: sum(rate(nftables_counter_packets_total{name="c_dropped"}[5m])) > 20
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Elevated dropped-packet rate on the public NIC
+            description: >-
+              The nftables backstop is dropping >20 pkt/s (sustained 15m) on the public interface — likely a
+              port scan or attack. Correlate with CrowdSec decisions and the nftables backstop dashboard.
+        - alert: NftablesExporterDown
+          expr: up{job="nftables"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: nftables exporter is down
+            description: Host firewall counter visibility is lost (node:9630 not scrapeable).
+
+    - name: homelab-detection
+      rules:
+        - alert: CrowdSecEngineDown
+          expr: up{job="crowdsec"} == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: CrowdSec Security Engine is down
+            description: The host IDS/IPS (node:6060) is not scrapeable — behavioural detection + auto-ban may be offline.
+        # A scenario overflowing = CrowdSec decided an IP is malicious (a ban/decision). Fire promptly.
+        - alert: CrowdSecScenarioTriggered
+          expr: sum(rate(cs_bucket_overflowed_total[10m])) > 0
+          for: 0m
+          labels:
+            severity: warning
+          annotations:
+            summary: CrowdSec scenario triggered (attack detected)
+            description: >-
+              One or more CrowdSec scenarios overflowed in the last 10m (an IP crossed a detection threshold
+              and was actioned). Review CrowdSec decisions for who/where/why.
+
+    - name: homelab-edge-availability
+      rules:
+        # A monitored endpoint (internal Service or public gateway host) is failing its synthetic probe.
+        - alert: BlackboxProbeFailed
+          expr: probe_success == 0
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Endpoint probe failing: {{ $labels.instance }}"
+            description: The blackbox exporter has reported probe_success=0 for {{ $labels.instance }} for 10m.
+        # Wildcard/public TLS cert (measured end-to-end by the gateway-public probes) nearing expiry.
+        - alert: BlackboxCertExpiringSoon
+          expr: (probe_ssl_earliest_cert_expiry - time()) / 86400 < 14 and probe_ssl_earliest_cert_expiry > 0
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "TLS certificate expiring soon: {{ $labels.instance }}"
+            description: The certificate served for {{ $labels.instance }} expires in under 14 days.
