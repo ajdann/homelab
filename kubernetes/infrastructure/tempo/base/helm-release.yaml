@@ -81,3 +81,16 @@ spec:
       enabled: true
       additionalLabels:
         release: prometheus
+  # Phase 1.2 (least privilege): Tempo is single-binary sqlite + OTLP ingest and never calls the K8s API,
+  # so drop the auto-mounted ServiceAccount token — a compromised Tempo holds no bearer token for the API.
+  # The chart exposes no automount toggle, so patch the pod spec via a Flux postRenderer.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: StatefulSet
+              name: tempo
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false

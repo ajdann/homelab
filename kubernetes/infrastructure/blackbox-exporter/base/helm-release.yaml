@@ -109,3 +109,15 @@ spec:
             fail_if_not_ssl: true
             tls_config:
               insecure_skip_verify: true
+  # Phase 1.2 (least privilege): the blackbox exporter only probes HTTP(S) endpoints and never calls the
+  # K8s API, so drop the auto-mounted ServiceAccount token via a Flux postRenderer.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: blackbox-exporter
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false

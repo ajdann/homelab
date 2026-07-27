@@ -89,3 +89,15 @@ spec:
     # Web UI configuration (if enabled)
     webui:
       enabled: false
+  # Phase 1.2 (least privilege): Falcosidekick only forwards Falco events to Loki over HTTP; it never calls
+  # the K8s API, so drop the auto-mounted ServiceAccount token via a Flux postRenderer.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: falcosidekick
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false
