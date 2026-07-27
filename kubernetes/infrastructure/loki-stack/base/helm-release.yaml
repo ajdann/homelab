@@ -99,11 +99,11 @@ spec:
     promtail:
       enabled: true
 
-      # Extra host-log scrapes -> Loki (promtail already hostPath-mounts /var/log). Phase 3:
-      #   - kubernetes-audit: the k3s API audit log (CIS). Query: {job="kubernetes-audit"} | json
-      #   - crowdsec / crowdsec-firewall-bouncer: host IDS/IPS decisions (who/where/why banned). Requires
-      #     CrowdSec to log to file (common.log_media: file in the crowdsec role); until then these files
-      #     may be empty (a missing __path__ is harmless — promtail just waits for it).
+      # Extra host-log scrapes -> Loki. IMPORTANT: the loki-stack promtail only hostPath-mounts /var/log/pods
+      # (+ docker containers) by default, NOT all of /var/log — so we mount host /var/log at /var/log/host
+      # (extraVolumes below) and read the audit + CrowdSec files from there. Phase 3:
+      #   - kubernetes-audit: k3s API audit log (CIS). Query: {job="kubernetes-audit"} | json
+      #   - crowdsec / crowdsec-firewall-bouncer: host IDS/IPS decisions (who/where/why banned).
       config:
         snippets:
           extraScrapeConfigs: |
@@ -112,19 +112,28 @@ spec:
                 - targets: [localhost]
                   labels:
                     job: kubernetes-audit
-                    __path__: /var/log/kubernetes/audit.log
+                    __path__: /var/log/host/kubernetes/audit.log
             - job_name: crowdsec
               static_configs:
                 - targets: [localhost]
                   labels:
                     job: crowdsec
-                    __path__: /var/log/crowdsec.log
+                    __path__: /var/log/host/crowdsec.log
             - job_name: crowdsec-firewall-bouncer
               static_configs:
                 - targets: [localhost]
                   labels:
                     job: crowdsec-firewall-bouncer
-                    __path__: /var/log/crowdsec-firewall-bouncer.log
+                    __path__: /var/log/host/crowdsec-firewall-bouncer.log
+      # Mount host /var/log (read-only) so promtail can read the audit + CrowdSec logs referenced above.
+      extraVolumes:
+        - name: varloghost
+          hostPath:
+            path: /var/log
+      extraVolumeMounts:
+        - name: varloghost
+          mountPath: /var/log/host
+          readOnly: true
 
       # Security context
       podSecurityContext:
