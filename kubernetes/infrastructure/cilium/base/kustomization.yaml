@@ -15,3 +15,6 @@ resources:
   # and are unaffected). Allows in-cluster + apiserver + CoreDNS upstream DNS (world:53). Validated live
   # (external DNS + git + all Helm sources Ready). Recovery = kubectl delete cnp kube-system-egress.
   - kube-system-egress.yaml
+  # kube-system ingress default-deny (completeness). Necessarily allows all in-cluster + host (CoreDNS must
+  # be reachable by every pod); denies non-cluster ingress. Validated live (git Ready = DNS intact).
+  - kube-system-ingress.yaml
