@@ -16,3 +16,47 @@
     backup: true
   become: true
   notify: restart k3s
+
+# CIS hardening (API audit log + secrets encryption) via a config.yaml.d drop-in so we don't have to
+# re-render the OIDC template. The audit policy file MUST exist before k3s starts with audit-policy-file,
+# so it is written first (its own task, ordered above the drop-in). See docs/research/security-hardening.md.
+- name: Ensure K3s audit log directory exists
+  ansible.builtin.file:
+    path: /var/log/kubernetes
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+  become: true
+  when: k3s_hardening_enable | default(true) | bool
+
+- name: Deploy K8s API audit policy
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../roles/k3s_server/files/audit-policy.yaml"
+    dest: /etc/rancher/k3s/audit-policy.yaml
+    owner: root
+    group: root
+    mode: '0600'
+  become: true
+  when: k3s_hardening_enable | default(true) | bool
+
+- name: Ensure /etc/rancher/k3s/config.yaml.d exists
+  ansible.builtin.file:
+    path: /etc/rancher/k3s/config.yaml.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  become: true
+  when: k3s_hardening_enable | default(true) | bool
+
+- name: Deploy K3s hardening drop-in (audit + secrets-encryption)
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../roles/k3s_server/files/config.d-hardening.yaml"
+    dest: /etc/rancher/k3s/config.yaml.d/10-hardening.yaml
+    owner: root
+    group: root
+    mode: '0600'
+  become: true
+  when: k3s_hardening_enable | default(true) | bool
+  notify: restart k3s

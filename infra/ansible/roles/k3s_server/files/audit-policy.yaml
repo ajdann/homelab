@@ -1,0 +1,22 @@
+---
+# K8s API audit policy (CIS). Referenced by kube-apiserver-arg audit-policy-file (config.yaml.d drop-in).
+# Balance of signal vs volume: never log RequestReceived; drop health/discovery + all reads; log writes at
+# Metadata; secrets/configmaps at Metadata (VALUES are never written to the audit log); RBAC changes at
+# RequestResponse (who changed permissions). Shipped to Loki via promtail (loki-stack).
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - "RequestReceived"
+rules:
+  - level: None
+    nonResourceURLs: ["/healthz*", "/readyz*", "/livez*", "/metrics", "/version", "/openapi*"]
+  - level: None
+    verbs: ["get", "list", "watch"]
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["secrets", "configmaps"]
+  - level: RequestResponse
+    resources:
+      - group: "rbac.authorization.k8s.io"
+  - level: Metadata
