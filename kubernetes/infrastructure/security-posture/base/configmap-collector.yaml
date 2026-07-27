@@ -1,0 +1,64 @@
+---
+# The collector renders "the rules in place" from the live cluster into a single readable report on
+# stdout. Promtail scrapes the pod's stdout into Loki (job/namespace labels), and the "Security Posture"
+# Grafana dashboard shows the latest report per section. See docs/research/security-observability.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: posture-collector-script
+  namespace: security-posture
+data:
+  collect.sh: |
+    #!/bin/sh
+    set -eu
+
+    # jq renderer: turn a *NetworkPolicy list (Cilium CNP/CCNP) into readable ingress/egress allow-lists.
+    JQ_POL='def lbls(o): (o // {} | to_entries | map(.key + "=" + (.value|tostring)) | join(","));
+    def peersIn(r):
+      ((r.fromEndpoints // []) | map("ns/labels{" + lbls(.matchLabels) + "}"))
+      + ((r.fromEntities // []) | map("entity:" + .))
+      + ((r.fromCIDR // []) | map("cidr:" + .))
+      + ((r.fromCIDRSet // []) | map("cidr:" + (.cidr // "?")));
+    def peersEg(r):
+      ((r.toEndpoints // []) | map("ns/labels{" + lbls(.matchLabels) + "}"))
+      + ((r.toEntities // []) | map("entity:" + .))
+      + ((r.toCIDR // []) | map("cidr:" + .))
+      + ((r.toCIDRSet // []) | map("cidr:" + (.cidr // "?")))
+      + ((r.toFQDNs // []) | map("fqdn:" + (.matchName // .matchPattern // "?")));
+    def prts(r): ((r.toPorts // []) | map((.ports // []) | map((.port|tostring) + "/" + (.protocol // "ANY")) | join(",")) | join(" "));
+    .items[] |
+      ("- [" + (.metadata.namespace // "CLUSTERWIDE") + "] " + .metadata.name),
+      ("    applies-to: " + ( (.spec.endpointSelector.matchLabels // .spec.nodeSelector.matchLabels // {}) as $s | if ($s|length)==0 then "ALL pods in scope" else lbls($s) end)),
+      ("    default-deny: ingress=" + ((.spec.enableDefaultDeny.ingress // "auto")|tostring) + " egress=" + ((.spec.enableDefaultDeny.egress // "auto")|tostring)),
+      ( (.spec.ingress // []) | if length==0 then "    ingress: (no allow rules)" else (.[] | "    ingress <= " + (peersIn(.)|join(" | ") | if .=="" then "ANYWHERE" else . end) + (if (prts(.))=="" then "" else "  ports[" + prts(.) + "]" end)) end ),
+      ( (.spec.egress // []) | if length==0 then "    egress: (no allow rules)" else (.[] | "    egress => " + (peersEg(.)|join(" | ") | if .=="" then "ANYWHERE" else . end) + (if (prts(.))=="" then "" else "  ports[" + prts(.) + "]" end)) end ),
+      ""'
+
+    ts=$(date -u +%FT%TZ)
+    echo "================ HOMELAB SECURITY POSTURE (rules in place) ================"
+    echo "generated: $ts"
+    echo "source: live cluster API (read-only). Verify ingress/egress is MINIMAL at each layer below."
+    echo
+
+    echo "########## 1. CILIUM HOST FIREWALL (CiliumClusterwideNetworkPolicy) ##########"
+    echo "# Enforced on the node host endpoint. Should allow only SSH / Tailscale / health + deny the rest."
+    kubectl get ciliumclusterwidenetworkpolicies.cilium.io -o json 2>/dev/null | jq -r "$JQ_POL" || echo "(none / not readable)"
+    echo
+
+    echo "########## 2. PER-NAMESPACE CILIUM NETWORK POLICIES (ingress/egress allow-lists) ##########"
+    echo "# Each namespace should be default-deny with a SMALL explicit allow-list. 'entity:world' = internet egress."
+    kubectl get ciliumnetworkpolicies.cilium.io -A -o json 2>/dev/null | jq -r "$JQ_POL" || echo "(none / not readable)"
+    echo
+
+    echo "########## 3. KUBERNETES NetworkPolicies (native; Cilium is primary, expect few/none) ##########"
+    kubectl get networkpolicies.networking.k8s.io -A -o json 2>/dev/null \
+      | jq -r '.items[] | "- [" + .metadata.namespace + "] " + .metadata.name + " types=" + ((.spec.policyTypes // [])|join(","))' \
+      || echo "(none)"
+    echo
+
+    echo "########## 4. NAMESPACE POSTURE (Pod Security Admission enforce level) ##########"
+    echo "# 'restricted' = strongest. Anything less on a workload namespace is worth reviewing."
+    kubectl get ns -o json \
+      | jq -r '.items[] | "- [" + .metadata.name + "] PSA enforce=" + (.metadata.labels["pod-security.kubernetes.io/enforce"] // "-") + " warn=" + (.metadata.labels["pod-security.kubernetes.io/warn"] // "-") + " audit=" + (.metadata.labels["pod-security.kubernetes.io/audit"] // "-")'
+    echo
+    echo "================ END POSTURE ($ts) ================"

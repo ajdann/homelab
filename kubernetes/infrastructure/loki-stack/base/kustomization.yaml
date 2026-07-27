@@ -30,6 +30,8 @@ configMapGenerator:
       - security-cockpit.json=dashboards/security-cockpit.json
       # Attacker-focused: banned IPs, top source IPs, 4xx probing, scan pressure + world map (geoip-ready).
       - threats-origins.json=dashboards/threats-origins.json
+      # "Rules in place": actual enforced NetworkPolicy/HostFW/PSA/nftables rules to verify minimal ingress/egress.
+      - security-posture.json=dashboards/security-posture.json
       - homelab-falco.json=dashboards/falco-loki.json
       - homelab-trivy-operator.json=dashboards/trivy-operator.json
       - homelab-crowdsec.json=dashboards/crowdsec.json

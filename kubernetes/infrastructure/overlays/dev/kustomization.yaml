@@ -28,6 +28,8 @@ resources:
 - ../../trivy-operator/overlays/dev
 # Kyverno operator + policies: separate Flux Kustomizations (flux-system/kyverno-*.yaml)
 - ../../policy-reporter/overlays/dev
+# Security posture collector: renders live NetworkPolicy/HostFW/PSA "rules in place" -> Loki -> Grafana.
+- ../../security-posture/overlays/dev
 
 # --- Monitoring ---
 - ../../loki-stack/overlays/dev
