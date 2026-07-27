@@ -22,6 +22,5 @@
     # Runs after host_firewall (which defines the counters). See docs/research/security-observability.md.
     - role: ../roles/nftables_exporter
       when: nftables_exporter_enable | default(true) | bool
-      tags: ['nftables-exporter', 'nft-ruleset']
   vars_files:
     - ../group_vars/all.yaml

@@ -12,9 +12,3 @@ nftables_exporter_port: 9630
 
 nftables_exporter_nft_bin: /usr/sbin/nft
 nftables_exporter_install_dir: /opt/nftables_exporter
-
-# Periodic dump of the full nftables ruleset to a log file, tailed by promtail into Loki so the
-# "Security Posture - Rules in place" Grafana dashboard shows the live host firewall ruleset.
-nftables_ruleset_dump_enable: true
-nftables_ruleset_dump_path: /var/log/nftables-ruleset.log
-nftables_ruleset_dump_interval: 15min
