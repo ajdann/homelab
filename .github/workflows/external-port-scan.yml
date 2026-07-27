@@ -1,0 +1,67 @@
+name: External Port Scan
+
+# Phase 3 detection — TRUE external-perspective port scan (an off-cluster vantage: the GitHub-hosted
+# runner is on the public internet, so this sees what an attacker sees — unlike an in-cluster scan which
+# hits hairpin NAT). It scans the node's public IP and FAILS if any port other than the expected ones is
+# open, catching an accidentally-exposed NodePort / :443 / :6443 / :10250 etc. The workflow failure is the
+# alert. Set repo secret HOMELAB_PUBLIC_IP to enable; without it the job no-ops.
+on:
+  schedule:
+    - cron: '17 5 * * *' # daily 05:17 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: nmap public IP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check target configured
+        id: cfg
+        env:
+          TARGET: ${{ secrets.HOMELAB_PUBLIC_IP }}
+        run: |
+          if [ -z "$TARGET" ]; then
+            echo "::notice::HOMELAB_PUBLIC_IP secret not set — skipping external scan."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install nmap
+        if: steps.cfg.outputs.skip == 'false'
+        run: sudo apt-get update && sudo apt-get install -y nmap
+
+      - name: TCP full-range scan (expect only allowed ports open)
+        if: steps.cfg.outputs.skip == 'false'
+        env:
+          TARGET: ${{ secrets.HOMELAB_PUBLIC_IP }}
+          # Expected-open TCP ports on the public NIC. 22 = SSH (Ansible). Keep in sync with the nftables
+          # backstop allow-list (infra/ansible/roles/host_firewall). App ingress is tailnet-only, so :443
+          # must NOT be open on the public IP.
+          ALLOWED_TCP: '22'
+        run: |
+          set -euo pipefail
+          echo "Scanning $TARGET (all TCP ports)…"
+          sudo nmap -sS -Pn -p- --open -oG scan.gnmap "$TARGET" | tee scan.txt
+          OPEN=$(grep -oE '[0-9]+/open/tcp' scan.gnmap | grep -oE '^[0-9]+' | sort -n | uniq | tr '\n' ' ' || true)
+          echo "Open TCP ports: [${OPEN}]"
+          UNEXPECTED=""
+          for p in $OPEN; do
+            echo " $ALLOWED_TCP " | grep -q " $p " || UNEXPECTED="$UNEXPECTED $p"
+          done
+          if [ -n "$UNEXPECTED" ]; then
+            echo "::error::Unexpected open TCP port(s) on the public IP:$UNEXPECTED (allowed: $ALLOWED_TCP)"
+            exit 1
+          fi
+          echo "OK — only expected TCP ports are open on the public IP."
+
+      - name: Upload scan output
+        if: always() && steps.cfg.outputs.skip == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nmap-scan
+          path: scan.txt
+          retention-days: 14
