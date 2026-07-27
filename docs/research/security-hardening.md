@@ -263,7 +263,8 @@ Kustomization's `decryption.secretRef`). That key is the **master key** — prot
 ## Public go-live checklist (run this before flipping anything to the internet)
 
 The edge specifics are **blocked on one decision** (see the three questions below). Everything *not* tagged
-`[decision]` is exposure-independent and can/should be done regardless.
+`[decision]` is exposure-independent and can/should be done regardless. **Ready-to-implement specs (files,
+snippets, validation) for the items below live in [build-backlog.md](build-backlog.md).**
 
 **0. Exposure decision (pick first — everything edge-shaped depends on it):**
 - [decision] **Path:** Tailscale Funnel (safest for a single VM: TLS at Tailscale's edge, no NIC ports opened,
