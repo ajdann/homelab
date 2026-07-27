@@ -69,7 +69,18 @@ Flux-managed, trivially revertible.
 
 Detection data/enrichment/alerting, then the richer live map, then optionally the bespoke app.
 
-## Option A — Grafana-native path map (the richer map, later)
+## Option A — Grafana-native path map — DONE (2026-07-27)
+
+Implemented as the **Security Flow Map** (`loki-stack/base/dashboards/security-flow-map.json`, Grafana
+Canvas): the edge-to-pod pipeline drawn as boxes colored by live health/severity with the key number per
+hop + drill-down links, plus a service-to-service section (top talkers + intra-cluster vs edge) from Hubble
+`source`/`destination` metrics. Retired the superseded overviews it replaces: `traffic-path-overview`
+(the text-list placeholder for this map), `security-overview` (absorbed into the Cockpit + Falco/Trivy
+boards), and the raw `envoy-proxy-global` board (kept the curated `envoy-gateway-ingress` + access-logs).
+Entry points now: **Security Flow Map** (visual) + **Security & Network Cockpit** (detail). Original design
+notes below.
+
+### Original design notes
 
 - Draw the fixed chain with Grafana **Canvas** (or **Node Graph**): each hop a node, colored live by
   throughput/health, with **data links** to that hop's detail dashboard.

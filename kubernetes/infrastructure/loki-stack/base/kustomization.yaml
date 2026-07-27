@@ -30,7 +30,6 @@ configMapGenerator:
       - security-cockpit.json=dashboards/security-cockpit.json
       - homelab-falco.json=dashboards/falco-loki.json
       - homelab-trivy-operator.json=dashboards/trivy-operator.json
-      - security-overview.json=dashboards/security-overview.json
       - homelab-crowdsec.json=dashboards/crowdsec.json
       - homelab-envoy-access.json=dashboards/envoy-access-logs.json
     options:
@@ -44,7 +43,6 @@ configMapGenerator:
     files:
       - cilium-agent.json=dashboards/cilium-agent.json
       - hubble.json=dashboards/hubble.json
-      - traffic-path-overview.json=dashboards/traffic-path-overview.json
       - nftables.json=dashboards/nftables.json
     options:
       disableNameSuffixHash: true
@@ -58,7 +56,5 @@ configMapGenerator:
       - pod-health.json=dashboards/pod-health.json
       - resource-saturation.json=dashboards/resource-saturation.json
       - envoy-gateway-ingress.json=dashboards/envoy-gateway-ingress.json
-      # Official Envoy Gateway "Envoy Global" dashboard (upstream v1.8; datasource uid normalized).
-      - envoy-proxy-global.json=dashboards/envoy-proxy-global.json
     options:
       disableNameSuffixHash: true

@@ -206,7 +206,7 @@
       "title": "Drill-down & verification",
       "options": {
         "mode": "markdown",
-        "content": "**Per-layer dashboards** (see the *Security* / *Network* dashboard dropdowns top-right): Homelab nftables backstop · CrowdSec · Envoy access logs · Hubble · Cilium agent · Falco · Trivy Operator · Security Overview · Traffic-path overview.\n\n**Interactive tools:** Hubble UI (live flow map + policy verdicts) · Policy Reporter UI (Kyverno policy state).\n\n**Verify controls end-to-end:** run `scripts/security-smoke-test.sh` (positive checks + guardrail *deny* checks: cross-ns DENIED, backstop policy=drop, no web/API ports on public NIC). External attack surface: the `external-port-scan` GitHub Action.\n\n**Alerts:** `homelab-security-alerts` PrometheusRule (backstop integrity, drop-spike, CrowdSec, probe/cert) → Alertmanager UI."
+        "content": "**Visual map:** the **Security Flow Map** (edge-to-pod pipeline colored by live health + service-to-service flows).\n\n**Per-layer dashboards** (see the *Security* / *Network* dashboard dropdowns top-right): Homelab nftables backstop · CrowdSec · Envoy access logs · Hubble · Cilium agent · Falco · Trivy Operator.\n\n**Interactive tools:** Hubble UI (live flow map + policy verdicts) · Policy Reporter UI (Kyverno policy state).\n\n**Verify controls end-to-end:** run `scripts/security-smoke-test.sh` (positive checks + guardrail *deny* checks: cross-ns DENIED, backstop policy=drop, no web/API ports on public NIC). External attack surface: the `external-port-scan` GitHub Action.\n\n**Alerts:** `homelab-security-alerts` PrometheusRule (backstop integrity, drop-spike, CrowdSec, probe/cert) → Alertmanager UI."
       }
     }
   ]
