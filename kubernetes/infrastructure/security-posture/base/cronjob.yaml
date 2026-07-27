@@ -44,10 +44,15 @@ spec:
                 - name: HOME
                   value: /tmp
               securityContext:
+                privileged: false
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1000
                 capabilities:
                   drop: ["ALL"]
+                seccompProfile:
+                  type: RuntimeDefault
               resources:
                 requests:
                   cpu: 10m
