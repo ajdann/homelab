@@ -433,3 +433,23 @@ Kustomization's `decryption.secretRef`). That key is the **master key** — prot
   API-less infra (postRenderers), `homelab-security-alerts` PrometheusRule, ingress default-deny on the
   last two namespaces (kube-system + envoy-gateway-system → default-deny on 100% of namespaces), homepage
   secret-RBAC removal, and the rotation/break-glass runbook. Harness green (13/13) throughout.
+- 2026-07-27 — **Phase 2/3/4/6 batch (all verified, harness 13/13):**
+  - **Phase 4 (supply chain):** `restrict-image-registries` Kyverno policy (Audit) — trusted-registry
+    allow-list. (`prevent-latest-tag` + `verify-flux-images` cosign already existed.) NOTE: functional
+    cosign `verifyImages` for workloads needs Kyverno→sigstore egress (`kyverno-egress` is DNS+apiserver+
+    intra-ns only) — a deliberate `world:443` tradeoff, deferred.
+  - **Phase 2 (edge):** local rate-limit `BackendTrafficPolicy` on the Gateway (Accepted=True; 200 req/s
+    flood backstop). **Edge OIDC (SecurityPolicy) evaluated, deferred:** apps already do their own Dex OIDC;
+    the real gain is auth on the currently-unauthenticated `hubble` + `alertmanager` routes — add a Dex
+    staticClient + `SecurityPolicy` on those two HTTPRoutes (risky OIDC flow; do watched).
+  - **Phase 3 (detection):** external port-scan **GitHub Action** (off-cluster nmap vantage; fails on
+    unexpected open ports; set `HOMELAB_PUBLIC_IP` secret to enable). **K8s API audit log → Loki** and
+    **CrowdSec decisions → Loki** now working (verified: 9943 audit lines + `crowdsec`/`crowdsec-firewall-
+    bouncer` job labels in Loki). Gotcha fixed: loki-stack promtail only mounts `/var/log/pods`, so mounted
+    host `/var/log` at `/var/log/host`; CrowdSec switched to file logging (`common.log_media: file`).
+  - **Phase 6 (platform/CIS):** **k3s API audit logging + secrets-encryption at rest** via a
+    `config.yaml.d` drop-in (codified in the `k3s_server` role; applied live with a WATCHED apiserver
+    restart + auto-rollback — recovered clean, encryption `Enabled`, audit.log writing). etcd snapshots
+    confirmed running by default (every 12h, retain 5). Added the **incident-response + backup/DR runbook**
+    ([../runbooks/incident-response.md](../runbooks/incident-response.md)). Remaining Phase 6: off-node
+    snapshot copies (needs S3/remote) + PVC backup + `protect-kernel-defaults` (needs matching sysctls).
