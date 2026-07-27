@@ -1,0 +1,55 @@
+---
+# Phase 1.3 egress default-deny for flux-system. Flux is the one namespace where a wrong egress rule is
+# self-defeating: if git (github.com) is blocked, Flux can't pull the commit that fixes it. This policy was
+# therefore applied LIVE and validated (git + every HelmRepository reconciled Ready) BEFORE being committed.
+#
+# OPTION A (chosen): DNS + kube-apiserver + intra-ns + HTTPS to the whole `world` on 443 only.
+# WHY NOT OPTION B (toFQDNs hostname allowlist): it was implemented and tested first, and it made the
+# Cilium L7 DNS proxy (which toFQDNs requires) intermittently time out DNS for the hourly external Helm
+# hosts (`dial tcp: lookup prometheus-community.github.io: i/o timeout`, etc.), flapping HelmRepositories
+# between Ready/NotReady. Git survived (resolved every 10s, stays warm) but Helm chart refresh became
+# unreliable. An unstable GitOps engine is unacceptable, so we use the robust Option A here. Option A still
+# blocks the primary risk (non-443 exfil / C2). See docs/research/security-hardening.md for the write-up.
+#
+# RECOVERY (if this ever wedges Flux): fix out-of-band, not via Flux —
+#   kubectl --kubeconfig secrets/kubeconfig-tailscale delete cnp flux-egress -n flux-system
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: flux-egress
+  namespace: flux-system
+  labels:
+    app.kubernetes.io/name: flux-egress
+spec:
+  description: >-
+    Default-deny egress for Flux controllers; allow DNS + kube-apiserver + intra-namespace + external HTTPS
+    (443) only. Blocks non-443 egress (exfil/C2). Uses world:443 (not a toFQDN allowlist) because the L7 DNS
+    proxy that toFQDNs needs flapped DNS for the external Helm hosts and destabilised Helm reconciliation.
+  endpointSelector: {}
+  egress:
+    # Plain DNS (no L7 proxy — the L7 DNS interception that toFQDNs requires caused DNS timeouts here).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Reconcile / apply against the API server.
+    - toEntities:
+        - kube-apiserver
+    # Intra-namespace: kustomize/helm-controller fetch build artifacts from source-controller; events to
+    # notification-controller.
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: flux-system
+    # External HTTPS only: git (github.com) + OCI (ghcr.io, docker.io) + all Helm repos. Non-443 is denied.
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

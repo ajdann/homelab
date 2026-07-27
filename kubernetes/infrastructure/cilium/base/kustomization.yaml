@@ -7,3 +7,7 @@ resources:
   # (needs hostFirewall.enabled), no single app owner, so it lives with the CNI. Applied by the cilium
   # Flux Kustomization (reconciles before workloads).
   - host-firewall-ccnp.yaml
+  # flux-system egress default-deny (namespaced CNP). Lives with the CNI (no app owner) and is applied by
+  # the cilium Flux Kustomization, which reconciles before the homelab Kustomization (dependsOn: cilium) so
+  # the policy is present early. Validated live before commit; recovery = kubectl delete cnp flux-egress.
+  - flux-system-egress.yaml
