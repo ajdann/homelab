@@ -53,14 +53,36 @@
       "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "{namespace=\"security-posture\", container=\"collector\"} |= \"PSA enforce\"", "queryType": "range", "refId": "A" } ]
     },
     {
-      "datasource": { "type": "loki", "uid": "loki" },
-      "description": "Live nftables backstop ruleset on the host public NIC (default-deny; allow SSH / Tailscale / ICMP). POPULATES once the host ruleset-dump timer is deployed (Ansible role nftables_exporter) - see docs/research/build-backlog.md.",
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Host nftables backstop (table `inet homelab_backstop`) on the public NIC. Default policy is DROP - only the rules below are allowed. The authoritative allow-list ports are Ansible group_vars `host_firewall_allow_tcp` / `host_firewall_allow_udp`. Packets/Bytes are the live named-counter totals exposed by the nftables_exporter to Prometheus (no host log dump).",
       "gridPos": { "h": 12, "w": 24, "x": 0, "y": 32 },
-      "id": 5,
-      "type": "logs",
-      "options": { "showTime": true, "showLabels": false, "showCommonLabels": false, "wrapLogMessage": true, "enableLogDetails": false, "dedupStrategy": "none", "sortOrder": "Descending" },
-      "title": "nftables backstop - live host ruleset (public NIC)",
-      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "{job=\"nftables-ruleset\"}", "queryType": "range", "refId": "A" } ]
+      "id": 6,
+      "type": "table",
+      "fieldConfig": {
+        "defaults": { "custom": { "align": "auto", "filterable": false } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "Rule" }, "properties": [ { "id": "custom.width", "value": 420 }, { "id": "mappings", "value": [ { "type": "value", "options": {
+            "c_nonpublic": { "text": "ALLOW non-public ifaces (tailnet/lo/cilium)", "index": 0 },
+            "c_established": { "text": "ALLOW established/related", "index": 1 },
+            "c_icmp": { "text": "ALLOW ICMP", "index": 2 },
+            "c_allowed_tcp": { "text": "ALLOW inbound TCP {22}", "index": 3 },
+            "c_allowed_udp": { "text": "ALLOW inbound UDP {41641}", "index": 4 },
+            "c_dropped": { "text": "DROP everything else (default-deny)", "index": 5 }
+          } } ] } ] },
+          { "matcher": { "id": "byName", "options": "Packets" }, "properties": [ { "id": "unit", "value": "short" } ] },
+          { "matcher": { "id": "byName", "options": "Bytes" }, "properties": [ { "id": "unit", "value": "bytes" } ] }
+        ]
+      },
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "Rule", "desc": false } ] },
+      "title": "nftables backstop - host firewall rules (public NIC)",
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum by (name)(nftables_counter_packets_total{table=\"homelab_backstop\"})", "instant": true, "format": "table", "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum by (name)(nftables_counter_bytes_total{table=\"homelab_backstop\"})", "instant": true, "format": "table", "refId": "B" }
+      ],
+      "transformations": [
+        { "id": "joinByField", "options": { "byField": "name", "mode": "outer" } },
+        { "id": "organize", "options": { "excludeByName": { "Time": true, "Time 1": true, "Time 2": true }, "renameByName": { "name": "Rule", "Value #A": "Packets", "Value #B": "Bytes", "Value": "Packets" } } }
+      ]
     }
   ]
 }
