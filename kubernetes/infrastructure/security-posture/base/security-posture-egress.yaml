@@ -6,8 +6,12 @@ metadata:
   name: security-posture-egress
   namespace: security-posture
 spec:
-  description: Default-deny egress; allow DNS + kube-apiserver only (collector just reads the API).
+  description: Default-deny ALL ingress + egress; allow ONLY DNS + kube-apiserver egress (collector reads the API).
   endpointSelector: {}
+  # No ingress rules below => with ingress default-deny this denies ALL ingress (collector is a Job).
+  enableDefaultDeny:
+    ingress: true
+    egress: true
   egress:
     - toEndpoints:
         - matchLabels:

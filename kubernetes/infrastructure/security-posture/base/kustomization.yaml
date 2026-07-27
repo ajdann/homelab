@@ -5,5 +5,4 @@ resources:
   - rbac.yaml
   - configmap-collector.yaml
   - cronjob.yaml
-  - security-posture-ingress.yaml
   - security-posture-egress.yaml
