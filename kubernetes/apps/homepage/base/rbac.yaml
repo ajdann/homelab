@@ -14,9 +14,12 @@ metadata:
   labels:
     app.kubernetes.io/name: homepage
 rules:
+    # Least privilege (Phase 1.4): `secrets` REMOVED — Homepage is a status dashboard on the ingress
+    # surface with a mounted SA token; its widgets read pods/nodes/services/metrics for status and never
+    # display secret values. Cluster-wide secret read would let a compromised Homepage exfiltrate every
+    # secret. configmaps kept (widgets read labels/annotations; no secret material).
   - apiGroups: ['']
-    resources:
-      ['namespaces', 'pods', 'nodes', 'services', 'configmaps', 'secrets']
+    resources: ['namespaces', 'pods', 'nodes', 'services', 'configmaps']
     verbs: ['get', 'list']
   - apiGroups: ['apps']
     resources: ['deployments', 'replicasets', 'statefulsets', 'daemonsets']

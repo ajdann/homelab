@@ -215,6 +215,51 @@ whatever it can reach or call. Controls:
 - **I/O guardrails**: input/output prompt-injection filtering; auth + rate limiting on the endpoint.
 - **Data minimization**: the model sees only what it needs; no secrets/data beyond that.
 
+## Secret access (RBAC audit) — Phase 1.4
+
+Read-only audit (`scripts/_secret_rbac_audit.sh` pattern) of who can read Secrets:
+
+- **Legitimate / chart-scoped (expected):** cert-manager, cilium-operator, envoy-gateway, kyverno,
+  reloader (watches secrets to roll pods), trivy-operator (scans), kube-state-metrics (metadata only,
+  never values), policy-reporter, tailscale operator/proxies, and the built-in `admin/edit/view`
+  aggregates + `system:*` controllers.
+- **flux-operator = `cluster-admin`** (ServiceAccount `flux-system/flux-operator`): inherent to GitOps —
+  it manages everything, so it is the crown-jewel identity. Mitigated: flux-system has no inbound
+  (tailnet-only + Flux `networkPolicy`), egress is default-deny to `world:443` only, and the SOPS age key
+  gates secret *decryption* even for cluster-admin readers of the ciphertext.
+- **Fixed (least privilege):** `homepage` ClusterRole had cluster-wide `secrets get,list` — removed
+  (a status dashboard on the ingress surface never needs secret values).
+- **Accepted risk (documented):** `headlamp-server` can read secrets — it is a cluster **management** UI,
+  so this is by design; mitigated by Dex OIDC auth + a non-cluster-admin aggregated role. Tighten via the
+  chart's `clusterRoleName` if secret viewing should be denied.
+
+## Runbook — secret rotation & break-glass
+
+**At-rest model:** app secrets are SOPS-encrypted with **Age** (`*.secret.enc.yaml`); only ciphertext is in
+git. The cluster holds the Age private key as the `sops-age` Secret in `flux-system` (used by the homelab
+Kustomization's `decryption.secretRef`). That key is the **master key** — protect and back it up offline.
+
+**Rotate an individual app secret:**
+1. Update the plaintext, re-encrypt: `sops --encrypt --age <recipient> secret.yaml > overlays/dev/<app>.secret.enc.yaml` (see `docs/SOPS.md`).
+2. Commit + push; Flux decrypts + applies. Reloader rolls the consuming pod (it watches the Secret).
+3. Rotate the credential at the source (DB/IdP/etc.) so the old value is invalid.
+
+**Rotate the Age master key (compromise or hygiene):**
+1. Generate a new Age keypair (`age-keygen`). Keep the old key until re-encryption is complete.
+2. Re-encrypt every `*.secret.enc.yaml` to the new recipient (updcsops/`sops updatekeys`), commit, push.
+3. Replace the `sops-age` Secret in the cluster (out-of-band `kubectl`), reconcile Flux, verify decryption.
+4. Destroy the old key material; rotate any credential that may have leaked while the old key was exposed.
+
+**Break-glass (lost OIDC / Dex down / can't log in to apps):**
+- Cluster access does **not** depend on Dex: use the direct admin kubeconfig over the tailnet
+  (`secrets/kubeconfig-tailscale`, `make kubeconfig-tailscale` to regenerate). This bypasses the OIDC path.
+- If the tailnet is down: recover via the provider console (SSH is still allowed on the public NIC) and
+  use the node-local `/etc/rancher/k3s/k3s.yaml`.
+- If a network policy locks something out: policies are reversible via `kubectl delete cnp <name> -n <ns>`
+  (independent of Flux); pair with `flux suspend` before fixing git. See the flux/kube-system egress notes.
+- Keep an **offline copy of the Age key** and the kubeconfig; without the Age key, encrypted secrets are
+  unrecoverable.
+
 ## Change log
 
 - 2026-07-12 — Created tracker. Done so far: nftables backstop, CrowdSec (engine+bouncer+dashboard),
@@ -347,3 +392,19 @@ whatever it can reach or call. Controls:
   - **Deferred (attended, cluster-RBAC):** enumerate ClusterRoles/Roles granting `secrets get/list/watch`
     and trim to least privilege; document a rotation + break-glass procedure. These change live RBAC and
     should be done with eyes on the cluster.
+- 2026-07-27 — **Phase 1.2 SA-token drop for API-less infra**: `automountServiceAccountToken: false` on
+  tempo, blackbox-exporter, falcosidekick via Flux `postRenderers` (charts expose no toggle). Verified
+  automount=false + still functional (tempo `up=1`, 13 probes OK, falcosidekick listening→Loki). API-using
+  infra (cert-manager, reloader, kured, trivy, falco, prometheus, policy-reporter, headlamp, kyverno,
+  envoy-gateway) intentionally keep tokens.
+- 2026-07-27 — **Phase 3 alert rules** (`homelab-security-alerts` PrometheusRule): backstop integrity
+  (`HostFirewallBackstopMissing`), public drop-spike, CrowdSec engine-down + scenario-triggered, blackbox
+  probe-failed + cert-expiry. Loaded + evaluating; fires to the Alertmanager UI (null receiver — external
+  delivery still deferred). Complements the kube-prometheus default rules.
+- 2026-07-27 — **Ingress default-deny now on 100% of namespaces**: added kube-system + envoy-gateway-system
+  ingress (necessarily cluster+host-permissive — CoreDNS/ingress must be broadly reachable; value = explicit
+  default-deny posture + denying non-cluster ingress). Validated live: git Ready (DNS intact), 7/7
+  gateway-public probes (envoy path intact), no pods disrupted.
+- 2026-07-27 — **Phase 1.4 completed**: RBAC secret-read audit (above) + removed homepage's cluster-wide
+  secret read + added the secret rotation / break-glass runbook. Phase 1 (blast-radius containment) is now
+  functionally complete.
