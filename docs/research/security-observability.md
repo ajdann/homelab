@@ -118,7 +118,12 @@ Each is a self-contained follow-on:
 4. **CrowdSec decisions/alerts → Loki** — surface real bans (who/where/why) as logs, since these are not
    Prometheus metrics; enables a bans dashboard + GeoIP map.
 5. **GeoIP enrichment** — promtail/alloy GeoIP stage on Envoy access logs (+ CrowdSec GeoLite2) → a Grafana
-   **Geomap** of traffic/attack origins.
+   **Geomap** of traffic/attack origins. STATUS (2026-07-27): deferred with rationale — the cluster is
+   **tailnet-only** (Envoy source IPs are Tailscale addresses, not geolocatable) and CrowdSec has **0 bans/24h**
+   (quiet node), so a Geomap + a "banned attacker IPs" threats panel would be **empty** today. Ready to wire
+   when services are publicly exposed / there is real attacker traffic. No MaxMind key required: use the free
+   **DB-IP** MMDB (CC-BY, direct download) via a promtail initContainer + `geoip` pipeline stage on the
+   CrowdSec/Envoy scrape, then a Grafana Geomap panel.
 6. **Falco detection dashboard** — beyond the current `falco-loki.json`: shell-in-container, sensitive file
    reads, unexpected egress, with severity breakdown.
 7. **Richer path map** — Grafana **Canvas/Node-Graph** with live per-hop metrics (Option A) once the

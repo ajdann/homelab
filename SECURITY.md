@@ -8,6 +8,9 @@ behind a validation harness so tightening never silently breaks the platform.
 **Visual overview:** [docs/security-architecture.md](docs/security-architecture.md) — layered defense,
 ingress paths, assume-breach containment, and the detection pipeline as diagrams (render on GitHub).
 
+**Compliance mapping:** [docs/compliance-mapping.md](docs/compliance-mapping.md) — controls mapped to
+CIS Kubernetes Benchmark / NSA-CISA Hardening Guidance / Pod Security Standards, with live Trivy scores.
+
 Living detail lives in [docs/research/security-hardening.md](docs/research/security-hardening.md) (the
 enforcement tracker) and [docs/research/security-observability.md](docs/research/security-observability.md)
 (detection + traffic-path visibility). This file is the top-level summary.
