@@ -10,6 +10,7 @@ otherwise be lost.
 | [security-observability.md](security-observability.md) | Epic for edge-to-pod security **visibility & detection**: per-hop dashboards + traffic-path map (Option A Grafana, Option B bespoke app), phased with deferred features. |
 | [security-hardening.md](security-hardening.md) | Living tracker/roadmap for tightening the homelab (pre-public-exposure + multi-user): done/in-progress/planned, host-firewall audit→enforce runbook, egress-lockdown plan, public go-live checklist. |
 | [build-backlog.md](build-backlog.md) | **Ready-to-implement specs** for deferred work (goal/prereqs/files/steps/validation): k3s off-node backups, external port-scan CronJob, Alertmanager receiver, GeoIP enrichment activation, edge hardening. |
+| [agentic-workflow-findings.md](agentic-workflow-findings.md) | Plan for a self-hosted agentic dev pipeline (chat → issue → agent PR → agent review → human merge → Flux); tool comparison (Aider/OpenHands/Claude Code, Hermes/OpenClaw, kagent), LiteLLM for local-model portability, and how to safely extend agents to whole-server (Ansible/OS) work via blast-radius tiering + disposable multi-VM sandboxes. |
 
 Add new findings here as `<topic>-findings.md` (or similar). Keep them dated and link the relevant
 manifests/tasks.
