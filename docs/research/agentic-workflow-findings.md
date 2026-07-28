@@ -130,6 +130,61 @@ since the coding agent is the dangerous one. **Practical seed:** repurpose the a
 coding/ops agent separately later (Phase 0/2). Personal use is arguably Hermes' home turf (persistent memory,
 cron, multi-channel, voice); the coding pipeline is the stretch use.
 
+## Persistent + project-scoped memory · added 2026-07-28
+
+Goal: each agent has **persistent knowledge**, **isolated per project**, able to **cross-reference other
+projects only when necessary**. The composition supports this natively — Hermes **profiles** are the isolation
+boundary; cross-reference is one deliberate add-on. Backed by **PVC storage**.
+
+### Two kinds of memory (design differently)
+
+| | **Conversational / user memory** | **Project knowledge / RAG** |
+|---|---|---|
+| Holds | decisions, preferences, "who you are", session history | facts about a codebase/domain, docs, embeddings |
+| Hermes native? | **Yes** — `MEMORY.md`, `USER.md`, `sessions/` (SQLite FTS5), `SOUL.md`, skills, optional **Honcho** | No — needs a **vector store** (mem0 / supermemory provider, or self-hosted **Qdrant**) |
+| Scope | per profile (`/opt/data/profiles/<name>/`) | per-project **namespace/collection** + a shared one |
+
+### Isolation = one profile per project
+
+Each Hermes profile is a separate tree (own memory/sessions/skills/creds), supervised in one container →
+isolated by default, profiles don't see each other. `project-a` / `project-b` / `personal` = three profiles.
+
+| | Profiles in one Hermes (one PVC) | One deployment per project (PVC each) |
+|---|---|---|
+| Isolation | Directory-level (`/opt/data/profiles/<proj>/`) | Hard: separate PVC / pod / netpol |
+| Overhead | Tiny (shared pod) | N pods, N PVCs |
+| Cross-reference | Easy (same filesystem) | Needs a shared service/API |
+| Use when | Your own projects (soft isolation) | Untrusted / compliance separation |
+
+**Recommended:** profiles-in-one-Hermes on one PVC for personal/project memory; keep the *privileged coding
+agent* a separate deployment (see personal-assistant lane).
+
+### Cross-reference "only when necessary" = namespaced store + scoped tool
+
+```
+per-project memory (default scope)      ┐
+  project-a ─ reads/writes its own      ├─▶ vector store (mem0 / Qdrant)
+  project-b ─ reads/writes its own      │     collections: proj-a, proj-b, shared
+shared "global" namespace (opt-in read) ┘
+```
+Default retrieval scope = current project. Cross-project / shared lookup is an **explicit tool call** the agent
+makes only when the task needs it — enforced by the tool's default scope + each profile's SOUL/instructions,
+not by hoping it behaves. Keeps blast radius small (no accidental context bleed between projects).
+
+### Storage / PVC notes
+
+- **Conversational memory:** existing `hermes-data` PVC (5Gi, `local-path`) already persists all profiles; grow as needed.
+- **Vector knowledge:** give the vector DB its **own, larger PVC** (embeddings/corpora outgrow 5Gi; don't let it compete with Hermes state).
+- `local-path` is **node-local** (fine on single node; multi-node later needs RWX / proper class).
+- **No backups by default** — memory becomes irreplaceable fast; back up memory PVC(s) first (ties into the backups item in `build-backlog.md`).
+
+### Phased
+
+1. Enable **profiles** on the current Hermes (`personal` + one per active project) — isolated conversational memory, zero new infra (needs the model credential finished first).
+2. Add **vector memory** — start with the mem0/supermemory provider (per-project namespace + shared), or self-host **Qdrant** (own PVC) for full local control.
+3. Wire **scoping**: default = current project; explicit "search shared / other project" tool; encode "only when necessary" in each SOUL.
+4. **Back up** the memory PVC(s) on a schedule.
+
 ## Tooling comparison
 
 ### Coding engines (L3) — the "hands" that edit code and open PRs
