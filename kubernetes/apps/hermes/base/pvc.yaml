@@ -1,0 +1,17 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hermes-data
+  namespace: hermes
+  labels:
+    app.kubernetes.io/name: hermes
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: local-path
+  resources:
+    requests:
+      # Holds config, .env, auth.json, sessions, memories, skills and logs
+      # (HERMES_HOME = /opt/data). Grows with conversation history + skills.
+      storage: 5Gi

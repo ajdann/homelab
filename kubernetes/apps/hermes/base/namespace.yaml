@@ -1,0 +1,17 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: hermes
+  labels:
+    app.kubernetes.io/name: hermes
+    # Pod Security Admission: 'baseline' (NOT restricted). The official
+    # nousresearch/hermes-agent image boots s6-overlay's /init as root to
+    # chown the data volume, then drops to UID 10000 via s6-setuidgid — so it
+    # cannot satisfy the 'restricted' runAsNonRoot / drop-ALL-caps profile.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: baseline
+    pod-security.kubernetes.io/warn-version: latest
+    pod-security.kubernetes.io/audit: baseline
+    pod-security.kubernetes.io/audit-version: latest

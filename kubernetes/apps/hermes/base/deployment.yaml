@@ -1,0 +1,80 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hermes
+  namespace: hermes
+  labels:
+    app.kubernetes.io/name: hermes
+spec:
+  replicas: 1
+  # RWO volume + Hermes forbids two gateways writing the same data dir.
+  # Recreate guarantees the old pod is gone before the new one attaches.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: hermes
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: hermes
+      annotations:
+        # Roll the pod when the Telegram/creds secret changes.
+        reloader.stakater.com/auto: 'true'
+    spec:
+      serviceAccountName: hermes
+      # Do not expose a Kubernetes API token to an agent that runs arbitrary code.
+      automountServiceAccountToken: false
+      securityContext:
+        # s6 drops to the 'hermes' user (UID/GID 10000). fsGroup makes the
+        # local-path volume group-writable so that user can persist state.
+        fsGroup: 10000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: hermes
+          # nousresearch/hermes-agent — official image (Debian, Python 3.13,
+          # s6-overlay). Pinned to a dated tag (avoids Kyverno :latest flag).
+          image: docker.io/nousresearch/hermes-agent:v2026.7.20
+          imagePullPolicy: IfNotPresent
+          # Entrypoint is s6's /init; args are routed to `hermes <args>`.
+          args:
+            - gateway
+            - run
+          securityContext:
+            privileged: false
+            # /init must start as root to chown /opt/data and run s6-setuidgid;
+            # runAsNonRoot / drop-ALL would break the image (hence baseline PSA).
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: false
+          envFrom:
+            - secretRef:
+                name: hermes-secrets
+          env:
+            # Keep the OpenAI-compatible API server and web dashboard OFF.
+            # This gateway only needs outbound access to Telegram + the model
+            # provider — no inbound listener, no exposed attack surface.
+            - name: API_SERVER_ENABLED
+              value: 'false'
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: '2'
+              memory: 2Gi
+          volumeMounts:
+            - name: data
+              mountPath: /opt/data
+            - name: shm
+              mountPath: /dev/shm
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: hermes-data
+        - name: shm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
