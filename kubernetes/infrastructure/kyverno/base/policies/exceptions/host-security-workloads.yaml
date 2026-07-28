@@ -49,3 +49,12 @@ spec:
             - tempo
             - kured
             - prometheus
+      # Permanent exception: the official nousresearch/hermes-agent image boots
+      # s6-overlay's /init as root (to chown the /opt/data volume) and then drops
+      # to the unprivileged 'hermes' user (UID 10000) via s6-setuidgid. It cannot
+      # run with runAsNonRoot / allowPrivilegeEscalation=false, so it can never
+      # satisfy require-security-context. Blast radius is contained by a dedicated
+      # namespace, automountServiceAccountToken=false, and a default-deny CNP.
+      - resources:
+          namespaces:
+            - hermes
