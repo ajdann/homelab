@@ -7,6 +7,7 @@ otherwise be lost.
 | Note | Summary |
 |------|---------|
 | [cilium-gateway-api-findings.md](cilium-gateway-api-findings.md) | Why the Cilium Gateway API was abandoned in favour of Envoy Gateway (co-located envoy → backend bug on a single node). |
+| [agentic-workflow-findings.md](agentic-workflow-findings.md) | Plan for a self-hosted agentic dev pipeline (chat → issue → agent PR → agent review → human merge → Flux); tool comparison (Aider/OpenHands/Claude Code, Hermes/OpenClaw, kagent), LiteLLM for local-model portability, and how to safely extend agents to whole-server (Ansible/OS) work via blast-radius tiering + disposable multi-VM sandboxes. |
 
 Add new findings here as `<topic>-findings.md` (or similar). Keep them dated and link the relevant
 manifests/tasks.
