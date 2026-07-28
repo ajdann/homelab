@@ -6,9 +6,9 @@ metadata:
   namespace: hermes
 spec:
   description: >-
-    Default-deny for the hermes pod. Allow DNS and outbound 80/443 (Telegram
-    long-poll, Nous Portal / model APIs, web tools). No ingress is allowed and
-    egress to the kube-apiserver is intentionally NOT permitted.
+    Default-deny egress for the hermes pod. Allow DNS and outbound 80/443
+    (Telegram long-poll, Nous Portal / model APIs, web tools). Egress to the
+    kube-apiserver is intentionally NOT permitted.
   endpointSelector:
     matchLabels:
       app.kubernetes.io/name: hermes
@@ -34,4 +34,25 @@ spec:
             - port: "443"
               protocol: TCP
             - port: "80"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: hermes-ingress
+  namespace: hermes
+spec:
+  description: >-
+    Default-deny ingress. Only the Envoy Gateway proxy may reach the dashboard
+    (port 9119); it fronts hermes.${DOMAIN} behind the node's tailscale serve.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: hermes
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+      toPorts:
+        - ports:
+            - port: "9119"
               protocol: TCP

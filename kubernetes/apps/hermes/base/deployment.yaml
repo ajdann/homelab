@@ -56,16 +56,20 @@ spec:
             # OpenAI-compatible API server stays OFF (no inbound listener).
             - name: API_SERVER_ENABLED
               value: 'false'
-            # Web dashboard ON, but bound to container loopback only. A
-            # non-loopback bind would trip the mandatory auth gate; instead
-            # reach it via `kubectl port-forward` (auth = your kubeconfig), so
-            # no cluster ingress / public surface is opened.
+            # Web dashboard ON, bound to 0.0.0.0 so the Envoy Gateway (tailnet)
+            # can reach it at https://hermes.${DOMAIN}. A non-loopback bind trips
+            # the mandatory auth gate, satisfied here by the basic-auth provider
+            # (HERMES_DASHBOARD_BASIC_AUTH_* come from the hermes-secrets Secret
+            # via envFrom). Tailnet + Envoy TLS front it; basic auth is the
+            # second factor the dashboard requires.
             - name: HERMES_DASHBOARD
               value: '1'
             - name: HERMES_DASHBOARD_HOST
-              value: '127.0.0.1'
+              value: '0.0.0.0'
             - name: HERMES_DASHBOARD_PORT
               value: '9119'
+            - name: HERMES_DASHBOARD_PUBLIC_URL
+              value: 'https://hermes.${DOMAIN}'
           resources:
             requests:
               cpu: 250m

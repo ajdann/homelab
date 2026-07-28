@@ -6,4 +6,6 @@ resources:
   - serviceaccount.yaml
   - pvc.yaml
   - deployment.yaml
+  - service.yaml
+  - httproute.yaml
   - networkpolicy.yaml
