@@ -58,6 +58,78 @@ L4  Model backend                    LiteLLM → Anthropic/OpenAI now → Ollama
 L5  CI + gate                        self-hosted Actions runner · human merge · Flux deploy
 ```
 
+## Tool glossary (quick refresher) · added 2026-07-28
+
+**Model layer (L4) — what generates text**
+- **OpenRouter** — *hosted* API reselling 100+ models (Anthropic/OpenAI/Llama/…) behind **one key + one
+  endpoint**. Top up credit, pick a model by name. Easiest "start paid today"; it's external SaaS.
+- **LiteLLM** — *self-hosted* proxy in the cluster exposing **one OpenAI-compatible endpoint** in front of many
+  backends (OpenRouter, OpenAI, Anthropic, Ollama, vLLM). Agents point at it → "paid → local" is a one-line
+  change on the proxy. *OpenRouter vs LiteLLM:* OpenRouter is a model store you consume; LiteLLM is your own
+  router that can sit in front of OpenRouter (or anything). LiteLLM = the abstraction; OpenRouter = one plug-in.
+- **Ollama / vLLM** — servers that run **local** open models on your own hardware (needs GPU for big models).
+  Ollama = easy/simple; vLLM = high-performance. The "go local later" backend behind LiteLLM.
+
+**Coding engines (L3) — the hands that edit code + open PRs**
+- **Aider** — small CLI agent: edits the repo, runs lint/tests, makes clean **git commits** → easy PRs.
+  Model-agnostic, cheap, tiny footprint. Recommended starting point.
+- **OpenHands** — heavier, fully autonomous (explores, runs commands, iterates). More capable, more resources.
+  The "graduate later" option.
+- **Claude Code** — Anthropic's autonomous agent with first-class PR review (deliberately can't merge).
+  Strongest quality, but Anthropic-only (works against the go-local goal).
+
+**Interface + orchestration (L1/L2) — talk from anywhere + dispatch**
+- **Hermes** (deployed) — persistent, memory-rich chat gateway on your server (Telegram/Signal/dashboard);
+  front door that can *drive* the coding engines; also the personal-assistant candidate.
+- **OpenClaw** — same lane as Hermes (chat gateway fronting coding agents). Pick one, not both.
+- **kagent** — Kubernetes-native runtime (agents as CRDs, GitOps-managed, HITL approval, OTel/Prom tracing).
+  Best for cluster-ops agents; the K8s-native alternative at L2.
+
+**Trigger + gate (L5) — request → deployed change, safely**
+- **Self-hosted GitHub Actions runner** — runs inside K3s and **dials out** to GitHub (no public inbound hole
+  through Tailscale). Fires Aider on an issue/PR label, enforces CI. Human merge to `dev` stays manual → Flux deploys.
+
+**One-line mental model**
+```
+you ─▶ Hermes (chat) ─▶ GitHub issue
+issue label ─▶ self-hosted runner ─▶ Aider (edits code) ─▶ PR
+PR ─▶ Aider/Claude review ─▶ YOU merge ─▶ Flux deploys
+all model calls ─▶ LiteLLM ─▶ OpenRouter/paid now, Ollama/vLLM later
+```
+Personal assistant needs only the bottom row: **Hermes → LiteLLM (or OpenRouter directly) → a model** — no
+Aider, no runner, no PRs.
+
+## Personal-assistant lane (non-coding) · added 2026-07-28
+
+Separate from the coding/ops pipeline: a **personal chat assistant** (general Q&A, drafting, reminders,
+daily briefings) is a **parallel L1 lane that shares only L4 (the model backend)** — it skips
+L2-governance, L3 coding engines, and L5 CI/merge entirely (no PRs, no runner, no merge gate).
+
+```
+L1-personal  personal chat (Signal/WhatsApp/Telegram-personal)  Hermes "personal" profile
+                                                                 restricted tools (web, memory, cron, voice)
+                     └────────────────────────────────────────▶ L4 LiteLLM → private/local model
+```
+
+**Keep it a distinct, de-privileged agent — never the same one that has repo/cluster/shell access.**
+Personal chat is untrusted input (same prompt-injection risk as the guardrails section); an assistant with
+**no `terminal`/`execute_code`/GitHub/kubectl** has almost no blast radius, and personal memory stays private.
+
+| Concern | Personal assistant | Coding/ops agent |
+|---|---|---|
+| Tools | web, memory, cron/reminders, voice, Home Assistant — **no shell/GitHub/kubectl** | full: shell, GitHub, (later) kubectl |
+| Credentials / channel | own bot token + own memory PVC | separate token, feature-branch-only |
+| Model routing | prefer **local Ollama / no-retention provider** (privacy) | frontier API for hard tasks |
+| Egress | DNS + model + web only (no GitHub/cluster) | GitHub + provider |
+| Trust level | untrusted input, low privilege | privileged, guarded by human-merge gate |
+
+**Isolation options:** Hermes **profiles** (separate SOUL/memory/creds/tools, one container) for convenience,
+or **two separate deployments** (own namespace/PVC/NetworkPolicy) for real blast-radius separation — preferred
+since the coding agent is the dangerous one. **Practical seed:** repurpose the already-deployed
+`hermes.home.lab` gateway as the **personal** assistant (personal SOUL + restricted toolset), and stand up the
+coding/ops agent separately later (Phase 0/2). Personal use is arguably Hermes' home turf (persistent memory,
+cron, multi-channel, voice); the coding pipeline is the stretch use.
+
 ## Tooling comparison
 
 ### Coding engines (L3) — the "hands" that edit code and open PRs
@@ -238,3 +310,5 @@ cluster (human-promoted only) vs **disposable** sandbox VMs the agent owns.
 - Review agent: same engine in review mode, or a distinct model/tool for a second opinion.
 - Whole-server work: when to stand up the **disposable sandbox VM** (new named inventory) and move Ansible/OS
   agent work from L0 → L1/L2; verify the out-of-band console + snapshot/rebuild button first.
+- Personal-assistant lane: **profile vs separate deployment** for isolation, which channel/bot is "personal"
+  vs "work", and whether to pin its model to a **local/no-retention** backend for privacy.
