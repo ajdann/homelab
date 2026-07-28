@@ -53,11 +53,19 @@ spec:
             - secretRef:
                 name: hermes-secrets
           env:
-            # Keep the OpenAI-compatible API server and web dashboard OFF.
-            # This gateway only needs outbound access to Telegram + the model
-            # provider — no inbound listener, no exposed attack surface.
+            # OpenAI-compatible API server stays OFF (no inbound listener).
             - name: API_SERVER_ENABLED
               value: 'false'
+            # Web dashboard ON, but bound to container loopback only. A
+            # non-loopback bind would trip the mandatory auth gate; instead
+            # reach it via `kubectl port-forward` (auth = your kubeconfig), so
+            # no cluster ingress / public surface is opened.
+            - name: HERMES_DASHBOARD
+              value: '1'
+            - name: HERMES_DASHBOARD_HOST
+              value: '127.0.0.1'
+            - name: HERMES_DASHBOARD_PORT
+              value: '9119'
           resources:
             requests:
               cpu: 250m
