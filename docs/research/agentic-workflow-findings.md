@@ -13,6 +13,39 @@ Talk to an AI agent (from anywhere, incl. phone) to discuss/plan a feature → a
 with a description → an agent **picks up the issue, implements it, opens a PR** → a **second agent reviews**
 the PR → **a human approves and merges** → Flux deploys per the normal `dev` workflow.
 
+## North-star vision & scope · added 2026-07-30
+
+**Main goal:** a self-hosted AI that helps me **build and operate the homelab itself**, and then **build and
+run other projects hosted inside the homelab** — working across all of them.
+
+**Two expanding scopes:**
+
+1. **Project zero — the homelab platform.** The AI helps build/operate the cluster, infra, and services (this
+   repo). Covered by the pipeline + whole-server sections below.
+2. **Projects on the platform.** Once git and app hosting live in the homelab, the AI works on *arbitrary
+   projects* hosted there — each with its own repo, its own deploy target in the cluster, and the same
+   issue → PR → review → deploy loop.
+
+**Git hosting — Gitea as the primary hub:** self-hosted **Gitea** (already scaffolded as a commented app in
+`apps/gitea/`) becomes the primary git host for all projects, and **eventually this homelab repo migrates from
+GitHub to Gitea** too. Until that migration, GitHub remains project-zero's host.
+
+**Implied platform pieces (roughly in order):**
+
+- **Gitea** live and hardened as the hub (project-zero + future projects).
+- **In-cluster CI runners** (Gitea Actions) driving the agent loop. **Consequence:** with git *inside* the
+  homelab, the inbound-webhook problem disappears — Gitea, its runners, and Flux are all on the private
+  network, so no Tailscale Funnel / pull-based-runner workaround is needed for internal repos (supersedes part
+  of the "Trigger path" decision once repos live on Gitea).
+- **App-hosting pattern:** a new project = new Gitea repo + new `apps/<project>/` overlay reconciled by Flux
+  (same `base/overlays/dev` convention already used).
+- **Per-project onboarding** convention so the AI can create a new project (repo + skeleton + deploy overlay +
+  pipeline wiring) repeatably.
+
+**Separation still applies (see Multi-domain discussion):** "projects" is a second isolation axis on top of
+personal/finance/work/homelab — each hosted project gets its own repo, credentials, and deploy namespace;
+capability stays scoped per project.
+
 ## Hard constraints (decided)
 
 1. **Human merge gate is mandatory.** Merge to `dev` triggers a live Flux deploy to the cluster, so no agent
@@ -47,6 +80,11 @@ opening an inbound hole by using a **self-hosted GitHub Actions runner inside K3
 (pull-based), so no public endpoint. This also mirrors the repo's existing 6 CI workflows.
 Alternatives considered: Tailscale Funnel (expose only a webhook receiver), or polling the GitHub API on a
 CronJob. Runner is preferred.
+
+**Note (2026-07-30):** this only matters once the *builder* runs **inside** the homelab. The **Phase 0 MVP**
+(below) uses the managed **Claude Code GitHub Action on GitHub-hosted runners** — no self-hosted runner, no
+inbound endpoint, nothing hosted at home. Self-hosted runners / internal triggers become relevant at Phase 2
+(self-host the builder) and are largely mooted once git moves to **Gitea** (internal, see North-star vision).
 
 ## Layered architecture (target)
 
@@ -345,16 +383,60 @@ cluster (human-promoted only) vs **disposable** sandbox VMs the agent owns.
 - **pfSense / firewall** (`pfsense-config.xml`) → classic self-lockout.
 - **Single real node = no self-heal** → until multi-VM, any agent infra apply to it stays L0 (author-only).
 
+## Branching model — Flux on `dev`, no repointing · decided 2026-07-30
+
+**Problem with the old model:** feature branch → `flux-set-branch` to it → test → merge → `flux-set-branch`
+back to `dev` (the two-step repoint dance in `git-workflow.mdc`). It exists only to *live-test a feature branch
+on the cluster before merge*, and it's fiddly and error-prone — especially for an AI to automate.
+
+**Decision:** validate on the **PR via CI**, not on the live cluster. Then Flux never moves.
+
+- **Flux permanently tracks `dev`.** `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` always says
+  `branch: dev`.
+- Feature branch → **PR into `dev`** → existing CI validates (kustomize build/dry-run, kubesec, checkov, trivy,
+  gitleaks, yamllint) → **human merges** → Flux deploys. **No repointing, ever, in the normal path.**
+- `make flux-set-branch` is demoted to a **rare escape hatch** for the occasional change you truly must see
+  running before merge — not the default.
+- `main` = optional "known-good" archive (merge `dev` → `main` when you want a snapshot); **not deployed**.
+
+**Why single-branch (not a dev+main deploy split):** two deploy branches only pay off with two
+environments/clusters. One single-node cluster → one deploy branch is correct; a split just adds ceremony.
+
+**Rejected idea (polarity bug):** "Flux stays on `dev`, but PRs/validation go to `main`" would deploy the
+*unvalidated* `dev` while the *validated* `main` sits undeployed — inverted. Whatever branch Flux tracks **is**
+what's live, so validated PRs must land on that branch.
+
+**What we give up + mitigations:** lose pre-merge live-cluster testing → covered by CI dry-run, Flux self-heal
++ `git revert`, the occasional escape-hatch repoint, or a preview namespace for risky app changes. Acceptable
+given the "experimental, can revert" posture.
+
+**Supersedes** the two-step repoint workflow in `.cursor/rules/git-workflow.mdc` and the `AGENTS.md` Git/Flux
+sections (both updated 2026-07-30).
+
 ## Recommended rollout (phased)
 
-1. **Phase 0 — core loop, no chat gateway:** GitHub issue labeled `agent-implement` → self-hosted Actions
-   runner → **Aider** (via LiteLLM) → commit on `feature/*` → `gh pr create` → PR-opened triggers an Aider
-   review pass → **human merges** → Flux deploys.
-2. **Phase 1 — model flexibility:** confirm LiteLLM swap works; add local Ollama/vLLM backend when hardware
-   lands, route cheap/scoped tasks locally, keep frontier API for hard tasks.
-3. **Phase 2 — chat front door:** add **OpenClaw** (or **Hermes**) on K3s as the "talk from anywhere"
-   interface that creates the issue and routes implement vs review agents. Keep all guardrails above.
-4. **Phase 3 — more autonomy (optional):** swap/augment Aider with **OpenHands** if scoped edits aren't enough.
+1. **Phase 0 — MVP (decided starting point): GitHub-native, nothing self-hosted.**
+   Discuss in Cursor/Claude → create a **GitHub issue** (the plan) → comment **`@claude implement`** →
+   **Claude Code GitHub Action** (`anthropics/claude-code-action@v1`, GitHub-hosted runners) opens a PR on a
+   `feature/*` branch → existing **6 CI workflows validate** + optional **`@claude review`** → **human merges**
+   → Flux deploys on `dev` (no repointing). Setup: personal `ANTHROPIC_API_KEY` secret + Claude GitHub App +
+   `.github/workflows/claude.yml`. "From anywhere / persistent context" is covered for the MVP by GitHub
+   issues/PRs + the GitHub mobile app. Reuses CI + Flux + human-merge gate already in place.
+2. **Phase 1 — chat front door (Hermes, already deployed):** use Hermes (Telegram) as the from-anywhere brain
+   that discusses and drafts the issue; keep the builder as the Claude Action. Adds true shared conversational
+   context across devices (the part GitHub threads don't give).
+3. **Phase 2 — self-host the builder / go internal:** move the coding "hands" in-cluster (self-hosted
+   **Claude Agent SDK** or **Aider**) and/or migrate to **Gitea** (internal triggers remove the
+   inbound-webhook problem). Introduce **LiteLLM** once ≥2 model consumers exist (not before — see redundancy
+   note). Coding engine choice: `docs` tool comparison above.
+4. **Phase 3 — local models + more autonomy:** Ollama/vLLM behind LiteLLM when GPU hardware lands (privacy /
+   cost); **OpenHands** if scoped edits aren't enough; whole-server work via the disposable sandbox VM (see
+   whole-server section).
+
+> **Redundancy note (2026-07-30):** for a *single* agent, LiteLLM and OpenClaw are not needed. Hermes selects
+> its own model/provider natively (OpenRouter/Anthropic/Ollama), so `Hermes → OpenRouter` is the whole model
+> stack today. LiteLLM earns its place only as a *fleet* proxy (central keys, budgets, one local-swap point)
+> once multiple tools consume models. OpenClaw overlaps Hermes at L1/L2 — pick one; Hermes is chosen.
 
 ## Open questions to resolve when we pick this up again
 
