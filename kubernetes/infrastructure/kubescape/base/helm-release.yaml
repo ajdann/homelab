@@ -18,30 +18,53 @@ spec:
         kind: HelmRepository
         name: kubescape
         namespace: kubescape
+  # kube-prometheus-stack only scrapes ServiceMonitors labelled release=prometheus. The chart's
+  # SMs (kubescape-monitor, prometheus-exporter) omit that label, so Kubescape's compliance
+  # metrics were never scraped into Prometheus/Grafana. Add it to every ServiceMonitor the chart
+  # renders. JSON6902 + target selector (a bare strategic-merge patch gets a [noNs] Id from Flux
+  # and won't match namespaced resources).
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              group: monitoring.coreos.com
+              version: v1
+              kind: ServiceMonitor
+            patch: |
+              - op: add
+                path: /metadata/labels/release
+                value: prometheus
   values:
     clusterName: homelab
     global:
       # K3s: node-agent must find runc under rancher path (/host = chart mount prefix).
       overrideRuntimePath: /host/var/lib/rancher/k3s/data/current/bin/runc
     capabilities:
-      # Scheduled scans only (kubescapeScheduler / kubevulnScheduler); no continuous API watch.
-      configurationScan: enable
+      # Trimmed to configuration/posture scanning + Prometheus export ONLY. Everything that would
+      # deploy the eBPF node-agent DaemonSet (host SBOM/scan, relevancy, runtime observability,
+      # network/seccomp/http/profile services) is disabled — the node-agent was crash-looping and
+      # its jobs overlap Trivy (image CVEs) and Falco (runtime). configurationScan is API-based, so
+      # it needs no daemon. NOTE: these all default to "enable", so each must be set explicitly.
+      configurationScan: enable      # NSA / MITRE / CIS framework posture scan (the unique value)
+      prometheusExporter: enable     # exposes compliance scores -> Prometheus/Grafana
+      # --- all node-agent drivers OFF (removes the DaemonSet) + kubevuln (Trivy covers CVEs) ---
       continuousScan: disable
-      nodeScan: enable
-      vulnerabilityScan: enable
-      relevancy: enable
-      prometheusExporter: enable
-      # Runtime/malware overlap Falco; network/seccomp services are always-on, not cron-based.
+      nodeScan: disable
+      nodeSbomGeneration: disable
+      vulnerabilityScan: disable
+      relevancy: disable
+      runtimeObservability: disable
+      networkPolicyService: disable
+      networkEventsStreaming: disable
+      nodeProfileService: disable
+      httpDetection: disable
       runtimeDetection: disable
       malwareDetection: disable
-      networkPolicyService: disable
       seccompProfileService: disable
+      admissionController: disable
     kubescapeScheduler:
-      # Weekly Sunday 03:00 — cluster configuration scan.
+      # Weekly Sunday 03:00 — cluster configuration/posture scan.
       scanSchedule: "0 3 * * 0"
-    kubevulnScheduler:
-      # Weekly Sunday 04:00 — image vulnerability scan (after config scan).
-      scanSchedule: "0 4 * * 0"
     kubescape:
       submit: false
       serviceMonitor:
@@ -62,22 +85,6 @@ spec:
         limits:
           cpu: 200m
           memory: 128Mi
-    nodeAgent:
-      resources:
-        requests:
-          cpu: 25m
-          memory: 64Mi
-        limits:
-          cpu: 200m
-          memory: 128Mi
-    kubevuln:
-      resources:
-        requests:
-          cpu: 25m
-          memory: 64Mi
-        limits:
-          cpu: 200m
-          memory: 256Mi
     prometheusExporter:
       enableWorkloadMetrics: false
       resources:

@@ -1,0 +1,70 @@
+---
+# Probe CR consumed by kube-prometheus-stack (Prometheus probeSelector matchLabels release=prometheus,
+# probeNamespaceSelector {} = all namespaces). Each target becomes a synthetic scrape producing
+# probe_success, probe_duration_seconds, probe_http_duration_seconds{phase=resolve|connect|tls|processing|transfer},
+# and probe_ssl_earliest_cert_expiry. Compare phases to isolate VPN/TLS vs backend latency.
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: ingress-endpoints
+  namespace: blackbox-exporter
+  labels:
+    app.kubernetes.io/name: blackbox-exporter
+    release: prometheus
+spec:
+  interval: 60s
+  scrapeTimeout: 15s
+  module: http_internal
+  prober:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  targets:
+    staticConfig:
+      # In-cluster Service endpoints (HTTP). Reliable backend/app latency for every app; this is
+      # the layer node CPU contention shows up in. (External ts :443 is only served in-cluster
+      # after cert provisioning, so it is not a dependable probe target — see helm-release notes.)
+      static:
+        - http://loki-stack-grafana.monitoring.svc.cluster.local:80
+        - http://headlamp.headlamp.svc.cluster.local:80
+        - http://hubble-ui.kube-system.svc.cluster.local:80
+        - http://policy-reporter-ui.policy-reporter.svc.cluster.local:8080
+        - http://homepage.homepage.svc.cluster.local:80
+        - http://dex.dex.svc.cluster.local:5556/.well-known/openid-configuration
+      labels:
+        probe_group: ingress-internal
+---
+# End-to-end HTTPS probes through the Envoy Gateway — the path a real user hits. Hosts resolve via the
+# CoreDNS *.home.lab rewrite -> gateway ClusterIP, so this measures DNS + connect + TLS + routing +
+# backend as one number (phase breakdown in probe_http_duration_seconds). Compare with the
+# ingress-internal group: gateway probe slow/failing but internal healthy => gateway/TLS/routing layer.
+# NOTE: this is the in-cluster view of the public path; true external-perspective monitoring needs a
+# prober running OUTSIDE the cluster (second node / VPS / SaaS).
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: public-gateway-endpoints
+  namespace: blackbox-exporter
+  labels:
+    app.kubernetes.io/name: blackbox-exporter
+    release: prometheus
+spec:
+  interval: 60s
+  scrapeTimeout: 15s
+  module: http_home_lab
+  prober:
+    url: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+    scheme: http
+    path: /probe
+  targets:
+    staticConfig:
+      static:
+        - https://grafana.${DOMAIN}
+        - https://homepage.${DOMAIN}
+        - https://headlamp.${DOMAIN}
+        - https://hubble.${DOMAIN}
+        - https://policy-reporter.${DOMAIN}
+        - https://alertmanager.${DOMAIN}
+        - https://dex.${DOMAIN}/.well-known/openid-configuration
+      labels:
+        probe_group: gateway-public

@@ -1,0 +1,22 @@
+[Unit]
+Description=nftables exporter (named counters -> Prometheus)
+After=network.target nftables.service
+Wants=nftables.service
+
+[Service]
+Type=simple
+Environment=NFT_BIN={{ nftables_exporter_nft_bin }}
+Environment=NFT_EXPORTER_ADDR={{ nftables_exporter_listen_addr }}
+Environment=NFT_EXPORTER_PORT={{ nftables_exporter_port }}
+ExecStart=/usr/bin/python3 {{ nftables_exporter_install_dir }}/nftables_exporter.py
+Restart=on-failure
+RestartSec=5
+# Needs CAP_NET_ADMIN to read the nftables ruleset (runs as root); modest hardening otherwise.
+User=root
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

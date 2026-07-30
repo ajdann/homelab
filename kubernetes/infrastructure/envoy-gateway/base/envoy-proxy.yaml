@@ -1,0 +1,40 @@
+---
+# Proxy config for the `eg` GatewayClass (referenced via GatewayClass.spec.parametersRef in
+# gateway-class.yaml): enable OpenTelemetry tracing of ingress requests and export them (OTLP gRPC) to
+# Tempo. Gives per-request ingress traces (gateway processing + upstream/backend timing) in Grafana →
+# Tempo, correlated to the Envoy access logs in Loki. samplingRate 100 = trace every request (homelab).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: homelab-proxy
+  namespace: envoy-gateway-system
+spec:
+  telemetry:
+    tracing:
+      samplingRate: 100
+      provider:
+        type: OpenTelemetry
+        # Tempo OTLP gRPC receiver (cross-namespace -> ReferenceGrant in reference-grant-tempo.yaml).
+        backendRefs:
+          - name: tempo
+            namespace: tempo
+            port: 4317
+      customTags:
+        "k8s.namespace.name":
+          type: Environment
+          environment:
+            name: ENVOY_POD_NAMESPACE
+            defaultValue: envoy-gateway-system
+        "k8s.pod.name":
+          type: Environment
+          environment:
+            name: ENVOY_POD_NAME
+            defaultValue: "-"
+        # peer.service = the requested host (grafana.home.lab, dex.home.lab, ...). Tempo's service-graph
+        # processor (peer_attributes default includes peer.service) uses this to draw an edge from
+        # homelab.gateway to a virtual node per backend — enriching the graph beyond user -> gateway.
+        "peer.service":
+          type: RequestHeader
+          requestHeader:
+            name: ":authority"
+            defaultValue: unknown

@@ -18,29 +18,98 @@ spec:
         kind: HelmRepository
         name: trivy-operator
         namespace: trivy-system
+  # operator was OOMKilled (exit 137) at 256Mi -> 140+ CrashLoopBackOff restarts. Relax the
+  # liveness probe too so a slow (busy-node) /healthz doesn't compound restarts.
+  postRenderers:
+    - kustomize:
+        patches:
+          # target-selector + JSON6902 (bare strategic merge yields a [noNs] Id that cannot match
+          # the namespaced Deployment). trivy-operator is the sole container.
+          - target:
+              group: apps
+              version: v1
+              kind: Deployment
+              name: trivy-operator
+              namespace: trivy-system
+            patch: |
+              - op: replace
+                path: /spec/template/spec/containers/0/livenessProbe/timeoutSeconds
+                value: 5
+              - op: replace
+                path: /spec/template/spec/containers/0/readinessProbe/timeoutSeconds
+                value: 5
+              - op: replace
+                path: /spec/template/spec/containers/0/readinessProbe/failureThreshold
+                value: 6
   values:
     serviceMonitor:
       enabled: true
       interval: 120s
+      # kube-prometheus-stack selects ServiceMonitors with release=prometheus
+      # (serviceMonitorSelector matchLabels release=prometheus). Without this
+      # label Prometheus never scrapes trivy-operator and the dashboard is empty.
+      labels:
+        release: prometheus
+    # Bumped memory 256Mi -> 512Mi (was OOMKilled) and cpu 200m -> 500m.
     resources:
       requests:
-        cpu: 25m
-        memory: 64Mi
+        cpu: 50m
+        memory: 128Mi
       limits:
-        cpu: 200m
-        memory: 256Mi
+        cpu: 500m
+        memory: 512Mi
+    # Generate the cluster compliance report daily at 03:00 instead of every 6h (default
+    # "0 */6 * * *") to keep heavy scans off peak hours.
+    compliance:
+      cron: "0 3 * * *"
+      reportType: summary
     trivyOperator:
-      # CIS/compliance first; enable vulnerabilityScanner later if needed.
+      # Image CVE scanning is DISABLED on purpose: this homelab builds no images, so image CVEs are
+      # mostly un-actionable (the only fix is bumping the upstream chart, tracked separately) and the
+      # per-image scan jobs are Trivy's heaviest workload. We keep the scanners whose findings ARE
+      # actionable on our own manifests/cluster — config audit, RBAC, infra, and CIS compliance.
+      # Re-enable vulnerabilityScannerEnabled for image CVE visibility (the .trivyignore +
+      # ignorePolicy below apply only to it and stay dormant until then).
       clusterComplianceEnabled: true
       vulnerabilityScannerEnabled: false
-      configAuditScannerEnabled: false
-      rbacAssessmentScannerEnabled: false
-      infraAssessmentScannerEnabled: false
+      configAuditScannerEnabled: true
+      rbacAssessmentScannerEnabled: true
+      infraAssessmentScannerEnabled: true
       sbomGenerationEnabled: false
       scanJobsConcurrentLimit: 2
       metricsFindingsEnabled: true
     trivy:
+      # Only report CVEs that have a fix available (no point flagging unpatchable ones).
       ignoreUnfixed: true
+      # --- .trivyignore: list of CVE IDs to suppress (chart renders one per line) ---------------
+      # Accept CVEs you've reviewed (e.g. a fixable CVE in an upstream image you can't bump yet, or
+      # one not applicable to how we run it). Add the ID as a list item below and record the
+      # reason + date in a YAML comment above it. Review periodically and prune stale entries — an
+      # ignored CVE stays hidden even after the image is upgraded, so it can mask a regression.
+      # NOTE: chart 0.26.1 expects a LIST here, not a string.
+      ignoreFile:
+        # Example (uncomment + document before use):
+        # grafana: fixable only via a chart bump we haven't taken; reviewed 2026-07-09
+        # - CVE-2024-0001
+      # --- ignorePolicy: programmatic (Rego) suppression — the trivy-operator equivalent of VEX ---
+      # trivy-operator has no native VEX value, so justified/rule-based acceptance is done here.
+      # SAFE DEFAULT: ignore nothing (default ignore = false). Add rules to accept CVEs by ID,
+      # package, or severity with an explanatory comment. Most specific policy wins; per-namespace
+      # variants are possible via trivy.ignorePolicy.<namespace>.
+      # https://aquasecurity.github.io/trivy/latest/docs/configuration/filtering/#by-open-policy-agent
+      ignorePolicy: |
+        package trivy
+
+        default ignore = false
+
+        # --- justified suppressions (VEX-style); uncomment + document why before enabling ---
+        # Accept a specific CVE cluster-wide:
+        # ignore { input.VulnerabilityID == "CVE-2024-0001" }
+        # Accept a CVE only for one image (e.g. an upstream base we don't control):
+        # ignore {
+        #   input.VulnerabilityID == "CVE-2024-0001"
+        #   input.PkgName == "openssl"
+        # }
       resources:
         requests:
           cpu: 50m

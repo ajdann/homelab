@@ -1,0 +1,75 @@
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: posture-collector
+  namespace: security-posture
+  labels:
+    app.kubernetes.io/name: posture-collector
+spec:
+  # Rules change rarely; every 15m keeps the Loki view fresh without noise.
+  schedule: "*/15 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 120
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 120
+      ttlSecondsAfterFinished: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: posture-collector
+        spec:
+          serviceAccountName: posture-collector
+          # This workload legitimately needs its token to read policy objects from the API.
+          automountServiceAccountToken: true
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: collector
+              # alpine/k8s bundles kubectl + jq. Pin a tag; kubectl skew of +/-1 is fine for read-only gets.
+              image: docker.io/alpine/k8s:1.30.2
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "/scripts/collect.sh"]
+              env:
+                - name: HOME
+                  value: /tmp
+              securityContext:
+                privileged: false
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 1000
+                capabilities:
+                  drop: ["ALL"]
+                seccompProfile:
+                  type: RuntimeDefault
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 64Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi
+              volumeMounts:
+                - name: script
+                  mountPath: /scripts
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: script
+              configMap:
+                name: posture-collector-script
+                defaultMode: 0555
+            - name: tmp
+              emptyDir: {}

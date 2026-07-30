@@ -13,7 +13,7 @@ $KUBECTL delete secret operator -n "$NS" --ignore-not-found
 echo "Deleting proxy state secrets (ts-*)..."
 mapfile -t ts_secrets < <($KUBECTL get secret -n "$NS" -o name | grep -E '^secret/ts-' || true)
 if ((${#ts_secrets[@]})); then
-  $KUBECTL delete -n "$NS" "${ts_secrets[@]#secret/}"
+  $KUBECTL delete -n "$NS" "${ts_secrets[@]}"
 fi
 
 echo "Restarting operator..."
@@ -21,6 +21,9 @@ $KUBECTL rollout restart "deployment/operator" -n "$NS"
 $KUBECTL rollout status "deployment/operator" -n "$NS" --timeout=120s
 
 echo "Recycling proxy pods..."
-$KUBECTL delete pod -n "$NS" -l 'app!=operator' --ignore-not-found
+mapfile -t ts_pods < <($KUBECTL get pods -n "$NS" -o name | grep -E '^pod/ts-' || true)
+if ((${#ts_pods[@]})); then
+  $KUBECTL delete -n "$NS" "${ts_pods[@]}" --ignore-not-found
+fi
 
 echo "Done. Wait ~60s then: make healthcheck"

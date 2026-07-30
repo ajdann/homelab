@@ -1,0 +1,37 @@
+---
+# Flux decrypts SOPS-encrypted Secrets (Age key in flux-system/sops-age, applied by Ansible).
+- name: Stat local SOPS Age private key
+  ansible.builtin.stat:
+    path: '{{ sops_age_key_path }}'
+  register: sops_age_key_stat
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Require SOPS Age key for Flux decryption
+  ansible.builtin.fail:
+    msg: >-
+      Missing {{ sops_age_key_path }} — run make sops-setup on the controller, back up secrets/age.key,
+      then re-run bootstrap or make sops-sync-age.
+  when: not sops_age_key_stat.stat.exists
+  run_once: true
+
+- name: Create SOPS Age secret for Flux kustomize-controller
+  kubernetes.core.k8s:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: sops-age
+        namespace: flux-system
+        labels:
+          app.kubernetes.io/managed-by: ansible
+      stringData:
+        age.agekey: "{{ lookup('file', sops_age_key_path) }}"
+  no_log: true
+  run_once: true
+  become: true
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3

@@ -1,0 +1,104 @@
+---
+- name: Install and configure CrowdSec (Debian family)
+  when:
+    - crowdsec_enable | bool
+    - ansible_facts.os_family == 'Debian'
+  block:
+    - name: Check whether the CrowdSec apt repo is configured
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/crowdsec_crowdsec.list
+      register: crowdsec_repo
+
+    - name: Add CrowdSec apt repository (packagecloud bootstrap script)
+      ansible.builtin.shell:
+        cmd: "set -o pipefail && curl -s {{ crowdsec_install_script_url }} | bash"
+        executable: /bin/bash
+      args:
+        creates: /etc/apt/sources.list.d/crowdsec_crowdsec.list
+      when: not crowdsec_repo.stat.exists
+
+    # Install the engine FIRST so /etc/crowdsec/config.yaml exists before the bouncer's
+    # post-install runs (installing both in one apt transaction makes the bouncer configure
+    # first and fail to self-register its API key).
+    - name: Install CrowdSec Security Engine
+      ansible.builtin.apt:
+        name: crowdsec
+        state: present
+        update_cache: true
+
+    - name: Deploy homelab whitelist parser
+      ansible.builtin.template:
+        src: homelab-whitelist.yaml.j2
+        dest: /etc/crowdsec/parsers/s02-enrich/homelab-whitelist.yaml
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart crowdsec
+
+    - name: Configure CrowdSec Prometheus listener (config.yaml.local override)
+      ansible.builtin.template:
+        src: config.yaml.local.j2
+        dest: /etc/crowdsec/config.yaml.local
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart crowdsec
+
+    - name: Install CrowdSec collections
+      ansible.builtin.command:
+        cmd: "cscli collections install {{ item }}"
+      register: cscli_install
+      changed_when: "'Nothing to install' not in cscli_install.stdout and 'already' not in cscli_install.stdout"
+      failed_when:
+        - cscli_install.rc != 0
+        - "'already' not in cscli_install.stdout"
+      loop: "{{ crowdsec_collections }}"
+      notify: Restart crowdsec
+
+    - name: Enroll CrowdSec Console (optional, SaaS)
+      ansible.builtin.command:
+        cmd: "cscli console enroll {{ crowdsec_console_enroll_key }}"
+      when: crowdsec_console_enroll_key | length > 0
+      changed_when: true
+      notify: Restart crowdsec
+
+    - name: Enable and start the CrowdSec engine (LAPI must be up before bouncer registration)
+      ansible.builtin.systemd:
+        name: crowdsec
+        enabled: true
+        state: started
+
+    # Install the nftables firewall bouncer now that the engine + config exist. Its own
+    # nftables table (crowdsec) is separate from the host_firewall backstop table.
+    - name: Install CrowdSec nftables firewall bouncer
+      ansible.builtin.apt:
+        name: crowdsec-firewall-bouncer-nftables
+        state: present
+
+    - name: List registered CrowdSec bouncers
+      ansible.builtin.command: cscli bouncers list -o json
+      register: cs_bouncers_list
+      changed_when: false
+
+    # Self-heal: if the bouncer never registered (packaging ordering bug), add it to the LAPI
+    # and write the returned API key into its config so the service can start.
+    - name: Register firewall bouncer and write its API key when missing
+      when: "'crowdsec-firewall-bouncer' not in cs_bouncers_list.stdout"
+      block:
+        - name: Add firewall bouncer to the local API
+          ansible.builtin.command: cscli bouncers add crowdsec-firewall-bouncer -o raw
+          register: cs_bouncer_add
+          changed_when: true
+
+        - name: Write bouncer API key into its config
+          ansible.builtin.lineinfile:
+            path: /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
+            regexp: '^api_key:.*'
+            line: "api_key: {{ cs_bouncer_add.stdout_lines | last | trim }}"
+          notify: Restart crowdsec firewall bouncer
+
+    - name: Enable and start the CrowdSec firewall bouncer
+      ansible.builtin.systemd:
+        name: crowdsec-firewall-bouncer
+        enabled: true
+        state: started

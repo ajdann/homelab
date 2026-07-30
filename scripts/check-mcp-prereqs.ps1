@@ -51,17 +51,31 @@ if (Test-Path $kubeconfig) {
     Fail "secrets/kubeconfig-tailscale missing - run: make kubeconfig-tailscale"
 }
 
+$grafanaToken = $null
 if (Test-Path $mcpEnv) {
     $content = Get-Content $mcpEnv -Raw
     if ($content -match 'GRAFANA_SERVICE_ACCOUNT_TOKEN\s*=\s*(\S+)') {
         $tok = $Matches[1].Trim()
-        if ($tok.Length -gt 10 -and $tok -notmatch 'replace_me') { Ok "GRAFANA_SERVICE_ACCOUNT_TOKEN set in mcp.env" }
+        if ($tok.Length -gt 10 -and $tok -notmatch 'replace_me') { Ok "GRAFANA_SERVICE_ACCOUNT_TOKEN set in mcp.env"; $grafanaToken = $tok }
         else { Fail "GRAFANA_SERVICE_ACCOUNT_TOKEN empty - run: make grafana-mcp-token" }
     } else { Fail "GRAFANA_SERVICE_ACCOUNT_TOKEN not in mcp.env - run: make grafana-mcp-token" }
     if ($content -match 'GRAFANA_URL\s*=\s*https?://\S+' -and $content -notmatch 'grafana\.example\.') { Ok "GRAFANA_URL set in mcp.env" }
     else { Warn "GRAFANA_URL missing or placeholder in mcp.env" }
     if ($content -match 'KUBECONFIG\s*=\s*\S+') { Ok "KUBECONFIG set in mcp.env" }
     else { Fail "KUBECONFIG not set in mcp.env" }
+}
+
+# Live-validate the Grafana token: a present-but-revoked/expired token still returns 401
+# to the grafana MCP. Reuse the same pod-exec path as scripts/grafana-mcp-token.ps1 so this
+# works on Windows without needing the Tailscale URL reachable from the host.
+if ($grafanaToken -and (Get-Command kubectl -ErrorAction SilentlyContinue) -and (Test-Path $kubeconfig)) {
+    $curlCmd = "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $grafanaToken' http://127.0.0.1:3000/api/org"
+    $httpCode = (& kubectl --kubeconfig $kubeconfig exec -n monitoring deploy/loki-stack-grafana -c grafana -- sh -c $curlCmd 2>$null | Out-String).Trim()
+    switch -Regex ($httpCode) {
+        '^200$'     { Ok "Grafana token accepted (HTTP 200 /api/org)" }
+        '^(401|403)$' { Fail "Grafana token rejected (HTTP $httpCode) - run: make grafana-mcp-token, then reload Cursor" }
+        default     { Warn "Could not validate Grafana token live (HTTP '$httpCode') - Grafana pod may be down or unreachable" }
+    }
 }
 
 if ($env:GITHUB_PERSONAL_ACCESS_TOKEN) { Ok "GITHUB_PERSONAL_ACCESS_TOKEN (user env)" }

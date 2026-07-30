@@ -10,9 +10,13 @@ age.key
 *.log
 kubeconfig
 secrets/
+# SOPS plaintext templates (encrypted *.secret.enc.yaml is committed next to each app)
+**/*.secret.plain.yaml
 .cursor/bin/*
 !.cursor/bin/README.md
 .cursor/mcp.env
 terraform/secrets.auto.tfvars
 *.tfstate
 *.tfstate.backup
+__pycache__/
+*.pyc

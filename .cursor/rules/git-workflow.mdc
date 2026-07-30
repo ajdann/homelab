@@ -1,88 +1,71 @@
 ---
-description: Git branching + Flux deploy workflow — YAML + live cluster branch switch (required)
+description: Git branching + Flux deploy workflow — Flux on dev (deploy-on-push), PRs go to main
 alwaysApply: true
 ---
 
 # Git & Flux workflow
 
-**Deploy branch (stable):** `dev` — `GitRepository` in git and on the **live cluster** must normally track `dev`.
-**Archive branch:** `main` — merge from `dev` when stable; Flux does **not** track `main` unless the user asks.
+**Deploy branch:** `dev` — Flux **permanently** tracks `dev`. **Pushing to `dev` deploys.**
+`kubernetes/clusters/homelab/flux-system/gitrepository.yaml` always says `branch: dev`; never repoint Flux.
+**Default + stable branch:** `main` — the GitHub **default** branch and reviewed **stable archive**. Updated
+**only** via PR from `dev`. **Not deployed.**
 
 ```
-feature/short-topic  →  PR  →  dev  →  cluster (Flux on dev)
-                                    ↘
-                                       PR  →  main
+push (you or the AI)  →  dev  →  cluster (Flux always on dev, deploy-on-push)
+                            ↘  PR  →  main  (reviewed stable archive / default branch)
 ```
 
-## Critical: two steps, both required
+## Model
 
-For any feature that should **run on the homelab cluster**, the agent must do **both**:
+- **Push directly to `dev`** for normal work — humans and the AI. **No PR gate into `dev`.** Flux deploys on
+  push.
+- **No pre-deploy gate by design** — speed over gating on a solo, revert-friendly homelab. CI runs on push as
+  a **signal**; it does **not** block Flux. Safety net = CI signal + `git revert` + Flux self-heal.
+- **PRs go `dev → main`** to promote a reviewed, stable snapshot and keep the default branch clean. `main` is
+  **not deployed**; merging to it deploys nothing.
+- **Flux never repoints.** `gitrepository.yaml` stays on `branch: dev`. `flux-set-branch` is a rare escape
+  hatch only (below).
 
-| Step | What | Why |
-|------|------|-----|
-| **1. Git** | Edit `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` → correct `spec.ref.branch`, commit, **push** | Records intent in Git; PR/merge restores `dev` |
-| **2. Live cluster** | **Apply** the branch switch on the running cluster | **Editing YAML alone does nothing** until Flux’s `GitRepository` CR matches — the cluster keeps reconciling the **old** branch |
+## Normal work
 
-**Step 2 is not optional.** That is the whole point of this workflow: the homelab cluster must reconcile the **feature branch** while you develop.
+1. `git checkout dev && git pull` → make changes → commit → **push to `dev`** → Flux deploys. Leave
+   `gitrepository.yaml` on `branch: dev`.
+2. CI runs on the push as a **signal** (does not block Flux). If it fails or the change misbehaves,
+   `git revert` and push again.
+3. Periodically open a **PR `dev → main`** to advance the reviewed stable/default branch. Review there; merge
+   when happy. Keep `main` an ancestor of `dev` by only merging `dev → main`; if a reviewer commits into the
+   PR, merge `main` back into `dev`.
 
-Use **one** of these for step 2 (in order of preference):
+## AI changes
 
-1. **`make flux-set-branch BRANCH=<branch>`** (kubectl patch + reconcile annotate)
-2. **`scripts/flux-set-branch.ps1`** / **`scripts/flux-set-branch.sh`**
-3. **kubectl** patch + annotate (same as the script)
-4. **Flux MCP** (`flux` server): update/reconcile `GitRepository` `homelab-repo` in `flux-system` if tools are available
-5. **`flux` CLI** (if installed): patch/reconcile the source after updating the CR
+- The AI also targets `dev` (deploy-on-push). ⚠️ Autonomous changes deploy **without a human gate** — accepted
+  for this experimental homelab; mitigations are CI-as-signal + `git revert`.
+- The managed **Claude Code GitHub Action is PR-based** (opens a PR, cannot merge). To approximate "direct to
+  `dev`", either **click-merge** its PR to `dev` or enable **branch auto-merge** on `dev`. True agent
+  direct-push is a Phase-2 self-hosted-builder concern.
+- Agents must not touch the Flux branch or run `flux-set-branch`.
 
-After step 2, **verify**:
+## Escape hatch: live-test a branch before it hits `dev` (rare)
 
-```bash
-kubectl --kubeconfig secrets/kubeconfig-tailscale get gitrepository homelab-repo -n flux-system -o jsonpath='{.spec.ref.branch}{"\n"}'
-```
+Only if a change must be seen running on the cluster **before** you push it to `dev`:
 
-Must show the target branch (`feature/...` or `dev`). Then confirm Kustomization reconciles (Flux MCP, `kubectl get kustomizations -n flux-system`, or `flux get kustomizations`).
-
-If kubeconfig is missing, run **`make kubeconfig-tailscale`** first (see `mcp-homelab.mdc`).
-
-## When starting a feature (K8s / Flux / homelab manifest work)
-
-1. `git fetch origin && git checkout dev && git pull origin dev`
-2. `git checkout -b feature/<short-topic>` or `fix/<short-topic>`
-3. **Git — step 1:** set `gitrepository.yaml`:
-
-   ```yaml
-   ref:
-     branch: feature/<short-topic>
+1. `make flux-set-branch BRANCH=<branch>` (patches the live `GitRepository` CR; does **not** edit
+   `gitrepository.yaml`).
+2. Verify:
+   ```bash
+   kubectl --kubeconfig secrets/kubeconfig-tailscale get gitrepository homelab-repo -n flux-system -o jsonpath='{.spec.ref.branch}{"\n"}'
    ```
-
-4. Commit and push (include gitrepository change in the **first** push).
-5. **Live cluster — step 2:** `make flux-set-branch BRANCH=feature/<short-topic>`
-6. Verify branch + reconciliation (see above).
-7. Continue feature commits on the same branch.
-
-**Ansible-only / no cluster validation:** branch still recommended; skip steps 3–6 unless the user wants live GitOps testing.
-
-## While working
-
-- Do not declare the feature “deployed” or “on cluster” until step 2 is done and verified.
-- Further manifest commits on the feature branch are picked up automatically **after** the cluster tracks that branch.
-- Run `make mcp-check` / healthcheck as needed.
-
-## When finishing a feature
-
-1. **Git — step 1:** on the feature branch, set `gitrepository.yaml` back to `branch: dev`, commit, push.
-2. **Open PR** `feature/<short-topic>` → `dev` (note that cluster was tested while Flux tracked the feature branch).
-3. **After merge to `dev` — live cluster — step 2:** run **`make flux-set-branch BRANCH=dev`** and verify. Do not assume merge alone switched the cluster if it was still on the feature branch.
-4. Optional PR `dev` → `main`.
-5. Delete feature branch when done.
+3. Test, then **always** `make flux-set-branch BRANCH=dev` and re-verify. Never leave the cluster off `dev`.
+   Prefer a **preview namespace** over repointing for risky app changes. If kubeconfig is missing, run
+   `make kubeconfig-tailscale` first (see `mcp-homelab.mdc`).
 
 ## Do not
 
-- **Only** edit `gitrepository.yaml` without applying the live cluster switch — incomplete, cluster unchanged.
-- Leave the cluster on a feature branch after merge while `dev` in git says `branch: dev`.
-- Leave `gitrepository.yaml` on a stale feature branch on `dev`.
-- Push feature K8s work directly to `dev`/`main` without branch + PR (unless user explicitly requests hotfix on `dev`).
-- Point Flux at `main` without user approval.
+- Do **not** repoint Flux for normal work; `gitrepository.yaml` stays on `branch: dev`.
+- Do **not** point Flux at `main` (it is not a deploy branch) without user approval.
+- Do **not** leave the cluster on a non-`dev` branch after using the escape hatch.
 
 ## File
 
-`kubernetes/clusters/homelab/flux-system/gitrepository.yaml` — must say `dev` on the `dev` branch after every merged feature.
+`kubernetes/clusters/homelab/flux-system/gitrepository.yaml` — stays on `branch: dev` at all times (the escape
+hatch patches the live CR, not this file).

@@ -2,10 +2,10 @@
 name: YAML Lint
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, dev]
     paths: ['kubernetes/**']
   pull_request:
-    branches: [main, master]
+    branches: [main, master, dev]
     paths: ['kubernetes/**']
 
 jobs:

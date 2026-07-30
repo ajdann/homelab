@@ -1,0 +1,123 @@
+---
+# Blackbox exporter: synthetic HTTP probes that measure real request latency (DNS + connect + first
+# byte) per app. Two probe layers (base/probes.yaml):
+#   - http_internal -> in-cluster Service endpoints over plain HTTP (backend/app latency; no DNS/TLS).
+#   - http_home_lab -> end-to-end HTTPS through the gateway (https://<app>.${DOMAIN}); resolves via the
+#     CoreDNS *.home.lab rewrite and measures the full resolve/connect/tls/processing path a user hits.
+#     Uses insecure_skip_verify because the *.home.lab cert is signed by the local cert-manager CA that
+#     is not in the blackbox trust store (handshake + probe_ssl_earliest_cert_expiry still work; switch
+#     to a ca_file via trust-manager for full chain validation).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: blackbox-exporter
+  namespace: blackbox-exporter
+spec:
+  interval: 5m
+  install:
+    timeout: 10m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 10m
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: prometheus-blackbox-exporter
+      version: '11.15.1'
+      sourceRef:
+        kind: HelmRepository
+        name: prometheus-community
+        namespace: blackbox-exporter
+      interval: 1h
+  values:
+    fullnameOverride: blackbox-exporter
+    replicas: 1
+
+    # ServiceMonitor for the exporter's own /metrics is unnecessary; Probe CRs drive scraping.
+    serviceMonitor:
+      enabled: false
+
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 50m
+        memory: 64Mi
+
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+
+    securityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 1000
+      capabilities:
+        drop:
+          - ALL
+      seccompProfile:
+        type: RuntimeDefault
+
+    config:
+      modules:
+        # http_internal: probes in-cluster Service endpoints over plain HTTP. This is the reliable
+        # signal that reflects backend/app latency + node CPU contention (independent of the
+        # Tailscale proxy, which only serves :443 in-cluster after a cert is provisioned). Accept
+        # redirects/401/403 since auth-fronted dashboards answer that way when unauthenticated.
+        http_internal:
+          prober: http
+          timeout: 10s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            valid_status_codes: [200, 204, 301, 302, 303, 307, 308, 401, 403]
+            follow_redirects: false
+            preferred_ip_protocol: ip4
+        # http_2xx: end-to-end HTTPS probe of the external Tailscale URLs (kept for optional future
+        # use; only succeeds for hosts whose ts proxy has provisioned a cert and serves :443).
+        http_2xx:
+          prober: http
+          timeout: 10s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            valid_status_codes: [200, 204, 301, 302, 303, 307, 308, 401, 403]
+            follow_redirects: false
+            preferred_ip_protocol: ip4
+            fail_if_ssl: false
+            fail_if_not_ssl: true
+        # http_home_lab: end-to-end HTTPS probe of the public gateway path (https://<app>.home.lab).
+        # Follows redirects (apps often 302 to the OIDC login) and skips CA verification because the
+        # wildcard cert is signed by the local cert-manager CA (not in the pod trust store). This stays
+        # an availability + latency + TLS-handshake probe; probe_ssl_earliest_cert_expiry is still
+        # emitted for cert-expiry alerting.
+        http_home_lab:
+          prober: http
+          timeout: 10s
+          http:
+            valid_http_versions: ["HTTP/1.1", "HTTP/2.0"]
+            valid_status_codes: [200, 204, 301, 302, 303, 307, 308, 401, 403]
+            follow_redirects: true
+            preferred_ip_protocol: ip4
+            fail_if_not_ssl: true
+            tls_config:
+              insecure_skip_verify: true
+  # Phase 1.2 (least privilege): the blackbox exporter only probes HTTP(S) endpoints and never calls the
+  # K8s API, so drop the auto-mounted ServiceAccount token via a Flux postRenderer.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: blackbox-exporter
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false

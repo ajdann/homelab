@@ -1,0 +1,19 @@
+---
+# Shared until-condition: host tailscaled is registered on the tailnet (MagicDNS-ready).
+# InEngine/InMagicSock stay false on some tagged Linux nodes even when Online/InNetworkMap are true.
+
+- name: Assert host Tailscale is registered on the tailnet
+  ansible.builtin.command: tailscale status --json
+  register: tailscale_registration_assert
+  changed_when: false
+  until: >-
+    (tailscale_registration_assert.stdout | from_json).BackendState | default('') == 'Running'
+    and ((tailscale_registration_assert.stdout | from_json).Self.ID | default('') | length) > 0
+    and ((tailscale_registration_assert.stdout | from_json).Self.TailscaleIPs | default([]) | length) > 0
+    and ((tailscale_registration_assert.stdout | from_json).Self.AuthURL | default('') | length) == 0
+    and (
+      (tailscale_registration_assert.stdout | from_json).Self.Online | default(false)
+      or (tailscale_registration_assert.stdout | from_json).Self.InNetworkMap | default(false)
+    )
+  retries: "{{ tailscale_registration_assert_retries | default(15) }}"
+  delay: "{{ tailscale_registration_assert_delay | default(4) }}"

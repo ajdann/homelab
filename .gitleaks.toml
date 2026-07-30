@@ -1,8 +1,13 @@
 title = "Gitleaks Configuration"
 version = "2"
 
+# Dev overlay plaintext secrets are scanned (no blanket overlays/dev/ skip).
+# SOPS *.secret.enc.yaml files contain Age-encrypted ciphertext, not deployable secrets.
 [allowlist]
-description = "Ignore secrets in kubernetes/*/overlays/dev and kubernetes/*/*/overlays/dev"
+description = "SOPS ciphertext only — not a bypass for plaintext secrets in overlays"
 paths = [
-    "overlays/dev/"
+  '''\.secret\.enc\.yaml$''',
+]
+regexes = [
+  '''ENC\[AES256_GCM,''',
 ]

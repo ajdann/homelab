@@ -1,0 +1,63 @@
+---
+# Node kernel `tailscale serve` -> Envoy Gateway proxy NodePort.
+# Runs AFTER Flux so the Envoy-Gateway-provisioned proxy Service (dynamic name + NodePort) exists.
+# This is the fast path: browser -> tailnet :443 (kernel WireGuard, TLS) -> node -> EG NodePort ->
+# Envoy proxy pod -> backend pod. (Cilium Gateway was replaced; see docs/research/cilium-gateway-api-findings.md.)
+- name: Wait for Envoy Gateway proxy Service (homelab gateway) with a NodePort
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    kind: Service
+    namespace: envoy-gateway-system
+    label_selectors:
+      - gateway.envoyproxy.io/owning-gateway-name=homelab
+      - gateway.envoyproxy.io/owning-gateway-namespace=gateway
+  register: eg_proxy_svc
+  until: >-
+    (eg_proxy_svc.resources | default([]) | length > 0)
+    and (eg_proxy_svc.resources[0].spec.ports | default([]) | length > 0)
+    and (eg_proxy_svc.resources[0].spec.ports[0].nodePort is defined)
+  retries: 40
+  delay: 15
+  failed_when: false
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Resolve Envoy Gateway NodePort
+  ansible.builtin.set_fact:
+    eg_gateway_nodeport: "{{ eg_proxy_svc.resources[0].spec.ports[0].nodePort }}"
+  when:
+    - eg_proxy_svc.resources | default([]) | length > 0
+    - eg_proxy_svc.resources[0].spec.ports[0].nodePort is defined
+
+- name: Reset any prior tailscale serve config
+  ansible.builtin.command:
+    argv: [tailscale, serve, reset]
+  changed_when: false
+  failed_when: false
+  become: true
+  when: eg_gateway_nodeport is defined
+
+# TCP passthrough: the Envoy Gateway HTTPS listener terminates TLS with the *.home.lab cert, so the
+# node forwards raw TCP on :443 (tailnet) to the EG HTTPS NodePort. Browser trusts the local CA.
+- name: Configure node tailscale serve (TCP passthrough) -> Envoy Gateway HTTPS NodePort
+  ansible.builtin.command:
+    argv:
+      - tailscale
+      - serve
+      - --bg
+      - --tcp=443
+      - 'tcp://127.0.0.1:{{ eg_gateway_nodeport }}'
+  register: ts_serve_eg
+  changed_when: "'started' in (ts_serve_eg.stdout | lower) or 'available' in (ts_serve_eg.stdout | lower)"
+  failed_when: ts_serve_eg.rc != 0
+  become: true
+  when: eg_gateway_nodeport is defined
+
+- name: Warn if Envoy Gateway NodePort was not found (serve not configured)
+  ansible.builtin.debug:
+    msg: >-
+      Envoy Gateway proxy Service/NodePort not found in envoy-gateway-system for gateway/homelab;
+      `tailscale serve` was NOT updated. Re-run bootstrap after the Gateway is provisioned, or set it
+      manually: tailscale serve --bg --https=443 http://127.0.0.1:<nodeport>.
+  when: eg_gateway_nodeport is not defined

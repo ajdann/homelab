@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - helm-repository.yaml
+  - helm-release.yaml
+  # Cluster-wide Cilium Host Firewall (CiliumClusterwideNetworkPolicy) — cluster-scoped, Cilium-specific
+  # (needs hostFirewall.enabled), no single app owner, so it lives with the CNI. Applied by the cilium
+  # Flux Kustomization (reconciles before workloads).
+  - host-firewall-ccnp.yaml
+  # flux-system egress default-deny (namespaced CNP). Lives with the CNI (no app owner) and is applied by
+  # the cilium Flux Kustomization, which reconciles before the homelab Kustomization (dependsOn: cilium) so
+  # the policy is present early. Validated live before commit; recovery = kubectl delete cnp flux-egress.
+  - flux-system-egress.yaml
+  # kube-system egress default-deny (namespaced pods only — hostNetwork CNI/control-plane keep host identity
+  # and are unaffected). Allows in-cluster + apiserver + CoreDNS upstream DNS (world:53). Validated live
+  # (external DNS + git + all Helm sources Ready). Recovery = kubectl delete cnp kube-system-egress.
+  - kube-system-egress.yaml
+  # kube-system ingress default-deny (completeness). Necessarily allows all in-cluster + host (CoreDNS must
+  # be reachable by every pod); denies non-cluster ingress. Validated live (git Ready = DNS intact).
+  - kube-system-ingress.yaml

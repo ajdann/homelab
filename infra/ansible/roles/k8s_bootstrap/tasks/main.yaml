@@ -17,6 +17,10 @@
 - name: Wait for K3s API server before cluster operations
   ansible.builtin.include_tasks: wait-k3s-apiserver.yaml
 
+- name: Bootstrap Cilium CNI (required before pod networking without Flannel)
+  ansible.builtin.include_tasks: cilium-bootstrap.yaml
+  when: k3s_cilium_enable | default(true) | bool
+
 # Remote + Vagrant: prune stale tailnet operator/proxy devices before first Tailscale manifests apply.
 # Skip when tailscale namespace already exists so re-bootstrap does not delete live ingress proxies.
 - name: Probe for tailscale namespace
@@ -37,8 +41,48 @@
   vars:
     tailscale_prune_before_operator_apply: true
     tailscale_prune_script_mode: all_with_tags
+  when: (tailscale_ns_probe.resources | default([]) | length) == 0
+
+# Re-runs (namespace exists) skip the cold-start prune, so offline ghost devices accumulate as
+# tailscale-operator-1/-2, dex-1, etc. when operator/proxy state is reset. This conservative pass
+# runs on EVERY bootstrap and deletes ONLY stale (offline > N min) older duplicates per base name,
+# never the live newest device — so re-running bootstrap keeps the tailnet clean.
+- name: Stat Tailscale OAuth .env on controller (duplicate prune gate)
+  ansible.builtin.stat:
+    path: "{{ local_env_file_path }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: tailscale_dup_prune_env
+
+- name: Prune stale duplicate Tailscale operator/proxy devices (idempotent, every run)
+  ansible.builtin.command:
+    argv:
+      - bash
+      - "{{ playbook_dir }}/../../../scripts/tailscale-prune-devices.sh"
+      - --k8s-operator-duplicates
+      - --stale-minutes
+      - "{{ tailscale_prune_duplicate_stale_minutes | default(5) }}"
+      - --execute
+      - --yes
+  environment:
+    HOMELAB_ENV_FILE: "{{ local_env_file_path }}"
+  delegate_to: localhost
+  become: false
+  run_once: true
+  register: tailscale_dup_prune
+  changed_when: "'Deleted ' in (tailscale_dup_prune.stdout | default(''))"
+  failed_when: false
+  when: tailscale_dup_prune_env.stat.exists | default(false)
+
+# Bootstrap prune deletes tag:k8s-operator devices, including the host registered in k8s-server.
+# Re-register immediately so MagicDNS works before Flux/OIDC (do not wait until end of play).
+- name: Re-register host Tailscale after tailnet prune (host uses tag:k8s-operator)
+  ansible.builtin.import_tasks: ../../tailscale_agent/tasks/ensure-online.yaml
+  vars:
+    tailscale_prune_stale_hostname: false
   when:
-    - tailscale_ns_probe.api_found | default(false) | bool
+    - tailscale_agent_enable | default(true) | bool
     - (tailscale_ns_probe.resources | default([]) | length) == 0
 
 - name: Tailscale configuration tasks
@@ -55,10 +99,23 @@
   ansible.builtin.import_tasks: flux-homelab-wait.yaml
   when: not (k8s_bootstrap_fast | default(true) | bool)
 
+# Node kernel tailscale serve :443 -> Envoy Gateway HTTPS NodePort. Runs AFTER flux-homelab-wait so the
+# EG-provisioned proxy Service actually exists (previously imported at the end of flux.yaml, before the
+# wait, so it usually raced the Gateway and left ingress unconfigured).
+- name: Configure node tailscale serve -> Envoy Gateway (post homelab reconcile)
+  ansible.builtin.import_tasks: tailscale-serve-gateway.yaml
+  when: not (k8s_bootstrap_fast | default(true) | bool)
+
 # In-cluster *.ts.net DNS (pods). Optional; host OIDC does not need this. Skipped when DNSConfig not ready yet.
 - name: CoreDNS stub for in-cluster Tailscale MagicDNS resolution
   ansible.builtin.import_tasks: coredns-tailscale-magicdns.yaml
   when: k8s_bootstrap_coredns_magicdns | default(true) | bool
+
+# In-cluster *.home.lab DNS (pods) -> Envoy Gateway, so backend OIDC clients (Headlamp, Grafana,
+# Policy Reporter) can reach https://dex.${app_domain} for discovery/token exchange.
+- name: CoreDNS rewrite for in-cluster home.lab resolution via Envoy Gateway
+  ansible.builtin.import_tasks: coredns-homelab-gateway.yaml
+  when: not (k8s_bootstrap_fast | default(true) | bool)
 
 # Best-effort Authentik readiness before OIDC (homelab may still be reconciling).
 - name: Wait for Authentik HelmRelease to be Ready
@@ -104,9 +161,35 @@
   ansible.builtin.import_tasks: ../../tailscale_agent/tasks/ensure-online.yaml
   when: tailscale_agent_enable | default(true) | bool
 
+- name: Load Tailscale OAuth env for OIDC issuer hostname
+  ansible.builtin.import_tasks: ../../tailscale_agent/tasks/load-tailscale-oauth-env.yaml
+  when: k3s_apiserver_oidc_enable | default(false) | bool
+
+# Only relevant when the IdP is exposed as a Tailscale ingress. Since Dex moved behind the Envoy Gateway
+# (issuer dex.${app_domain}), this heal task waits on a tailscale.com/parent-resource=dex proxy that no
+# longer exists and would fail the play (~6 min) on a fresh bootstrap. Gated off for the gateway path.
+- name: Heal stale Tailscale ingress proxies before OIDC discovery
+  ansible.builtin.import_tasks: tailscale-heal-stale-proxies.yaml
+  when:
+    - k3s_apiserver_oidc_enable | default(false) | bool
+    - k3s_apiserver_oidc_via_tailscale_ingress | default(false) | bool
+
 # Headlamp OIDC id_tokens are only accepted by kube-apiserver when OIDC flags are set (see .env.example).
 - name: K3s kube-apiserver OIDC for Authentik (Headlamp)
   ansible.builtin.import_tasks: k3s_apiserver_oidc.yaml
+
+- name: Resolve whether kube-apiserver OIDC should be configured (for Cilium-only config path)
+  ansible.builtin.set_fact:
+    k3s_apiserver_oidc_wanted: >-
+      {{ (k3s_apiserver_oidc_enable | default(false) | bool)
+         or ((env_vars | default({})).get('K3S_APISERVER_OIDC_ENABLE', '') | lower | trim in ['true', '1', 'yes']) }}
+  when: k3s_apiserver_oidc_wanted is not defined
+
+- name: Write K3s server config (Cilium only) when OIDC block skipped
+  ansible.builtin.include_tasks: ../../k3s_server/tasks/k3s-config.yaml
+  when:
+    - not (k3s_apiserver_oidc_wanted | default(false) | bool)
+    - k3s_cilium_enable | default(true) | bool
 
 - name: Fetch kubeconfig to controller secrets/
   ansible.builtin.import_tasks: ../../k3s_server/tasks/kubeconfig.yaml

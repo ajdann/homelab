@@ -1,0 +1,27 @@
+---
+# Default-deny egress; allow ONLY DNS + the kube-apiserver (to read policy objects). No world/cluster.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: security-posture-egress
+  namespace: security-posture
+spec:
+  description: Default-deny ALL ingress + egress; allow ONLY DNS + kube-apiserver egress (collector reads the API).
+  endpointSelector: {}
+  # No ingress rules below => with ingress default-deny this denies ALL ingress (collector is a Job).
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEntities:
+        - kube-apiserver

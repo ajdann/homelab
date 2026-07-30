@@ -1,0 +1,96 @@
+---
+# Grafana Tempo (single-binary) — trace storage/query backend. Receives OTLP traces from Beyla,
+# stores them on a local PVC (homelab scale), and is queried by Grafana via the Tempo datasource.
+# Service graph / RED metrics come from Beyla -> Prometheus, so Tempo's metrics-generator is left
+# off to avoid a Prometheus remote-write receiver dependency.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: tempo
+  namespace: tempo
+spec:
+  interval: 5m
+  install:
+    timeout: 10m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 10m
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: tempo
+      version: '1.24.4'
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+        namespace: tempo
+      interval: 1h
+  values:
+    fullnameOverride: tempo
+    tempo:
+      retention: 48h
+      # Metrics generator: derive a service graph + span (RED) metrics from traces and remote-write them to
+      # Prometheus, powering Grafana's Tempo "Service Graph" node view. Processors enabled via overrides.
+      # (Needs prometheusSpec.enableRemoteWriteReceiver — see infrastructure/prometheus/base/helm-release.yaml.)
+      metricsGenerator:
+        enabled: true
+        remoteWriteUrl: 'http://prometheus-kube-prometheus-prometheus.prometheus.svc.cluster.local:9090/api/v1/write'
+        # service_graphs: draw virtual nodes for uninstrumented peers (from the span peer.service tag set
+        # on the Envoy proxy) so the graph shows homelab.gateway -> each backend host, not just user -> gateway.
+        processor:
+          service_graphs:
+            enable_virtual_node_label: true
+      overrides:
+        defaults:
+          metrics_generator:
+            processors:
+              - service-graphs
+              - span-metrics
+      # Enable OTLP ingest (Envoy Gateway exports OTLP gRPC on 4317).
+      receivers:
+        otlp:
+          protocols:
+            grpc:
+              endpoint: 0.0.0.0:4317
+            http:
+              endpoint: 0.0.0.0:4318
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          cpu: 300m
+          memory: 512Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        privileged: false
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
+    persistence:
+      enabled: true
+      size: 5Gi
+    serviceMonitor:
+      enabled: true
+      additionalLabels:
+        release: prometheus
+  # Phase 1.2 (least privilege): Tempo is single-binary sqlite + OTLP ingest and never calls the K8s API,
+  # so drop the auto-mounted ServiceAccount token — a compromised Tempo holds no bearer token for the API.
+  # The chart exposes no automount toggle, so patch the pod spec via a Flux postRenderer.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: StatefulSet
+              name: tempo
+            patch: |
+              - op: add
+                path: /spec/template/spec/automountServiceAccountToken
+                value: false

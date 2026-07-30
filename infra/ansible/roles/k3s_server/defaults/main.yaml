@@ -12,6 +12,24 @@ k3s_install_script_path: '/tmp/install-k3s.sh'
 k3s_disable_services:
   - traefik
 
+# Cilium replaces Flannel + K3s built-in NetworkPolicy on K3s.
+k3s_cilium_enable: true
+k3s_extra_install_args:
+  - '--flannel-backend=none'
+  - '--disable-network-policy'
+  # Cilium takes over Service load-balancing (kubeProxyReplacement=true), so K3s must not run
+  # kube-proxy. NOTE: this is applied at install time (install.yaml is guarded by `creates:`),
+  # so an already-installed node needs config.yaml + k3s restart or a reinstall to pick it up.
+  - '--disable-kube-proxy'
+k3s_cilium_chart_version: '1.19.5'
+k3s_cilium_helm_wait_timeout: 600s
+
+# CIS hardening: K8s API audit logging (-> /var/log/kubernetes/audit.log, shipped to Loki via promtail)
+# + Secrets encryption at rest. Applied as a config.yaml.d drop-in (see tasks/k3s-config.yaml). On a fresh
+# install secrets-encryption encrypts from the start; on an existing cluster run `k3s secrets-encrypt
+# reencrypt` once to encrypt pre-existing Secrets. Set false to skip.
+k3s_hardening_enable: true
+
 # Cluster configuration
 k3s_cluster_token_length: 16
 
@@ -41,3 +59,5 @@ tailscale_prune_script_tags:
   - tag:k8s
 tailscale_prune_script_stale_minutes: 5
 tailscale_prune_operator_hostname_regex: '^tailscale-operator(-[0-9]+)?$'
+# Cold start: abort if prune script fails (stale MagicDNS breaks OIDC). Set false to log-and-continue.
+tailscale_prune_fail_on_error: true

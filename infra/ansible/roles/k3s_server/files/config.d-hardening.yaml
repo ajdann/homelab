@@ -1,0 +1,17 @@
+# Managed by Ansible role k3s_server. k3s config drop-in (/etc/rancher/k3s/config.yaml.d/) — merged with
+# the rendered config.yaml. `kube-apiserver-arg` is a LIST and APPENDS to the main config's args (so the
+# OIDC args in config.yaml are preserved alongside these). CIS hardening: API audit log + secrets
+# encryption at rest. See docs/research/security-hardening.md.
+kube-apiserver-arg:
+  - "audit-policy-file=/etc/rancher/k3s/audit-policy.yaml"
+  - "audit-log-path=/var/log/kubernetes/audit.log"
+  - "audit-log-maxage=7"
+  - "audit-log-maxbackup=3"
+  - "audit-log-maxsize=50"
+# Encrypt Secrets at rest in the datastore (etcd). After first enable, run `k3s secrets-encrypt reencrypt`
+# to encrypt pre-existing Secrets (the role does this once).
+secrets-encryption: true
+# CIS kubelet: fail-closed instead of silently overwriting kernel sysctls. REQUIRES the matching sysctls
+# (set by the k3s_server host-sysctl task: /etc/sysctl.d/90-kubelet-cis.conf) to be present first, or the
+# kubelet — and thus k3s — will not start. See docs/research/security-hardening.md.
+protect-kernel-defaults: true

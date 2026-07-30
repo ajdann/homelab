@@ -4,3 +4,7 @@ resources:
   - ../base/namespace.yaml
   - ../base/helm-repository.yaml
   - ../base/helm-release.yaml
+  # Network policies (co-located; files live in ../base). Applied by the kyverno-operator
+  # Flux Kustomization alongside the operator.
+  - ../base/kyverno-ingress.yaml
+  - ../base/kyverno-egress.yaml

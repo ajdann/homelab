@@ -7,36 +7,87 @@ remote_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
 vm_user: "{{ 'vagrant' if vagrant_run | default(false) else lookup('file', playbook_dir + '/../../../secrets/vm_user') }}"
 vm_password: "{{ '' if vagrant_run | default(false) else lookup('file', playbook_dir + '/../../../secrets/vm_password') }}"
 vm_ssh_pub_key: "{{ '' if vagrant_run | default(false) else lookup('file', playbook_dir + '/../../../secrets/vm_ssh_pub_key') }}"
+# Primary app/ingress/OIDC domain, served via the Envoy Gateway (custom domain, not the tailnet).
+# Substituted into manifests as ${DOMAIN}. The Tailscale tailnet domain (secrets/.env TAILSCALE_DOMAIN)
+# is exposed separately as ${TS_DOMAIN} for the few tailnet-only bits.
+app_domain: home.lab
 local_env_file_path: '{{ playbook_dir }}/../../../secrets/.env'
 remote_env_file_path: '{{ ansible_user_dir }}/.env'
 kubeconfig_dest_path: '{{ playbook_dir }}/../../../secrets/kubeconfig'
 flux_components_path: '{{ playbook_dir }}/../../../kubernetes/clusters/homelab/flux-system'
 
+# Flux GitRepository (private homelab.git): GITHUB_PERSONAL_ACCESS_TOKEN in secrets/.env (fine-grained PAT, read-only).
+
 # Host Tailscale agent (k8s-server role): join tailnet on the node for MagicDNS / OIDC JWKS.
 tailscale_agent_enable: true
+# Used by tailscale_agent tasks included via import_tasks from k8s_bootstrap (role defaults are not loaded then).
+tailscale_hostname: '{{ inventory_hostname }}'
+tailscale_auth_key_file: "{{ playbook_dir }}/../../../secrets/.tailscale_auth_key_{{ inventory_hostname }}"
+tailscale_api_endpoint: https://api.tailscale.com/api/v2
+tailscale_tags:
+  - tag:k8s-operator
+tailscale_up_options: '--ssh'
+tailscale_prune_stale_hostname: true
+tailscale_prune_stale_hostname_minutes: 5
 
 # Unattended Ubuntu/Debian security updates (unattended_upgrades role).
 # Installs -security packages; leaves /var/run/reboot-required for Kured (auto_reboot: false).
 unattended_upgrades_enable: true
 unattended_upgrades_auto_reboot: false
 
-# --- K3s kube-apiserver OIDC (Headlamp + Pocket ID) — not secrets; edit here or override per inventory ---
-# Headlamp sends the Pocket ID id_token to the API; without these flags you get 401 after OIDC login.
+# --- nftables host-firewall backstop (host_firewall role) ---
+# Always-on, OS-level default-deny on the public NIC that closes :443, the NodePort
+# range (30000-32767), kubelet (10250) and the kube-API (6443) from the internet even
+# if Cilium/CrowdSec are down. Tailnet (tailscale0), loopback and pod/cilium traffic are
+# unaffected. SSH (22) is kept open on the public NIC so Ansible can manage the node.
+host_firewall_enable: true
+# Auto-detected from the default route; override only if that is not the public NIC.
+host_firewall_public_iface: "{{ ansible_default_ipv4.interface }}"
+host_firewall_allow_tcp:
+  - 22
+host_firewall_allow_udp:
+  - 41641
+host_firewall_extra_allow_tcp: []
+host_firewall_extra_allow_udp: []
+
+# --- CrowdSec detection + auto-ban (crowdsec role) ---
+# Security Engine + nftables firewall bouncer on the host. FOSS; dashboards via Grafana
+# (metrics scraped by Prometheus at node:6060). Its bouncer uses its own nftables table
+# (no collision with the host_firewall backstop). Set false to skip on smaller nodes.
+crowdsec_enable: true
+
+# --- nftables exporter (nftables_exporter role) ---
+# Stdlib-only host exporter serving the host_firewall backstop named-counter metrics
+# (packets/bytes per rule, incl. c_dropped = public traffic blocked) to Prometheus on :9630.
+nftables_exporter_enable: true
+
+# --- K3s kube-apiserver OIDC (Headlamp + IdP) — not secrets; edit here or override per inventory ---
+# IdP hostname for MagicDNS issuer and Tailscale proxy heal (dex, pocket-id, authentik, …).
+oidc_idp_host: dex
+# Headlamp sends the IdP id_token to the API; without these flags you get 401 after OIDC login.
 # The apiserver process on THIS node must resolve the issuer host and fetch JWKS (HTTPS). MagicDNS
-# names like pocket-id.<tailnet>.ts.net need Tailscale on the node, split-horizon DNS, or /etc/hosts.
+# names like dex.<tailnet>.ts.net need Tailscale on the node, split-horizon DNS, or /etc/hosts.
 # When headlamp_oidc_k8s_group is non-empty, apiserver uses oidc-groups-claim=groups; the Group name must
-# appear exactly in the id_token "groups" claim (Pocket ID user group + groups scope on the OIDC client).
-# Username claim: use "sub" unless every user has id_token.email_verified=true (otherwise apiserver rejects
-# with oidc: email not verified). ClusterRoleBindings for OIDC live in Git (headlamp base); patch subjects
-# in overlays/dev if headlamp_oidc_k8s_group or User bindings differ from the committed defaults.
+# appear exactly in the id_token "groups" claim (Dex staticPasswords groups + groups scope on the client).
+# Username claim: Dex id_token includes email_verified=true for staticPasswords users.
+# Apiserver maps claim -> User without a visible prefix in k3s v1.35 (oidc-username-prefix is kept for compatibility).
+# ClusterRoleBindings must use the exact username (admin@homelab.local), not Dex userID or encoded sub.
 k3s_apiserver_oidc_enable: true
-k3s_apiserver_oidc_username_claim: sub
+# Dex is served behind the Envoy Gateway (dex.${app_domain}), not a Tailscale ingress, so the stale-proxy
+# heal task is disabled. Set true only if you expose the IdP as a Tailscale ingress again.
+k3s_apiserver_oidc_via_tailscale_ingress: false
+k3s_apiserver_oidc_username_claim: email
 # Set true only if you intentionally configure OIDC before DNS (bootstrap will skip discovery check).
 k3s_apiserver_oidc_skip_reachability_check: false
 k3s_apiserver_oidc_discovery_retries: 30
 k3s_apiserver_oidc_discovery_delay: 15
-# Empty = derive https://pocket-id.<TAILSCALE_DOMAIN> from secrets/.env at bootstrap.
+# Empty = derive https://<oidc_idp_host>.<app_domain> (e.g. https://dex.home.lab), served by Envoy Gateway.
 k3s_apiserver_oidc_issuer_url: ''
+# Dex is served over the local home.lab CA via the gateway. The apiserver needs this CA (extracted from
+# the cert-manager secret at bootstrap) to fetch JWKS, and dex.<app_domain> must resolve on the node.
+k3s_apiserver_oidc_ca_file: /var/lib/rancher/k3s/server/tls/home-lab-ca.crt
+k3s_apiserver_oidc_ca_secret: home-lab-ca
+k3s_apiserver_oidc_ca_secret_namespace: cert-manager
 k3s_apiserver_oidc_client_id: headlampHomelabK8s
 # Kubernetes RBAC Group subject (not the built-in ClusterRole "admin"); default requested name:
 headlamp_oidc_k8s_group: admin

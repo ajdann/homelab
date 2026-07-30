@@ -1,0 +1,40 @@
+---
+# Detect host tailscaled state that requires re-registration (logged out, pruned from tailnet, etc.).
+# Sets fact: tailscale_host_needs_auth (bool). Uses register: tailscale_registration_probe.
+
+- name: Check host Tailscale JSON status
+  ansible.builtin.command: tailscale status --json
+  register: tailscale_registration_probe
+  changed_when: false
+  failed_when: false
+
+- name: Check tailscaled logs for pruned-node errors (404 node not found)
+  ansible.builtin.shell: journalctl -u tailscaled -n 50 --no-pager 2>/dev/null | grep -qi 'node not found'
+  register: tailscale_journal_pruned_probe
+  changed_when: false
+  failed_when: false
+
+- name: Decide whether host Tailscale needs (re)authentication
+  ansible.builtin.set_fact:
+    tailscale_host_needs_auth: >-
+      {{
+        tailscale_registration_probe.rc != 0
+        or tailscale_registration_probe.stdout | length == 0
+        or (tailscale_registration_probe.stdout | from_json).BackendState | default('') != 'Running'
+        or ((tailscale_registration_probe.stdout | from_json).Self.AuthURL | default('') | length) > 0
+        or (
+          (tailscale_registration_probe.stdout | from_json).Self.ID | default('') | length == 0
+          and (tailscale_registration_probe.stdout | from_json).Self.TailscaleIPs | default([]) | length == 0
+        )
+        or (
+          (tailscale_registration_probe.stdout | from_json).Self.ID | default('') | length > 0
+          and not ((tailscale_registration_probe.stdout | from_json).Self.Online | default(false))
+          and not ((tailscale_registration_probe.stdout | from_json).Self.InNetworkMap | default(false))
+          and not ((tailscale_registration_probe.stdout | from_json).Self.InEngine | default(true))
+          and not ((tailscale_registration_probe.stdout | from_json).Self.InMagicSock | default(true))
+        )
+        or (
+          (tailscale_journal_pruned_probe.rc | default(1) == 0)
+          and not ((tailscale_registration_probe.stdout | from_json).Self.Online | default(false))
+        )
+      }}

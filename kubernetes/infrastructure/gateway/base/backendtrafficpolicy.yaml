@@ -1,0 +1,23 @@
+---
+# Phase 2 edge hardening: local (per-Envoy, no Redis) rate limiting on the whole homelab Gateway as a
+# flood / brute-force / DoS backstop. Attaches to the Gateway so it covers every HTTPRoute. The limit is
+# intentionally generous (200 req/s aggregate) — well above normal dashboard/API usage on a tailnet-only
+# homelab, so it never 429s legitimate traffic but caps a runaway client/attack. Tighten (or switch to
+# per-client `clientSelectors`) when services are exposed publicly. See docs/research/security-hardening.md §3.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: homelab-ratelimit
+  namespace: gateway
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: homelab
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - limit:
+            requests: 200
+            unit: Second

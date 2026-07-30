@@ -5,8 +5,18 @@ resources:
 - namespace.yaml
 - helm-repository.yaml
 - helm-release.yaml
-- ingress.yaml
+# Network policies (co-located with the component; namespace = monitoring).
+- monitoring-ingress.yaml
+- monitoring-egress.yaml
+# RETIRED: Grafana is served via Envoy Gateway (grafana.${DOMAIN}) behind the node. Tailscale operator
+# ingress disabled (Tailscale is now only the kube-API proxy). Reversible: uncomment.
+# - ingress.yaml
 configMapGenerator:
+  - name: loki-stack-grafana-overview-dashboard
+    files:
+      - homelab-overview.json=dashboards/homelab-overview.json
+    options:
+      disableNameSuffixHash: true
   - name: loki-stack-grafana-homelab-dashboard
     files:
       - homelab-k8s-global.json=dashboards/k8s-views-global.json
@@ -14,13 +24,41 @@ configMapGenerator:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-homelab-security-dashboard
     files:
+      # Living Canvas flow map (edge->pod pipeline, colored by health). Phase A; see security-observability.md.
+      - security-flow-map.json=dashboards/security-flow-map.json
+      # Unified single-pane cockpit (all layers along the request path). See docs/security-architecture.md.
+      - security-cockpit.json=dashboards/security-cockpit.json
+      # Attacker-focused: banned IPs, top source IPs, 4xx probing, scan pressure + world map (geoip-ready).
+      - threats-origins.json=dashboards/threats-origins.json
+      # "Rules in place": actual enforced NetworkPolicy/HostFW/PSA/nftables rules to verify minimal ingress/egress.
+      - security-posture.json=dashboards/security-posture.json
       - homelab-falco.json=dashboards/falco-loki.json
-      - homelab-kubescape.json=dashboards/kubescape-prometheus.json
       - homelab-trivy-operator.json=dashboards/trivy-operator.json
+      - homelab-crowdsec.json=dashboards/crowdsec.json
+      - homelab-envoy-access.json=dashboards/envoy-access-logs.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-node-exporter-dashboard
     files:
       - homelab-node-exporter-full.json=dashboards/node-exporter-full.json
+    options:
+      disableNameSuffixHash: true
+  - name: loki-stack-grafana-cilium-dashboard
+    files:
+      - cilium-agent.json=dashboards/cilium-agent.json
+      - hubble.json=dashboards/hubble.json
+      - nftables.json=dashboards/nftables.json
+    options:
+      disableNameSuffixHash: true
+  - name: loki-stack-grafana-blackbox-dashboard
+    files:
+      - blackbox-exporter.json=dashboards/blackbox-exporter.json
+    options:
+      disableNameSuffixHash: true
+  - name: loki-stack-grafana-sre-dashboard
+    files:
+      - pod-health.json=dashboards/pod-health.json
+      - resource-saturation.json=dashboards/resource-saturation.json
+      - envoy-gateway-ingress.json=dashboards/envoy-gateway-ingress.json
     options:
       disableNameSuffixHash: true

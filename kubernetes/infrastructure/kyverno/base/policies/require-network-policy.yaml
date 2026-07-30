@@ -1,4 +1,6 @@
 ---
+# AUDIT ONLY (non-blocking): flags namespaces that have neither a NetworkPolicy nor a
+# CiliumNetworkPolicy. Review findings in Policy Reporter. Never denies admission.
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
@@ -9,20 +11,42 @@ metadata:
     policies.kyverno.io/severity: medium
     policies.kyverno.io/subject: Namespace
     policies.kyverno.io/description: >-
-      This policy ensures that namespaces have network policies defined to control network traffic and improve security.
+      Audit namespaces that lack any NetworkPolicy or CiliumNetworkPolicy so network segmentation
+      gaps are visible in Policy Reporter. Non-blocking (Audit).
 spec:
-  validationFailureAction: audit
+  validationFailureAction: Audit
   background: true
   rules:
-    - name: check-network-policy
+    - name: check-network-policy-exists
       match:
         any:
           - resources:
               kinds:
                 - Namespace
+      exclude:
+        any:
+          - resources:
+              names:
+                - kube-node-lease
+                - kube-public
+      context:
+        - name: netpolCount
+          apiCall:
+            urlPath: "/apis/networking.k8s.io/v1/namespaces/{{ request.object.metadata.name }}/networkpolicies"
+            jmesPath: "items | length(@)"
+        - name: ciliumNetpolCount
+          apiCall:
+            urlPath: "/apis/cilium.io/v2/namespaces/{{ request.object.metadata.name }}/ciliumnetworkpolicies"
+            jmesPath: "items | length(@)"
       validate:
-        message: 'Network policies should be defined for this namespace'
-        pattern:
-          metadata:
-            labels:
-              network-policy: '?*'
+        message: >-
+          Namespace '{{ request.object.metadata.name }}' has no NetworkPolicy or CiliumNetworkPolicy.
+        deny:
+          conditions:
+            all:
+              - key: "{{ netpolCount }}"
+                operator: Equals
+                value: 0
+              - key: "{{ ciliumNetpolCount }}"
+                operator: Equals
+                value: 0

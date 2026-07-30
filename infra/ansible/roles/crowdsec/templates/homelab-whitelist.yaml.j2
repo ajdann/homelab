@@ -1,0 +1,8 @@
+name: homelab/trusted-ranges
+description: "Whitelist homelab private + Tailscale ranges so CrowdSec never bans ourselves"
+whitelist:
+  reason: "homelab trusted ranges (RFC1918 + Tailscale CGNAT)"
+  cidr:
+{% for c in crowdsec_whitelist_cidrs %}
+    - "{{ c }}"
+{% endfor %}

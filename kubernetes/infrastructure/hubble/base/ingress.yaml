@@ -1,0 +1,35 @@
+---
+# Hubble UI (Cilium network observability). The Deployment/Service are created by the Cilium
+# HelmRelease in kube-system; this Ingress is reconciled by the homelab Kustomization so ${DOMAIN}
+# is substituted and it survives VM recreate (same pattern as Grafana/Headlamp).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: hubble-ui
+  namespace: kube-system
+  annotations:
+    tailscale.com/proxy-class: homelab
+    tailscale.com/tags: tag:k8s-operator
+    gethomepage.dev/enabled: 'true'
+    gethomepage.dev/name: 'Hubble'
+    gethomepage.dev/description: 'Cilium network observability'
+    gethomepage.dev/group: 'Monitoring'
+    gethomepage.dev/icon: 'cilium.png'
+    gethomepage.dev/href: 'https://hubble.${DOMAIN}'
+    gethomepage.dev/pod-selector: 'k8s-app=hubble-ui'
+spec:
+  ingressClassName: tailscale
+  rules:
+    - host: hubble
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hubble-ui
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - hubble

@@ -1,0 +1,49 @@
+name: Claude
+
+# AI build assistant (Phase 0 MVP — see docs/research/agentic-workflow-findings.md).
+#
+# Workflow: discuss in Cursor/Claude -> open a GitHub issue with the plan ->
+# comment "@claude implement this" -> Claude opens a PR -> the existing 6 CI
+# workflows run as a signal (+ optional "@claude review") -> merge to dev
+# (click-merge or branch auto-merge; no pre-deploy gate by design) -> Flux
+# deploys on dev. Periodically PR dev -> main (default/stable, not deployed).
+#
+# Branching model: Flux permanently tracks dev (deploy-on-push); PRs go to
+# main. The action is PR-based (it cannot merge itself) — to approximate
+# "AI pushes to dev", click-merge its PR or enable branch auto-merge on dev.
+# Requires repo secret ANTHROPIC_API_KEY and the Claude GitHub App installed.
+# NOTE: issue/issue_comment events use the workflow file from the repo's
+# DEFAULT branch (main), so this file MUST exist on main to react to
+# "@claude" mentions on issues.
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [assigned]
+
+jobs:
+  claude:
+    # React only to explicit "@claude" mentions, or issues assigned to Claude.
+    if: >-
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'issues' && github.event.action == 'assigned')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # create feature branch + commits
+      pull-requests: write   # open PRs, comment
+      issues: write          # respond on issues
+      id-token: write        # OIDC (auth); no merge permission granted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}

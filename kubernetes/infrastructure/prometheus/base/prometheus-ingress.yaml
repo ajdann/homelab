@@ -1,0 +1,34 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: prometheus-ingress
+  namespace: prometheus
+spec:
+  description: Default-deny ingress; allow control-plane, Envoy Gateway (Alertmanager UI), intra-ns, Grafana (monitoring) queries, and Tempo remote-write (service-graph metrics).
+  endpointSelector: {}
+  ingress:
+    # Envoy Gateway proxy pods front the Alertmanager UI (/alertmanager) behind node tailscale serve.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+    - fromEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+    # Intra-namespace (Prometheus self-scrape + operator/alertmanager). Was `- {}` (all pods); scoped
+    # since the audit showed only host/envoy/intra-ns/monitoring as ingress sources.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: prometheus
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+    # Tempo metrics-generator remote-writes service-graph + span RED metrics to Prometheus (:9090).
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: tempo
+      toPorts:
+        - ports:
+            - port: "9090"
+              protocol: TCP

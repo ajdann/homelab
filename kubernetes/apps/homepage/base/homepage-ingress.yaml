@@ -1,0 +1,30 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: homepage-ingress
+  namespace: homepage
+spec:
+  description: Default-deny ingress; allow control-plane, Envoy Gateway, intra-ns, Prometheus scraping, and blackbox probes.
+  endpointSelector: {}
+  ingress:
+    # Envoy Gateway proxy pods front Homepage (root path) behind the node kernel tailscale serve.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+    - fromEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+    # Intra-namespace. Was `- {}` (all pods); scoped since the audit showed only host/envoy (and
+    # prometheus scraping) as ingress sources.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: homepage
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: prometheus
+    # blackbox-exporter probes Homepage (homepage:80) for end-to-end latency monitoring.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: blackbox-exporter

@@ -1,0 +1,83 @@
+---
+# In-cluster resolution of *.{{ app_domain }} (home.lab) -> Envoy Gateway proxy Service, so backend OIDC
+# clients (Headlamp, Grafana, Policy Reporter) can reach https://dex.{{ app_domain }} (served by the
+# gateway with the local CA) for discovery/token exchange. The browser resolves *.home.lab via the user's
+# hosts file; pods have no such entry, so CoreDNS must answer. Mirrors coredns-tailscale-magicdns.
+- name: Find Envoy Gateway proxy Service (for home.lab in-cluster rewrite)
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: v1
+    kind: Service
+    namespace: envoy-gateway-system
+    label_selectors:
+      - gateway.envoyproxy.io/owning-gateway-name=homelab
+      - gateway.envoyproxy.io/owning-gateway-namespace=gateway
+  register: eg_proxy_svc_dns
+  until: (eg_proxy_svc_dns.resources | default([]) | length) > 0
+  retries: 30
+  delay: 10
+  failed_when: false
+  changed_when: false
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Warn when Envoy Gateway Service not found (home.lab in-cluster DNS not configured)
+  ansible.builtin.debug:
+    msg: >
+      Envoy Gateway proxy Service not found; in-cluster {{ app_domain }} resolution is not configured.
+      Backend OIDC discovery to https://dex.{{ app_domain }} will fail until CoreDNS can resolve it.
+  when: (eg_proxy_svc_dns.resources | default([]) | length) == 0
+
+- name: Configure in-cluster home.lab CoreDNS rewrite -> Envoy Gateway
+  when: (eg_proxy_svc_dns.resources | default([]) | length) > 0
+  block:
+    - name: Set Envoy Gateway service FQDN
+      ansible.builtin.set_fact:
+        eg_svc_fqdn: '{{ eg_proxy_svc_dns.resources[0].metadata.name }}.envoy-gateway-system.svc.cluster.local'
+
+    - name: Read existing kube-system/coredns-custom
+      kubernetes.core.k8s_info:
+        kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+        api_version: v1
+        kind: ConfigMap
+        name: coredns-custom
+        namespace: kube-system
+      register: ccm_existing_hl
+      failed_when: false
+      vars:
+        ansible_python_interpreter: /opt/pyenv/bin/python3
+      become: true
+
+    # YAML block scalar keeps the regex backslashes literal (no escaping needed). CoreDNS restores the
+    # original queried name in the answer, so clients see dex.home.lab -> the gateway ClusterIP.
+    - name: Build home.lab rewrite override
+      ansible.builtin.set_fact:
+        home_lab_override: |-
+          rewrite name regex (.*)\.{{ app_domain }} {{ eg_svc_fqdn }}
+
+    - name: Merge home.lab override into coredns-custom data
+      ansible.builtin.set_fact:
+        coredns_custom_data_hl: "{{ (ccm_existing_hl.resources[0].data if (ccm_existing_hl.resources | length > 0) else {}) | combine({'home-lab.override': home_lab_override}) }}"
+
+    - name: Apply kube-system/coredns-custom with home.lab rewrite
+      kubernetes.core.k8s:
+        kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+        state: present
+        definition:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: coredns-custom
+            namespace: kube-system
+          data: '{{ coredns_custom_data_hl }}'
+      vars:
+        ansible_python_interpreter: /opt/pyenv/bin/python3
+      become: true
+
+    - name: Restart CoreDNS to load home.lab rewrite
+      environment:
+        KUBECONFIG: '{{ bootstrap_kubeconfig_path }}'
+      ansible.builtin.command:
+        argv: [kubectl, rollout, restart, deployment/coredns, -n, kube-system]
+      changed_when: true

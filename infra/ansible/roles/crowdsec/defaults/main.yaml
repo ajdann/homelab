@@ -1,0 +1,29 @@
+---
+# CrowdSec Security Engine + nftables firewall bouncer (host install). FOSS; dashboards via
+# the existing Grafana (no paid Console needed). See docs/security.md#host-firewall-layered.
+crowdsec_enable: true
+
+# packagecloud repo bootstrap (adds /etc/apt/sources.list.d/crowdsec_crowdsec.list).
+crowdsec_install_script_url: https://install.crowdsec.net
+
+# Collections define the parsers/scenarios. linux+sshd cover the host; iptables parses
+# firewall logs. Add crowdsecurity/base-http-scenarios etc. if you later ship web logs.
+crowdsec_collections:
+  - crowdsecurity/linux
+  - crowdsecurity/sshd
+  - crowdsecurity/iptables
+
+# Prometheus metrics endpoint. Bound to 0.0.0.0 so the in-cluster Prometheus can scrape it via
+# the node IP; the nftables backstop blocks :6060 from the public internet.
+crowdsec_prometheus_listen_addr: 0.0.0.0
+crowdsec_prometheus_listen_port: 6060
+
+# Never ban our own trusted ranges (RFC1918 + Tailscale CGNAT 100.64.0.0/10).
+crowdsec_whitelist_cidrs:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 100.64.0.0/10
+
+# Optional CrowdSec Console (SaaS) enrollment key. Leave empty for pure-FOSS + Grafana.
+crowdsec_console_enroll_key: ''

@@ -1,0 +1,29 @@
+---
+# Contabo VPS (single master, public IP).
+# Deploy: make remote-cluster INVENTORY=contabo
+all:
+  hosts:
+    localhost:
+      ansible_connection: local
+
+    k3s-master-1:
+      ansible_host: 13.140.185.246
+      ansible_user: root
+      ansible_ssh_private_key_file: '{{ playbook_dir }}/../../../secrets/vm_ssh_private_key'
+      kubernetes_vip: 13.140.185.246
+      kubernetes_tls_sans:
+        - localhost
+        - 127.0.0.1
+        - 13.140.185.246
+
+  children:
+    k3s_masters:
+      hosts:
+        k3s-master-1:
+        # k3s-master-2:
+        # k3s-master-3:
+
+    haproxy_nodes:
+      hosts:
+        haproxy-1:
+        haproxy-2:

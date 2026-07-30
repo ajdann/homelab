@@ -54,6 +54,15 @@ spec:
           retention_period: 72h
         limits_config:
           retention_period: 72h
+          # Single-binary, low-volume Loki: stop splitting each query into many subqueries.
+          # A Grafana dashboard opening many panels at once otherwise overruns the frontend
+          # queue -> "too many outstanding requests" errors on the panels.
+          split_queries_by_interval: 0
+          max_query_parallelism: 8
+        frontend:
+          max_outstanding_per_tenant: 4096
+        querier:
+          max_concurrent: 8
 
       # Security context
       podSecurityContext:
@@ -90,6 +99,42 @@ spec:
     promtail:
       enabled: true
 
+      # Extra host-log scrapes -> Loki. IMPORTANT: the loki-stack promtail only hostPath-mounts /var/log/pods
+      # (+ docker containers) by default, NOT all of /var/log — so we mount host /var/log at /var/log/host
+      # (extraVolumes below) and read the audit + CrowdSec files from there. Phase 3:
+      #   - kubernetes-audit: k3s API audit log (CIS). Query: {job="kubernetes-audit"} | json
+      #   - crowdsec / crowdsec-firewall-bouncer: host IDS/IPS decisions (who/where/why banned).
+      config:
+        snippets:
+          extraScrapeConfigs: |
+            - job_name: kubernetes-audit
+              static_configs:
+                - targets: [localhost]
+                  labels:
+                    job: kubernetes-audit
+                    __path__: /var/log/host/kubernetes/audit.log
+            - job_name: crowdsec
+              static_configs:
+                - targets: [localhost]
+                  labels:
+                    job: crowdsec
+                    __path__: /var/log/host/crowdsec.log
+            - job_name: crowdsec-firewall-bouncer
+              static_configs:
+                - targets: [localhost]
+                  labels:
+                    job: crowdsec-firewall-bouncer
+                    __path__: /var/log/host/crowdsec-firewall-bouncer.log
+      # Mount host /var/log (read-only) so promtail can read the audit + CrowdSec logs referenced above.
+      extraVolumes:
+        - name: varloghost
+          hostPath:
+            path: /var/log
+      extraVolumeMounts:
+        - name: varloghost
+          mountPath: /var/log/host
+          readOnly: true
+
       # Security context
       podSecurityContext:
         runAsNonRoot: false # Promtail needs to read host logs
@@ -106,10 +151,10 @@ spec:
           - ALL
         readOnlyRootFilesystem: true
 
-      # Resource limits (homelab low-resource)
+      # Resource limits (homelab low-resource). CPU 100m -> 200m: promtail was ~43% throttled.
       resources:
         limits:
-          cpu: 100m
+          cpu: 200m
           memory: 128Mi
         requests:
           cpu: 25m
@@ -119,6 +164,8 @@ spec:
     grafana:
       enabled: true
       replicas: 1
+      podAnnotations:
+        reloader.stakater.com/auto: "true"
 
       # Pin Grafana to latest version
       image:
@@ -143,10 +190,11 @@ spec:
           - ALL
         readOnlyRootFilesystem: false # Grafana needs write access for plugins
 
-      # Resource limits (homelab low-resource)
+      # Resource limits (homelab low-resource). CPU 300m -> 500m: Grafana is user-facing and
+      # was ~14% throttled; extra headroom cuts dashboard/page-load latency under contention.
       resources:
         limits:
-          cpu: 300m
+          cpu: 500m
           memory: 384Mi
         requests:
           cpu: 50m
@@ -208,6 +256,34 @@ spec:
               access: proxy
               isDefault: false
               url: http://loki-stack:3100
+            # Alertmanager datasource: surfaces active Prometheus alerts in Grafana's Alerting UI
+            # (Alerting -> Active notifications), so crashloops/throttling/OOM are visible in Grafana.
+            - name: Alertmanager
+              uid: alertmanager
+              type: alertmanager
+              access: proxy
+              isDefault: false
+              url: http://prometheus-kube-prometheus-alertmanager.prometheus.svc.cluster.local:9093
+              jsonData:
+                implementation: prometheus
+                handleGrafanaManagedAlerts: false
+            # Tempo: ingress request traces from Envoy Gateway (OTel). nodeGraph + serviceMap enable the
+            # Grafana "Service Graph" node view (fed by Tempo metrics-generator -> Prometheus). Trace-to-logs -> Loki.
+            - name: Tempo
+              uid: tempo
+              type: tempo
+              access: proxy
+              isDefault: false
+              url: http://tempo.tempo.svc.cluster.local:3200
+              jsonData:
+                tracesToLogsV2:
+                  datasourceUid: loki
+                  filterByTraceID: false
+                  filterBySpanID: false
+                nodeGraph:
+                  enabled: true
+                serviceMap:
+                  datasourceUid: prometheus
 
       # File provider for Helm-downloaded dashboards (init writes to this path on PVC).
       dashboardProviders:
@@ -222,12 +298,21 @@ spec:
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/default
+            # Landing page: single-screen "is anything on fire / host / k8s / user-facing" overview.
+            - name: homelab-overview
+              orgId: 1
+              folder: Monitoring
+              type: file
+              disableDeletion: false
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab-overview
             # Separate provider avoids duplicate dashboards-default volume with gnetId downloads.
             - name: homelab
               orgId: 1
               folder: Monitoring
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab
@@ -235,7 +320,7 @@ spec:
               orgId: 1
               folder: Security
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-security
@@ -243,17 +328,45 @@ spec:
               orgId: 1
               folder: Monitoring
               type: file
-              disableDeletion: true
+              disableDeletion: false
               allowUiUpdates: false
               options:
                 path: /var/lib/grafana/dashboards/homelab-node
+            - name: homelab-network
+              orgId: 1
+              folder: Network
+              type: file
+              disableDeletion: false
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab-network
+            - name: homelab-blackbox
+              orgId: 1
+              folder: Monitoring
+              type: file
+              disableDeletion: false
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab-blackbox
+            - name: homelab-sre
+              orgId: 1
+              folder: Monitoring
+              type: file
+              disableDeletion: false
+              allowUiUpdates: false
+              options:
+                path: /var/lib/grafana/dashboards/homelab-sre
 
       # Patched dashboards via ConfigMap (homelab provider). gnetId download sed breaks
       # modern dashboards that use datasource uid objects (e.g. ${ds_prometheus}).
       dashboardsConfigMaps:
+        homelab-overview: loki-stack-grafana-overview-dashboard
         homelab: loki-stack-grafana-homelab-dashboard
         homelab-security: loki-stack-grafana-homelab-security-dashboard
         homelab-node: loki-stack-grafana-node-exporter-dashboard
+        homelab-network: loki-stack-grafana-cilium-dashboard
+        homelab-blackbox: loki-stack-grafana-blackbox-dashboard
+        homelab-sre: loki-stack-grafana-sre-dashboard
       dashboards:
         default:
           loki-stack:
@@ -267,10 +380,17 @@ spec:
 
       # Grafana.ini configuration
       grafana.ini:
+        # Served at grafana.${DOMAIN} (root) via Envoy Gateway subdomain routing.
         server:
           root_url: 'https://grafana.${DOMAIN}/'
           domain: 'grafana.${DOMAIN}'
           serve_from_sub_path: false
+        # Landing page = provisioned "Homelab Overview" dashboard. Use the file path (not uid):
+        # default_home_dashboard_uid needs a DB lookup at startup, which races dashboard provisioning
+        # (Grafana reads config before the file provider imports the dashboard) and silently falls back
+        # to the welcome page. The path is resolved at request time, so it is provisioning-order safe.
+        dashboards:
+          default_home_dashboard_path: /var/lib/grafana/dashboards/homelab-overview/homelab-overview.json
         security:
           admin_user: admin
           admin_password: admin
@@ -294,22 +414,20 @@ spec:
           enabled: false
         auth.generic_oauth:
           enabled: true
-          name: Pocket ID
+          name: Dex
           allow_sign_up: true
           auto_login: true
           client_id: grafanaHomelabK8s
-          # Dev-only; rotate after creating the Pocket ID OIDC client (see kubernetes/apps/pocket-id/README.md).
-          client_secret: gW9xK2mL7vQ4nR8tY1pZ5cH3fJ6sD0bN4eA8iU1oX7qM2vW9yR5tH0jL6kP8
-          scopes: openid email profile offline_access
+          # client_secret from Secret grafana-oidc (overlay) via GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+          scopes: openid email profile groups offline_access
           empty_scopes: false
           use_pkce: true
           use_refresh_token: true
-          # Browser uses MagicDNS for authorize; token + userinfo run inside the pod (in-cluster Service, port 1411).
-          auth_url: https://pocket-id.${DOMAIN}/authorize
-          token_url: http://pocket-id.pocket-id.svc.cluster.local:1411/api/oidc/token
-          api_url: http://pocket-id.pocket-id.svc.cluster.local:1411/api/oidc/userinfo
+          # Browser uses MagicDNS; token + userinfo run inside the pod (ClusterIP, HTTP).
+          auth_url: https://dex.${DOMAIN}/auth
+          token_url: http://dex.dex.svc.cluster.local:5556/token
+          api_url: http://dex.dex.svc.cluster.local:5556/userinfo
           email_attribute_path: email
-          # Pocket ID admin username is "admin", which collides with Grafana's built-in admin account.
           login_attribute_path: email
           name_attribute_path: name
           role_attribute_path: "contains(groups[*], 'admin') && 'Admin' || 'Viewer'"
@@ -320,6 +438,11 @@ spec:
         log:
           mode: console
           level: info
+      envValueFrom:
+        GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+          secretKeyRef:
+            name: grafana-oidc
+            key: client_secret
 
       # Dashboard sidecar must stay off when using Helm `dashboards` (gnetId).
       # If enabled, it replaces dashboard providers and only watches /tmp/dashboards,

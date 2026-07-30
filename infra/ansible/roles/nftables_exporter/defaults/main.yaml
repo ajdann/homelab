@@ -1,0 +1,14 @@
+---
+# Minimal stdlib-only Python exporter that serves Prometheus metrics from the host's
+# nftables named counters (`nft -j list ruleset`). Pairs with the host_firewall backstop
+# counters. Scraped in-cluster by Prometheus (node SD -> node:port). See docs/research/
+# security-observability.md.
+nftables_exporter_enable: true
+
+# Bind on all interfaces so the in-cluster Prometheus can scrape via the node IP.
+# The nftables backstop blocks this port from the public internet.
+nftables_exporter_listen_addr: "0.0.0.0"
+nftables_exporter_port: 9630
+
+nftables_exporter_nft_bin: /usr/sbin/nft
+nftables_exporter_install_dir: /opt/nftables_exporter

@@ -1,0 +1,7 @@
+---
+# Reload only via /etc/nftables.conf (no flush ruleset), so the backstop table is
+# replaced without touching Cilium/CrowdSec tables.
+- name: Reload nftables
+  ansible.builtin.command:
+    cmd: nft -f /etc/nftables.conf
+  changed_when: true

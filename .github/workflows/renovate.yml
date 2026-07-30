@@ -1,0 +1,45 @@
+name: Renovate
+
+# Self-hosted Renovate runner. Alternative to the Mend Renovate GitHub App (either works; you only
+# need one). Config lives in renovate.json5; PRs are opened against `dev`.
+#
+# Requirements to activate:
+#   1. This workflow + renovate.json5 must be on the DEFAULT branch (`main`) — GitHub only runs
+#      scheduled workflows from the default branch, and Renovate reads its repo config from there.
+#   2. Add a repo secret RENOVATE_TOKEN: a GitHub PAT (classic: `repo` scope, or fine-grained with
+#      Contents + Pull requests read/write) so Renovate can push branches and open PRs.
+# Prefer the Mend Renovate App instead if you'd rather not manage a token.
+
+on:
+  schedule:
+    - cron: "0 3 * * 1" # Mondays 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      logLevel:
+        description: Renovate log level
+        default: info
+        type: choice
+        options: [debug, info, warn]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: renovate
+  cancel-in-progress: false
+
+jobs:
+  renovate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Self-hosted Renovate
+        uses: renovatebot/github-action@v46.1.17
+        with:
+          token: ${{ secrets.RENOVATE_TOKEN }}
+        env:
+          RENOVATE_REPOSITORIES: ajdann/homelab
+          RENOVATE_PLATFORM: github
+          LOG_LEVEL: ${{ inputs.logLevel || 'info' }}

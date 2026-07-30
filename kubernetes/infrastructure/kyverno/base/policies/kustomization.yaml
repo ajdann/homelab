@@ -6,6 +6,8 @@ resources:
   - require-labels.yaml
   - require-resource-limits.yaml
   - prevent-latest-tag.yaml
+  # Supply chain (audit only)
+  - restrict-image-registries.yaml
   # Security (audit only)
   - require-security-context.yaml
   - prevent-privileged-containers.yaml
@@ -15,10 +17,11 @@ resources:
   - verify-flux-git-repositories.yaml
   - verify-flux-images.yaml
   - exceptions
+  # Network segmentation audit (non-blocking): flags namespaces without a (Cilium)NetworkPolicy.
+  - require-network-policy.yaml
+  - kyverno-netpol-rbac.yaml
   # Disabled — mutates workloads (not audit-only)
   # - auto-add-security-context.yaml
-  # Disabled — checks a namespace label, not a NetworkPolicy resource
-  # - require-network-policy.yaml
   # Disabled — sample policies with hardcoded nginx/redis exemptions
   # - podsecurity-subrule-restricted-capabilities.yaml
   # - podsecurity-subrule-restricted-seccomp.yaml

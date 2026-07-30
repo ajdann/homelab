@@ -1,0 +1,27 @@
+---
+# Phase 1.3 egress default-deny for cert-manager (controller + webhook + cainjector). It manages
+# Certificates/Secrets through the K8s API and, with the local self-signed CA ClusterIssuer, needs no
+# external ACME. Allow DNS + kube-apiserver + in-cluster only; no world egress. `cluster` covers the
+# webhook/cainjector talking to in-cluster endpoints. See docs/research/security-hardening.md (Phase 1.3).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cert-manager-egress
+  namespace: cert-manager
+spec:
+  description: Default-deny egress; allow DNS + kube-apiserver + in-cluster (local CA, no external ACME). No world.
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEntities:
+        - kube-apiserver
+        - cluster

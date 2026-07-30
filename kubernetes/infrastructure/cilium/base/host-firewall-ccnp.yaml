@@ -1,0 +1,48 @@
+---
+# Cilium Host Firewall policy for the node's host endpoint (requires hostFirewall.enabled=true
+# in the Cilium HelmRelease). Layered with the always-on nftables backstop
+# (infra/ansible/roles/host_firewall) and CrowdSec; see docs/security.md#host-firewall-layered.
+#
+# ENFORCING (ingress) — validated via PolicyAuditMode on 2026-07-12: with default-deny ingress the host
+# endpoint produced ZERO audit/would-deny verdicts under normal operation. Reason: the nftables backstop
+# (infra/ansible/roles/host_firewall) already drops un-allowed public/world traffic at netfilter before it
+# reaches the eBPF host layer, and app ingress via `tailscale serve` is host-local (127.0.0.1 -> hostPort),
+# which bypasses host policy. So the allow-set below (cluster/host/health/remote-node/kube-apiserver + SSH 22
+# + Tailscale 41641) covers everything that actually reaches the host endpoint.
+# egress is intentionally left non-enforcing (host must reach apiserver, DERP relays, registries, DNS).
+# Rollback: set enableDefaultDeny.ingress back to false and push. See docs/research/security-hardening.md.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: host-firewall
+  labels:
+    app.kubernetes.io/name: host-firewall
+spec:
+  description: >-
+    Host endpoint firewall (non-enforcing first). Allows cluster/control-plane traffic plus public
+    SSH (22) and the Tailscale WireGuard underlay (41641). Flip enableDefaultDeny.ingress to true to
+    enforce once Hubble confirms no unexpected host drops.
+  # Empty nodeSelector selects every node's host endpoint (single-node cluster).
+  nodeSelector:
+    matchLabels: {}
+  # Enforcing ingress default-deny (validated via audit — see header). Egress stays open.
+  enableDefaultDeny:
+    ingress: true
+    egress: false
+  ingress:
+    # Cluster-internal + control-plane traffic to the host (kubelet health, apiserver, pods, nodes).
+    - fromEntities:
+        - cluster
+        - health
+        - remote-node
+        - kube-apiserver
+    # SSH for management (Ansible over the public IP). The nftables backstop also allows this.
+    - toPorts:
+        - ports:
+            - port: "22"
+              protocol: TCP
+    # Tailscale WireGuard underlay (direct P2P; DERP still works without it).
+    - toPorts:
+        - ports:
+            - port: "41641"
+              protocol: UDP

@@ -1,0 +1,139 @@
+{
+  "annotations": { "list": [ { "builtIn": 1, "datasource": { "type": "grafana", "uid": "grafana" }, "enable": true, "hide": true, "name": "Annotations & Alerts", "type": "dashboard" } ] },
+  "description": "Living security flow map (Canvas): the edge-to-pod request path as boxes colored by live health with the key number per hop and drill-down links, plus service-to-service flows (inside vs edge). See docs/research/security-observability.md.",
+  "editable": true,
+  "graphTooltip": 0,
+  "links": [
+    { "asDropdown": true, "icon": "external link", "tags": ["security"], "targetBlank": false, "title": "Security dashboards", "type": "dashboards" },
+    { "asDropdown": true, "icon": "external link", "tags": ["network"], "targetBlank": false, "title": "Network dashboards", "type": "dashboards" }
+  ],
+  "liveNow": false,
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["security", "network", "flow-map", "cockpit"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "timezone": "",
+  "title": "Security Flow Map (homelab)",
+  "uid": "homelab-security-flow-map",
+  "version": 1,
+  "panels": [
+    {
+      "datasource": { "type": "datasource", "uid": "-- Mixed --" },
+      "description": "Edge-to-pod request path. Each hop is colored by live health/severity and shows its key number; click a hop to open its detail dashboard.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 0 },
+      "id": 1,
+      "type": "canvas",
+      "fieldConfig": {
+        "defaults": { "color": { "mode": "thresholds" }, "mappings": [], "thresholds": { "mode": "absolute", "steps": [ { "color": "green" } ] } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "nft_up" }, "properties": [ { "id": "mappings", "value": [ { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } } ] }, { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "red" }, { "color": "green", "value": 1 } ] } } ] },
+          { "matcher": { "id": "byName", "options": "cs_up" }, "properties": [ { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "red" }, { "color": "green", "value": 1 } ] } } ] },
+          { "matcher": { "id": "byName", "options": "pod_probe" }, "properties": [ { "id": "unit", "value": "short" }, { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "red" }, { "color": "green", "value": 1 } ] } } ] },
+          { "matcher": { "id": "byName", "options": "nft_drop" }, "properties": [ { "id": "decimals", "value": 2 }, { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "green" }, { "color": "orange", "value": 5 }, { "color": "red", "value": 20 } ] } } ] },
+          { "matcher": { "id": "byName", "options": "cs_buckets" }, "properties": [ { "id": "unit", "value": "short" } ] },
+          { "matcher": { "id": "byName", "options": "envoy_req" }, "properties": [ { "id": "unit", "value": "reqps" } ] },
+          { "matcher": { "id": "byName", "options": "envoy_4xx" }, "properties": [ { "id": "unit", "value": "reqps" }, { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "green" }, { "color": "orange", "value": 0.05 }, { "color": "red", "value": 0.5 } ] } } ] },
+          { "matcher": { "id": "byName", "options": "hubble_drop" }, "properties": [ { "id": "decimals", "value": 2 }, { "id": "thresholds", "value": { "mode": "absolute", "steps": [ { "color": "green" }, { "color": "orange", "value": 1 }, { "color": "red", "value": 10 } ] } } ] }
+        ]
+      },
+      "options": {
+        "inlineEditing": false,
+        "panZoom": true,
+        "showAdvancedTypes": true,
+        "root": {
+          "name": "root",
+          "type": "frame",
+          "background": { "color": { "fixed": "transparent" } },
+          "border": { "color": { "fixed": "dark-green" } },
+          "elements": [
+            { "type": "text", "name": "title", "config": { "align": "left", "valign": "middle", "color": { "fixed": "#d8d9da" }, "size": 14, "text": { "fixed": "Request path (box color = live health/severity; number = key metric; click a hop to drill in)", "mode": "fixed" } }, "background": { "color": { "fixed": "transparent" } }, "placement": { "top": 6, "left": 10, "width": 1180, "height": 22 }, "constraint": { "horizontal": "left", "vertical": "top" } },
+
+            { "type": "text", "name": "label_internet", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#9aa0a6" }, "size": 12, "text": { "fixed": "Internet", "mode": "fixed" } }, "background": { "color": { "fixed": "transparent" } }, "placement": { "top": 42, "left": 10, "width": 150, "height": 18 }, "constraint": { "horizontal": "left", "vertical": "top" } },
+            { "type": "text", "name": "label_nft", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#9aa0a6" }, "size": 12, "text": { "fixed": "nftables (blocked/s)", "mode": "fixed" } }, "background": { "color": { "fixed": "transparent" } }, "placement": { "top": 42, "left": 180, "width": 150, "height": 18 }, "constraint": { "horizontal": "left", "vertical": "top" } },
+            { "type": "text", "name": "label_crowdsec", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#9aa0a6" }, "size": 12, "text": { "fixed": "CrowdSec (buckets)", "mode": "fixed" } }, "background": { "color": { "fixed": "transparent" } }, "placement": { "top": 42, "left": 350, "width": 150, "height": 18 }, "constraint": { "horizontal": "left", "vertical": "top" } },
+            { "type": "text", "name": "label_envoy", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#9aa0a6" }, "size": 12, "text": { "fixed": "Envoy Gateway (req/s, color=4xx)", "mode": "fixed" } }, "background": { "color": { "fixed": "transparent" } }, "placement": { "top": 42, "left": 520, "width": 150, "height": 18 }, "constraint": { "horizontal": "left", "vertical": "top" } },
+            { "type": "text", "name": "label_hostfw", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#9aa0a6" }, "size": 12, "text": { "fixed": "Cilium Host FW", "mode": "fixed" } }, "background": { "color": { "fixed": "transparent" } }, "placement": { "top": 42, "left": 690, "width": 150, "height": 18 }, "constraint": { "horizontal": "left", "vertical": "top" } },
+            { "type": "text", "name": "label_netpol", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#9aa0a6" }, "size": 12, "text": { "fixed": "NetworkPolicy (drops/s)", "mode": "fixed" } }, "background": { "color": { "fixed": "transparent" } }, "placement": { "top": 42, "left": 860, "width": 150, "height": 18 }, "constraint": { "horizontal": "left", "vertical": "top" } },
+            { "type": "text", "name": "label_pod", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#9aa0a6" }, "size": 12, "text": { "fixed": "Service / Pod", "mode": "fixed" } }, "background": { "color": { "fixed": "transparent" } }, "placement": { "top": 42, "left": 1030, "width": 150, "height": 18 }, "constraint": { "horizontal": "left", "vertical": "top" } },
+
+            { "type": "text", "name": "internet", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#ffffff" }, "size": 14, "text": { "fixed": "WORLD", "mode": "fixed" } }, "background": { "color": { "fixed": "semi-dark-blue" } }, "border": { "color": { "fixed": "#000000" }, "width": 1 }, "placement": { "top": 64, "left": 10, "width": 150, "height": 64 }, "constraint": { "horizontal": "left", "vertical": "top" }, "connections": [ { "color": { "fixed": "#8e8e8e" }, "size": { "fixed": 2, "min": 1, "max": 6 }, "path": "straight", "source": { "x": 1, "y": 0 }, "target": { "x": -1, "y": 0 }, "targetName": "nft" } ] },
+
+            { "type": "metric-value", "name": "nft", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#ffffff" }, "size": 22, "text": { "field": "nft_drop", "mode": "field" } }, "background": { "color": { "field": "nft_up" } }, "border": { "color": { "fixed": "#000000" }, "width": 1 }, "placement": { "top": 64, "left": 180, "width": 150, "height": 64 }, "constraint": { "horizontal": "left", "vertical": "top" }, "links": [ { "title": "nftables backstop rules (posture)", "url": "/d/homelab-security-posture?viewPanel=6", "targetBlank": false }, { "title": "nftables metrics detail", "url": "/d/homelab-nftables", "targetBlank": false } ], "oneClickMode": "link", "connections": [ { "color": { "fixed": "#8e8e8e" }, "size": { "fixed": 2, "min": 1, "max": 6 }, "path": "straight", "source": { "x": 1, "y": 0 }, "target": { "x": -1, "y": 0 }, "targetName": "crowdsec" } ] },
+
+            { "type": "metric-value", "name": "crowdsec", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#ffffff" }, "size": 22, "text": { "field": "cs_buckets", "mode": "field" } }, "background": { "color": { "field": "cs_up" } }, "border": { "color": { "fixed": "#000000" }, "width": 1 }, "placement": { "top": 64, "left": 350, "width": 150, "height": 64 }, "constraint": { "horizontal": "left", "vertical": "top" }, "links": [ { "title": "CrowdSec detail", "url": "/d/homelab-crowdsec", "targetBlank": false } ], "oneClickMode": "link", "connections": [ { "color": { "fixed": "#8e8e8e" }, "size": { "fixed": 2, "min": 1, "max": 6 }, "path": "straight", "source": { "x": 1, "y": 0 }, "target": { "x": -1, "y": 0 }, "targetName": "envoy" } ] },
+
+            { "type": "metric-value", "name": "envoy", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#ffffff" }, "size": 22, "text": { "field": "envoy_req", "mode": "field" } }, "background": { "color": { "field": "envoy_4xx" } }, "border": { "color": { "fixed": "#000000" }, "width": 1 }, "placement": { "top": 64, "left": 520, "width": 150, "height": 64 }, "constraint": { "horizontal": "left", "vertical": "top" }, "links": [ { "title": "Envoy access-log detection", "url": "/d/homelab-envoy-access", "targetBlank": false } ], "oneClickMode": "link", "connections": [ { "color": { "fixed": "#8e8e8e" }, "size": { "fixed": 2, "min": 1, "max": 6 }, "path": "straight", "source": { "x": 1, "y": 0 }, "target": { "x": -1, "y": 0 }, "targetName": "hostfw" } ] },
+
+            { "type": "text", "name": "hostfw", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#ffffff" }, "size": 13, "text": { "fixed": "enforcing", "mode": "fixed" } }, "background": { "color": { "fixed": "dark-green" } }, "border": { "color": { "fixed": "#000000" }, "width": 1 }, "placement": { "top": 64, "left": 690, "width": 150, "height": 64 }, "constraint": { "horizontal": "left", "vertical": "top" }, "links": [ { "title": "Host firewall rules (posture)", "url": "/d/homelab-security-posture?viewPanel=2", "targetBlank": false }, { "title": "Hubble (flows / verdicts)", "url": "/d/hubble", "targetBlank": false } ], "oneClickMode": "link", "connections": [ { "color": { "fixed": "#8e8e8e" }, "size": { "fixed": 2, "min": 1, "max": 6 }, "path": "straight", "source": { "x": 1, "y": 0 }, "target": { "x": -1, "y": 0 }, "targetName": "netpol" } ] },
+
+            { "type": "metric-value", "name": "netpol", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#ffffff" }, "size": 22, "text": { "field": "hubble_drop", "mode": "field" } }, "background": { "color": { "field": "hubble_drop" } }, "border": { "color": { "fixed": "#000000" }, "width": 1 }, "placement": { "top": 64, "left": 860, "width": 150, "height": 64 }, "constraint": { "horizontal": "left", "vertical": "top" }, "links": [ { "title": "NetworkPolicy allow-lists (posture)", "url": "/d/homelab-security-posture?viewPanel=2", "targetBlank": false }, { "title": "Hubble (drops / flows)", "url": "/d/hubble", "targetBlank": false } ], "oneClickMode": "link", "connections": [ { "color": { "fixed": "#8e8e8e" }, "size": { "fixed": 2, "min": 1, "max": 6 }, "path": "straight", "source": { "x": 1, "y": 0 }, "target": { "x": -1, "y": 0 }, "targetName": "pod" } ] },
+
+            { "type": "metric-value", "name": "pod", "config": { "align": "center", "valign": "middle", "color": { "fixed": "#ffffff" }, "size": 22, "text": { "field": "pod_probe", "mode": "field" } }, "background": { "color": { "field": "pod_probe" } }, "border": { "color": { "fixed": "#000000" }, "width": 1 }, "placement": { "top": 64, "left": 1030, "width": 150, "height": 64 }, "constraint": { "horizontal": "left", "vertical": "top" }, "links": [ { "title": "Security & Network Cockpit", "url": "/d/homelab-security-cockpit", "targetBlank": false } ], "oneClickMode": "link" }
+          ]
+        }
+      },
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "max(nftables_up)", "instant": true, "legendFormat": "nft_up", "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(nftables_counter_packets_total{name=\"c_dropped\"}[$__rate_interval]))", "instant": true, "legendFormat": "nft_drop", "refId": "B" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "max(up{job=\"crowdsec\"})", "instant": true, "legendFormat": "cs_up", "refId": "C" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(cs_buckets)", "instant": true, "legendFormat": "cs_buckets", "refId": "D" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(envoy_http_downstream_rq_total[$__rate_interval]))", "instant": true, "legendFormat": "envoy_req", "refId": "E" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(envoy_http_downstream_rq_xx{envoy_response_code_class=\"4\"}[$__rate_interval]))", "instant": true, "legendFormat": "envoy_4xx", "refId": "F" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(hubble_drop_total[$__rate_interval]))", "instant": true, "legendFormat": "hubble_drop", "refId": "G" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "count(probe_success{probe_group=\"gateway-public\"} == 1)", "instant": true, "legendFormat": "pod_probe", "refId": "H" }
+      ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "nftables backstop packets/s by rule (c_dropped = blocked public traffic).",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 15, "showPoints": "never", "stacking": { "mode": "none" } }, "unit": "pps" }, "overrides": [ { "matcher": { "id": "byName", "options": "c_dropped" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } } ] } ] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "id": 2,
+      "options": { "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "Edge: nftables backstop packets/s by rule",
+      "type": "timeseries",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum by (name) (rate(nftables_counter_packets_total{table=\"homelab_backstop\"}[$__rate_interval]))", "legendFormat": "{{name}}", "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Cilium/Hubble flows per second by verdict (FORWARDED vs DROPPED) - NetworkPolicy enforcement.",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 15, "showPoints": "never", "stacking": { "mode": "none" } }, "unit": "pps" }, "overrides": [ { "matcher": { "id": "byName", "options": "DROPPED" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "red" } } ] } ] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "id": 3,
+      "options": { "legend": { "displayMode": "table", "placement": "right", "showLegend": true, "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "Network: Hubble flows/s by verdict",
+      "type": "timeseries",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum by (verdict) (rate(hubble_flows_processed_total[$__rate_interval]))", "legendFormat": "{{verdict}}", "refId": "A" } ]
+    },
+
+    { "type": "row", "id": 10, "title": "Service-to-service flows (Cilium/Hubble) - inside cluster vs edge (world/host)", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 16 } },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Top source -> destination flows (flows/s). Values are 'namespace/pod'; an EMPTY source or destination = a non-pod peer (world / host / reserved identity), i.e. traffic crossing the cluster edge. For the live interactive map use Hubble UI (hubble.home.lab).",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "cps" }, "overrides": [ { "matcher": { "id": "byName", "options": "flows/s" }, "properties": [ { "id": "custom.cellOptions", "value": { "type": "gauge", "mode": "gradient" } }, { "id": "unit", "value": "cps" } ] } ] },
+      "gridPos": { "h": 9, "w": 13, "x": 0, "y": 17 },
+      "id": 11,
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "flows/s", "desc": true } ] },
+      "title": "Top service-to-service flows",
+      "type": "table",
+      "targets": [ { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "topk(25, sum by (source, destination) (rate(hubble_flows_processed_total[$__rate_interval])))", "format": "table", "instant": true, "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "flows/s" }, "indexByName": { "source": 0, "destination": 1, "Value": 2 } } } ]
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "description": "Flows/s split by whether both peers are in-cluster pods (intra-cluster) vs at least one peer is external (edge: world / host / reserved).",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "custom": { "drawStyle": "line", "fillOpacity": 20, "showPoints": "never", "stacking": { "mode": "none" } }, "unit": "cps" }, "overrides": [ { "matcher": { "id": "byName", "options": "edge (world/host)" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "orange" } } ] }, { "matcher": { "id": "byName", "options": "intra-cluster" }, "properties": [ { "id": "color", "value": { "mode": "fixed", "fixedColor": "green" } } ] } ] },
+      "gridPos": { "h": 9, "w": 11, "x": 13, "y": 17 },
+      "id": 12,
+      "options": { "legend": { "displayMode": "table", "placement": "bottom", "showLegend": true, "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi", "sort": "desc" } },
+      "title": "Traffic: intra-cluster vs edge (flows/s)",
+      "type": "timeseries",
+      "targets": [
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(hubble_flows_processed_total{source!=\"\",destination!=\"\"}[$__rate_interval]))", "legendFormat": "intra-cluster", "refId": "A" },
+        { "datasource": { "type": "prometheus", "uid": "prometheus" }, "expr": "sum(rate(hubble_flows_processed_total[$__rate_interval])) - sum(rate(hubble_flows_processed_total{source!=\"\",destination!=\"\"}[$__rate_interval]))", "legendFormat": "edge (world/host)", "refId": "B" }
+      ]
+    }
+  ]
+}

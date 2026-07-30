@@ -30,6 +30,16 @@ spec:
       http_output:
         enabled: true
         url: http://falcosidekick.falcosidekick.svc.cluster.local:2801/
+      # Falco 0.41+ bundles the container plugin AND an /etc/falco/config.d/ drop-in that
+      # loads it, while the chart also defines it in falco.yaml -> "found another plugin with
+      # name container" crash. Disable config.d loading so only the chart's falco.yaml defines
+      # it once (it already sets the containerd socket). falcosecurity/charts#888.
+      config_files:
+        - /dummy
+      # config_files points at a nonexistent path, so config-file watching has nothing valid
+      # to inotify-watch ("could not initialize inotify handler"). Not needed under GitOps —
+      # config changes arrive via a pod restart.
+      watch_config_files: false
     resources:
       requests:
         cpu: 50m
@@ -37,21 +47,13 @@ spec:
       limits:
         cpu: 500m
         memory: 384Mi
+    # Default-deny egress (falco-egress CNP) has no internet access, so the falcoctl
+    # artifact downloader (ghcr.io) times out -> Init:CrashLoopBackOff. Disable it and
+    # use the ruleset bundled in the Falco image instead (no rule auto-updates, which
+    # keeps egress locked down). Re-enable + add toFQDNs egress if fresh rules are needed.
     falcoctl:
       artifact:
         install:
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              cpu: 200m
-              memory: 256Mi
+          enabled: false
         follow:
-          resources:
-            requests:
-              cpu: 50m
-              memory: 128Mi
-            limits:
-              cpu: 200m
-              memory: 256Mi
+          enabled: false

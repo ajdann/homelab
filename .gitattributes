@@ -1,0 +1,5 @@
+# Shell scripts must use LF so bash/WSL on DrvFs does not break on "set -euo pipefail\r".
+*.sh text eol=lf
+# Ansible inventory/YAML on Windows checkouts — avoid CRLF in parsed values.
+*.yaml text eol=lf
+*.yml text eol=lf

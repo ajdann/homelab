@@ -1,0 +1,26 @@
+---
+# Single cluster entrypoint via Envoy Gateway (gatewayClassName: eg). SUBDOMAIN routing: each app is
+# a subdomain (grafana.${DOMAIN}, headlamp.${DOMAIN}, ...) so every app serves at ROOT — no sub-path
+# rewrite/base-path/OIDC-callback pain. HTTPRoutes carry their own hostname (must be under the
+# wildcard). Envoy Gateway provisions an Envoy proxy Deployment + Service for this Gateway; the node
+# forwards to it. DNS/TLS/entry for the subdomains are handled separately (deferred).
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: homelab
+  namespace: gateway
+spec:
+  gatewayClassName: eg
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: '*.${DOMAIN}'
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - kind: Secret
+            name: home-lab-tls
+      allowedRoutes:
+        namespaces:
+          from: All

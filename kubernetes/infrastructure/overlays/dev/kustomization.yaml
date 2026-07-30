@@ -18,13 +18,56 @@ resources:
 #   kubescape — biggest cost; keep disabled entirely if you only need Falco + Kyverno.
 #   trivy-operator — CIS compliance + optional image scans (replaces kube-bench).
 # - ../../wazuh/overlays/dev
-# Temporarily disabled (homelab low-resource); re-enable when you need compliance/vuln scans.
-- ../../kubescape/overlays/dev
+# DISABLED: Kubescape's remaining capability (config/posture scan) fully overlaps Trivy Operator
+# (config-audit + RBAC + infra + CIS/NSA/PSS compliance), and its Grafana exporter is unreliable.
+# Runtime detection is Falco's job. Kept as an on-demand CLI tool instead. Re-enable to restore the
+# operator (see kubernetes/infrastructure/kubescape/).
+# - ../../kubescape/overlays/dev
 - ../../falco/overlays/dev
 - ../../falcosidekick/overlays/dev
 - ../../trivy-operator/overlays/dev
 # Kyverno operator + policies: separate Flux Kustomizations (flux-system/kyverno-*.yaml)
 - ../../policy-reporter/overlays/dev
+# Security posture collector: renders live NetworkPolicy/HostFW/PSA "rules in place" -> Loki -> Grafana.
+- ../../security-posture/overlays/dev
 
 # --- Monitoring ---
 - ../../loki-stack/overlays/dev
+# Synthetic end-to-end HTTP latency probes of Tailscale ingress hosts (probe_* metrics in Prometheus).
+- ../../blackbox-exporter/overlays/dev
+# Hubble UI was operator-Ingress only — RETIRED. Now served via Envoy Gateway
+# (kubernetes/infrastructure/gateway/routes/hubble.yaml). Tailscale = kube-API only.
+# - ../../hubble/overlays/dev
+# Distributed tracing: Tempo (trace store) — ENABLED as the sink for Envoy Gateway OTel tracing (ingress
+# request traces). OTLP gRPC :4317 / HTTP :4318; Grafana Tempo datasource (uid: tempo) queries :3200.
+- ../../tempo/overlays/dev
+# Beyla (eBPF auto-instrumentation) PAUSED again — the socketLB.hostNamespaceOnly=true experiment did NOT
+# unblock it (still 0 spans; Beyla v3.20 also showed no instrumentation activity → a separate Beyla-side
+# issue). See docs/research/cilium-gateway-api-findings.md "Beyla + socketLB experiment".
+# - ../../beyla/overlays/dev
+
+# --- TLS: cert-manager (local CA for *.home.lab wildcard cert used by the Gateway HTTPS listener) ---
+- ../../cert-manager/overlays/dev
+# Local-CA issuers + *.home.lab wildcard cert (needs cert-manager CRDs to exist first).
+- ../../cert-manager/issuers/overlays/dev
+
+# --- Ingress: Envoy Gateway (pod-based Gateway API) behind node kernel tailscale serve ---
+# PRIMARY ingress. Cilium Gateway had a co-located envoy->backend bug (docs/research/cilium-gateway-api-findings.md).
+- ../../envoy-gateway/overlays/dev
+- ../../gateway/overlays/dev
+# EXPERIMENT: Cilium Gateway (gatewayClassName: cilium) alongside Envoy Gateway, on a separate host port
+# (:8443), to re-test the co-located bug. Non-production; delete this line to remove. Requires
+# gatewayAPI.enabled on the cilium HelmRelease.
+- ../../cilium-gateway-experiment/overlays/dev
+
+# --- Network policies (Cilium) ---
+# Co-located with each component (`<component>/base/<ns>-ingress.yaml` + `-egress.yaml`); the
+# cluster-wide Host Firewall lives in cilium/base. Phased tightening: default-deny ingress per
+# namespace, egress lockdown per namespace.
+
+# --- Network visibility ---
+# Otterize network-mapper: OSS has no in-cluster UI/Grafana dashboard (CLI/Cloud only) — disabled.
+# Re-enable if you adopt Otterize Cloud or just want CLI `otterize network-mapper visualize`.
+# - ../../otterize/overlays/dev
+# Cilium/Hubble metrics scraping (PodMonitors + ServiceMonitor) for Prometheus/Grafana.
+- ../../cilium-metrics/overlays/dev

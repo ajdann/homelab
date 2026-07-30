@@ -6,5 +6,7 @@ metadata:
 spec:
   interval: 10s
   url: https://github.com/ajdann/homelab.git
+  secretRef:
+    name: homelab-repo-auth
   ref:
-    branch: feature/trivy-operator-grafana
+    branch: dev

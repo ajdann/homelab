@@ -1,5 +1,5 @@
 ---
-# Headlamp sends the Pocket ID id_token to the Kubernetes API. Without kube-apiserver OIDC flags,
+# Headlamp sends the IdP id_token to the Kubernetes API. Without kube-apiserver OIDC flags,
 # the API returns 401 for /clusters/... after a successful OIDC popup.
 #
 # Toggles live in group_vars/all.yaml (k3s_apiserver_oidc_enable, headlamp_oidc_k8s_group, …).
@@ -11,7 +11,7 @@
       {{ (k3s_apiserver_oidc_enable | default(false) | bool)
          or (env_vars.get('K3S_APISERVER_OIDC_ENABLE', '') | lower | trim in ['true', '1', 'yes']) }}
 
-- name: Configure K3s kube-apiserver for Pocket ID OIDC (Headlamp bearer tokens)
+- name: Configure K3s kube-apiserver for IdP OIDC (Headlamp bearer tokens)
   when: k3s_apiserver_oidc_wanted | bool
   block:
     - name: Resolve OIDC issuer URL input (Ansible var, legacy .env, or derive from TAILSCALE_DOMAIN)
@@ -35,15 +35,15 @@
             else (k3s_apiserver_oidc_client_id | default('headlampHomelabK8s') | trim)
           }}
 
-    - name: Require issuer URL or TAILSCALE_DOMAIN for apiserver OIDC
+    - name: Require issuer URL or app_domain for apiserver OIDC
       ansible.builtin.assert:
         that:
           - >-
             ((k3s_apiserver_oidc_issuer_input | trim | length) > 0) or
-            ((env_vars.get('TAILSCALE_DOMAIN', '') | default('', true) | trim | length) > 0)
+            ((app_domain | default('', true) | trim | length) > 0)
         fail_msg: >-
           K3s apiserver OIDC is enabled but neither k3s_apiserver_oidc_issuer_url (Ansible),
-          K3S_APISERVER_OIDC_ISSUER_URL (legacy secrets/.env), nor TAILSCALE_DOMAIN is set.
+          K3S_APISERVER_OIDC_ISSUER_URL (legacy secrets/.env), nor app_domain is set.
 
     - name: Compute OIDC issuer URL for kube-apiserver
       ansible.builtin.set_fact:
@@ -51,12 +51,68 @@
           {{
             (k3s_apiserver_oidc_issuer_input | trim)
             if (k3s_apiserver_oidc_issuer_input | trim | length) > 0
-            else ('https://pocket-id.' ~ env_vars.TAILSCALE_DOMAIN)
+            else ('https://' ~ (oidc_idp_host | default('dex') | trim) ~ '.' ~ (app_domain | trim))
           }}
 
-    # kube-apiserver runs on the node (not in-cluster DNS). *.ts.net only resolves with Tailscale MagicDNS
-    # or manual /etc/hosts; otherwise JWKS fetch fails → 401 on all bearer tokens.
-    # Pocket ID occasionally returns 5xx during cold start / restarts — retry before failing the play.
+    - name: Derive OIDC issuer host (for node /etc/hosts + CA gating)
+      ansible.builtin.set_fact:
+        k3s_apiserver_oidc_issuer_host: "{{ k3s_apiserver_oidc_issuer_effective | regex_replace('^https?://', '') | regex_replace('/.*$', '') }}"
+        k3s_apiserver_oidc_issuer_is_local: "{{ (k3s_apiserver_oidc_issuer_effective | regex_replace('^https?://', '') | regex_replace('/.*$', '')).endswith(app_domain | default('') | trim) and (app_domain | default('') | trim | length) > 0 }}"
+
+    # dex.<app_domain> is served by Envoy Gateway (LoadBalancer :443 via ServiceLB) behind the node.
+    # The apiserver runs on the node, so it needs a hosts entry + the local CA to fetch JWKS over HTTPS.
+    - name: Ensure node resolves the OIDC issuer host to the gateway (local domain only)
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "127.0.0.1 {{ k3s_apiserver_oidc_issuer_host }}"
+        regexp: " {{ k3s_apiserver_oidc_issuer_host | regex_escape }}$"
+        state: present
+      become: true
+      when: k3s_apiserver_oidc_issuer_is_local | bool
+
+    # cert-manager may still be issuing the CA when we reach this point; wait for the secret so the
+    # extraction below cannot race (would otherwise fail the play with "secret not found").
+    - name: Wait for local CA secret before OIDC CA extraction
+      kubernetes.core.k8s_info:
+        kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+        api_version: v1
+        kind: Secret
+        name: '{{ k3s_apiserver_oidc_ca_secret | default("home-lab-ca") }}'
+        namespace: '{{ k3s_apiserver_oidc_ca_secret_namespace | default("cert-manager") }}'
+      register: k3s_oidc_ca_secret_info
+      until: >
+        (k3s_oidc_ca_secret_info.resources | default([]) | length) > 0 and
+        ((k3s_oidc_ca_secret_info.resources[0].data | default({}))['tls.crt'] | default('') | length) > 0
+      retries: "{{ k3s_apiserver_oidc_ca_secret_retries | default(30) }}"
+      delay: "{{ k3s_apiserver_oidc_ca_secret_delay | default(10) }}"
+      vars:
+        ansible_python_interpreter: /opt/pyenv/bin/python3
+      become: true
+      when:
+        - k3s_apiserver_oidc_issuer_is_local | bool
+        - (k3s_apiserver_oidc_ca_file | default('') | trim | length) > 0
+
+    - name: Extract local CA for apiserver OIDC (from cert-manager secret)
+      ansible.builtin.shell: >-
+        set -o pipefail;
+        k3s kubectl -n {{ k3s_apiserver_oidc_ca_secret_namespace | default('cert-manager') }}
+        get secret {{ k3s_apiserver_oidc_ca_secret | default('home-lab-ca') }}
+        -o jsonpath='{.data.tls\.crt}' | base64 -d > {{ k3s_apiserver_oidc_ca_file }}
+        && cp {{ k3s_apiserver_oidc_ca_file }} /usr/local/share/ca-certificates/home-lab-ca.crt
+        && update-ca-certificates
+      args:
+        executable: /bin/bash
+      become: true
+      register: k3s_oidc_ca_extract
+      changed_when: "'added' in (k3s_oidc_ca_extract.stdout | lower) or 'updated' in (k3s_oidc_ca_extract.stdout | lower)"
+      when:
+        - k3s_apiserver_oidc_issuer_is_local | bool
+        - (k3s_apiserver_oidc_ca_file | default('') | trim | length) > 0
+
+    # kube-apiserver runs on the node (not in-cluster DNS). dex.<app_domain> resolves via the /etc/hosts
+    # entry above (-> 127.0.0.1 -> ServiceLB :443 -> Envoy Gateway); the local CA is trusted above so this
+    # curl verifies TLS. Otherwise JWKS fetch fails → 401 on all bearer tokens.
+    # IdP occasionally returns 5xx during cold start / restarts — retry before failing the play.
     - name: Verify kube-apiserver host can reach OIDC discovery (JWKS prerequisite)
       when: not (k3s_apiserver_oidc_skip_reachability_check | default(false) | bool)
       ansible.builtin.command:
@@ -74,31 +130,8 @@
       retries: "{{ k3s_apiserver_oidc_discovery_retries | default(12) }}"
       delay: "{{ k3s_apiserver_oidc_discovery_delay | default(10) }}"
 
-    - name: Ensure K3s config directory exists
-      ansible.builtin.file:
-        path: /etc/rancher/k3s
-        state: directory
-        mode: '0755'
-      become: true
-
-    - name: Write kube-apiserver OIDC settings to K3s config
-      ansible.builtin.copy:
-        dest: /etc/rancher/k3s/config.yaml
-        mode: '0600'
-        backup: true
-        content: |
-          # Managed by Ansible (k8s_bootstrap k3s_apiserver_oidc). Merge other keys here manually if needed.
-          kube-apiserver-arg:
-            - "oidc-issuer-url={{ k3s_apiserver_oidc_issuer_effective | regex_replace('/$', '') }}"
-            - "oidc-client-id={{ k3s_apiserver_oidc_client_id_effective }}"
-            - "oidc-username-claim={{ k3s_apiserver_oidc_username_claim | default('sub') }}"
-            - "oidc-username-prefix=-"
-          {# oidc-groups-prefix omitted: a prefix would rename token groups (e.g. admin → -admin) and break ClusterRoleBinding headlamp-oidc-view (Group name must match). #}
-          {% if (headlamp_oidc_k8s_group | default('') | trim | length) > 0 %}
-            - "oidc-groups-claim=groups"
-          {% endif %}
-      become: true
-      notify: restart k3s
+    - name: Write K3s server config (Cilium + OIDC)
+      ansible.builtin.include_tasks: ../../k3s_server/tasks/k3s-config.yaml
 
     - name: Apply pending K3s restart for OIDC config
       ansible.builtin.meta: flush_handlers

@@ -1,0 +1,15 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dex
+  labels:
+    app.kubernetes.io/name: dex
+    # PSA: enforce restricted — dex's pod spec is fully restricted-compliant (non-root, seccomp, caps
+    # dropped, no privilege escalation) and reboot-safe. See docs/research/security-hardening.md.
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/warn-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/audit-version: latest

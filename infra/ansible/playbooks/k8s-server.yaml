@@ -5,10 +5,22 @@
   become: true
   roles:
     - ../roles/node_bootstrap
+    # nftables backstop: default-deny on the public NIC (SSH kept open). Runs early so the
+    # node is protected before/independent of k3s + Cilium. See docs/security.md.
+    - role: ../roles/host_firewall
+      when: host_firewall_enable | default(true) | bool
     - ../roles/unattended_upgrades
     - ../roles/k3s_server
     # Host Tailscale: MagicDNS on the node so kube-apiserver can resolve OIDC issuer (*.ts.net).
     - role: ../roles/tailscale_agent
       when: tailscale_agent_enable | default(true) | bool
+    # CrowdSec: behavioural detection + auto-ban (nftables bouncer) with Grafana dashboards.
+    # Runs last (independent of k3s). See docs/security.md#host-firewall-layered.
+    - role: ../roles/crowdsec
+      when: crowdsec_enable | default(true) | bool
+    # nftables exporter: serves the backstop named-counter metrics for Prometheus/Grafana.
+    # Runs after host_firewall (which defines the counters). See docs/research/security-observability.md.
+    - role: ../roles/nftables_exporter
+      when: nftables_exporter_enable | default(true) | bool
   vars_files:
     - ../group_vars/all.yaml

@@ -1,0 +1,29 @@
+---
+# Phase 1.3 egress default-deny for Tempo. OTLP ingest (4317/4318) is INBOUND (from the Envoy proxy);
+# the only egress Tempo makes is the metrics-generator remote-write to in-cluster Prometheus, so allow
+# DNS + intra-cluster only. No kube-apiserver (single-binary Tempo does not use the K8s API) and no
+# external/world egress. See docs/research/security-hardening.md (Phase 1.3).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: tempo-egress
+  namespace: tempo
+spec:
+  description: Default-deny egress; allow DNS + all in-cluster endpoints (remote-write to Prometheus). No world.
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # toEntities: cluster = every in-cluster endpoint (cross-namespace pods incl. Prometheus, host,
+    # remote-node). NOTE: a namespaced CNP's `toEndpoints: [{}]` does NOT grant cross-namespace egress
+    # (it drops it), so `cluster` is required for the remote-write to Prometheus in another namespace.
+    - toEntities:
+        - cluster

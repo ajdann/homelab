@@ -1,0 +1,34 @@
+---
+# Tailscale Ingress terminates TLS (Let's Encrypt). Service expose alone is HTTP-only on the tailnet.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dex
+  namespace: dex
+  annotations:
+    tailscale.com/proxy-class: homelab
+    tailscale.com/tags: tag:k8s-operator
+    tailscale.com/experimental-forward-cluster-traffic-via-ingress: 'true'
+    gethomepage.dev/enabled: 'true'
+    gethomepage.dev/name: 'Dex'
+    gethomepage.dev/description: 'OIDC (Headlamp trial)'
+    gethomepage.dev/group: 'Administration'
+    gethomepage.dev/icon: 'mdi-shield-key'
+    gethomepage.dev/href: 'https://dex.${DOMAIN}'
+    gethomepage.dev/pod-selector: 'app.kubernetes.io/name=dex'
+spec:
+  ingressClassName: tailscale
+  rules:
+    - host: dex
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dex
+                port:
+                  number: 5556
+  tls:
+    - hosts:
+        - dex

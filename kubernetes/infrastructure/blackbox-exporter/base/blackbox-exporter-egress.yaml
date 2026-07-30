@@ -1,0 +1,30 @@
+---
+# Phase 1.3 egress default-deny for the blackbox exporter. Every probe target is in-cluster: the
+# http_internal group hits Service ClusterIPs directly, and the http_home_lab group hits https://<app>.home.lab
+# which CoreDNS rewrites to the Envoy Gateway ClusterIP. So allow DNS + intra-cluster only — no external/world
+# egress (a compromised prober cannot be used to reach the internet) and no kube-apiserver (Probe CRs, not the
+# API, drive scraping). See docs/research/security-hardening.md (Phase 1.3).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: blackbox-exporter-egress
+  namespace: blackbox-exporter
+spec:
+  description: Default-deny egress; allow DNS + all in-cluster endpoints (all probe targets are in-cluster). No world.
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # toEntities: cluster = every in-cluster endpoint (cross-namespace Service backends + the Envoy
+    # Gateway for the *.home.lab probes). NOTE: a namespaced CNP's `toEndpoints: [{}]` does NOT grant
+    # cross-namespace egress (it drops it), which is why probes to other namespaces need `cluster`.
+    - toEntities:
+        - cluster

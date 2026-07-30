@@ -1,0 +1,55 @@
+#!/usr/sbin/nft -f
+# Managed by Ansible role host_firewall. Do not edit by hand.
+#
+# Minimal always-on backstop: default-deny INBOUND on the public NIC only.
+# - Only this dedicated table is touched (add/delete/recreate) so Cilium and
+#   CrowdSec keep their own nftables tables intact. There is deliberately NO
+#   `flush ruleset` anywhere in this stack.
+# - policy accept on other interfaces via the early `iifname != <public>` accept,
+#   so tailnet (tailscale0), loopback and pod/cilium traffic are unaffected.
+# - Named counters (host_firewall_counters) expose per-rule packets/bytes to the
+#   nftables_exporter role -> Prometheus -> Grafana. c_dropped = public traffic
+#   blocked by the backstop (the key exposure signal).
+
+# Idempotent single-table replace: ensure it exists, delete, then recreate.
+table inet homelab_backstop
+delete table inet homelab_backstop
+
+table inet homelab_backstop {
+{% if host_firewall_counters | default(true) %}
+    counter c_nonpublic {}
+    counter c_established {}
+    counter c_icmp {}
+    counter c_allowed_tcp {}
+    counter c_allowed_udp {}
+    counter c_dropped {}
+{% endif %}
+    chain input {
+        type filter hook input priority -150; policy drop;
+
+        # Anything not arriving on the public NIC is fine (tailscale0, lo, cilium_*, lxc*).
+        iifname != "{{ host_firewall_public_iface }}" {% if host_firewall_counters | default(true) %}counter name c_nonpublic {% endif %}accept
+
+        # Return traffic for connections the host itself initiated.
+        ct state established,related {% if host_firewall_counters | default(true) %}counter name c_established {% endif %}accept
+
+        # ICMP is required for Path-MTU discovery (v4) and neighbor discovery (v6).
+        ip protocol icmp {% if host_firewall_counters | default(true) %}counter name c_icmp {% endif %}accept
+        ip6 nexthdr ipv6-icmp {% if host_firewall_counters | default(true) %}counter name c_icmp {% endif %}accept
+
+{% set allow_tcp = host_firewall_allow_tcp + host_firewall_extra_allow_tcp %}
+{% set allow_udp = host_firewall_allow_udp + host_firewall_extra_allow_udp %}
+{% if allow_tcp | length > 0 %}
+        # Allowed inbound TCP on the public NIC.
+        tcp dport { {{ allow_tcp | join(', ') }} } {% if host_firewall_counters | default(true) %}counter name c_allowed_tcp {% endif %}accept
+{% endif %}
+{% if allow_udp | length > 0 %}
+        # Allowed inbound UDP on the public NIC.
+        udp dport { {{ allow_udp | join(', ') }} } {% if host_firewall_counters | default(true) %}counter name c_allowed_udp {% endif %}accept
+{% endif %}
+{% if host_firewall_counters | default(true) %}
+        # Count + drop everything else on the public NIC (policy drop also applies).
+        counter name c_dropped drop
+{% endif %}
+    }
+}

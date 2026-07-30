@@ -100,6 +100,12 @@
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
 
+- name: Flux GitRepository credentials (private GitHub repo)
+  ansible.builtin.import_tasks: flux-github-auth.yaml
+
+- name: SOPS Age secret for Flux decryption (before homelab Kustomization applies encrypted secrets)
+  ansible.builtin.import_tasks: sops-age.yaml
+
 - name: Apply remaining Flux manifests
   kubernetes.core.k8s:
     kubeconfig: '{{ bootstrap_kubeconfig_path }}'
@@ -183,7 +189,9 @@
       status: 'True'
     wait_timeout: 120
   register: git_repo_status
-  failed_when: git_repo_status.resources | length == 0
+  failed_when: >-
+    git_repo_status.failed | default(false)
+    or (git_repo_status.resources | default([]) | length) == 0
   vars:
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
@@ -213,3 +221,6 @@
       - 'FluxInstance ready: {{ fluxinstance_status.resources | length > 0 }}'
       - "Controllers ready: {{ flux_controllers_result.results | selectattr('resources', 'defined') | list | length }}"
       - "CRDs ready: {{ flux_crds_result.results | selectattr('resources', 'defined') | list | length }}"
+
+# NOTE: the node tailscale serve -> Envoy Gateway step moved to main.yaml, AFTER flux-homelab-wait, so
+# the EG-provisioned proxy Service exists before we resolve its NodePort (it raced the Gateway here).

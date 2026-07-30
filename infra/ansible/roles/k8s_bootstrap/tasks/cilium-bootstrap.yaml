@@ -1,0 +1,162 @@
+---
+# Bootstrap Cilium via Helm before Flux workloads need pod networking (K3s has Flannel disabled).
+# Flux HelmRelease takes over after GitOps sync.
+
+- name: Render Cilium Helm values
+  ansible.builtin.template:
+    src: "{{ playbook_dir }}/../roles/k8s_bootstrap/templates/cilium-values.yaml.j2"
+    dest: /tmp/cilium-values.yaml
+    mode: '0644'
+  become: true
+
+# Gateway API CRDs (standard channel: GatewayClass/Gateway/HTTPRoute/GRPCRoute/ReferenceGrant) must
+# exist before the homelab Kustomization applies Gateway/HTTPRoute resources. Consumed by Envoy Gateway
+# (Cilium's own gatewayAPI is disabled — see docs/research/cilium-gateway-api-findings.md).
+# Skipped when already present: v1.5+ ships a ValidatingAdmissionPolicy that rejects installing an OLDER
+# bundle, so re-applying an equal/older pin on an already-upgraded cluster would fail. The bootstrap only
+# needs the CRDs to EXIST; version upgrades are handled out-of-band.
+- name: Check whether Gateway API CRDs already exist
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - get
+      - crd
+      - gatewayclasses.gateway.networking.k8s.io
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: gwapi_crd_check
+  changed_when: false
+  failed_when: false
+  become: true
+
+# server-side apply: these CRDs exceed the client-side last-applied annotation size limit, so plain
+# `kubectl apply` fails with "Invalid" on re-apply.
+- name: Install Gateway API CRDs (before Gateway/HTTPRoute resources)
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - apply
+      - --server-side
+      - --force-conflicts
+      - -f
+      - '{{ k3s_gateway_api_crds_url }}'
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: gwapi_crds
+  changed_when: "'serverside-applied' in gwapi_crds.stdout or 'created' in gwapi_crds.stdout or 'configured' in gwapi_crds.stdout"
+  failed_when: gwapi_crds.rc != 0
+  when: gwapi_crd_check.rc != 0
+  become: true
+
+# Prometheus-operator CRDs before Flux reconciles the homelab Kustomization (see var comment).
+# server-side apply: the CRDs exceed the client-side last-applied annotation size limit.
+- name: Install Prometheus-operator CRDs (before homelab Kustomization / kube-prometheus-stack)
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - apply
+      - --server-side
+      - --force-conflicts
+      - -f
+      - '{{ k3s_prometheus_operator_crds_url }}'
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: prom_crds
+  changed_when: "'serverside-applied' in prom_crds.stdout or 'created' in prom_crds.stdout or 'configured' in prom_crds.stdout"
+  failed_when: prom_crds.rc != 0
+  become: true
+
+# cert-manager CRDs before Flux reconciles the homelab Kustomization (see var comment). The local-CA
+# ClusterIssuer + wildcard Certificate share that Kustomization with cert-manager, so without the CRDs
+# the whole apply is rejected on unknown kinds and cert-manager never installs. server-side apply: the
+# CRDs exceed the client-side last-applied annotation size limit.
+- name: Install cert-manager CRDs (before homelab Kustomization / cert-manager HelmRelease)
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - apply
+      - --server-side
+      - --force-conflicts
+      - -f
+      - '{{ k3s_cert_manager_crds_url }}'
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: certmgr_crds
+  changed_when: "'serverside-applied' in certmgr_crds.stdout or 'created' in certmgr_crds.stdout or 'configured' in certmgr_crds.stdout"
+  failed_when: certmgr_crds.rc != 0
+  become: true
+
+- name: Add Cilium Helm repository
+  ansible.builtin.command:
+    argv:
+      - helm
+      - repo
+      - add
+      - cilium
+      - https://helm.cilium.io/
+      - --force-update
+  register: cilium_helm_repo
+  changed_when: "'has been added' in cilium_helm_repo.stdout or 'has been updated' in cilium_helm_repo.stdout"
+  failed_when: cilium_helm_repo.rc != 0
+  become: true
+
+- name: Update Cilium Helm repository index
+  ansible.builtin.command:
+    argv:
+      - helm
+      - repo
+      - update
+      - cilium
+  changed_when: false
+  become: true
+
+- name: Install or upgrade Cilium (bootstrap)
+  ansible.builtin.command:
+    argv:
+      - helm
+      - upgrade
+      - --install
+      - cilium
+      - cilium/cilium
+      - --namespace
+      - kube-system
+      - --version
+      - '{{ k3s_cilium_chart_version }}'
+      - --values
+      - /tmp/cilium-values.yaml
+      - --wait
+      - --timeout
+      - '{{ k3s_cilium_helm_wait_timeout }}'
+  environment:
+    KUBECONFIG: '{{ remote_kubeconfig_path }}'
+  register: cilium_helm_install
+  changed_when: >-
+    'has been upgraded' in cilium_helm_install.stdout
+    or 'has been installed' in cilium_helm_install.stdout
+    or cilium_helm_install.rc == 0
+  failed_when: cilium_helm_install.rc != 0
+  become: true
+
+- name: Wait for Cilium agent pods Ready
+  ansible.builtin.command:
+    argv:
+      - k3s
+      - kubectl
+      - wait
+      - --for=condition=Ready
+      - pod
+      - -l
+      - k8s-app=cilium
+      - -n
+      - kube-system
+      - --timeout={{ k3s_cilium_helm_wait_timeout }}
+  changed_when: false
+  become: true
+
+- name: Report Cilium bootstrap status
+  ansible.builtin.debug:
+    msg: 'Cilium {{ k3s_cilium_chart_version }} is Ready in kube-system (Flux HelmRelease owns ongoing sync).'

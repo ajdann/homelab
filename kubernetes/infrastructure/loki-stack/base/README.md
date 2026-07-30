@@ -41,7 +41,7 @@ The stack is automatically deployed via FluxCD when included in the overlay kust
 To enable it for the homelab cluster:
 
 ```yaml
-# In kubernetes/monitoring/overlays/dev/kustomization.yaml
+# In kubernetes/infrastructure/overlays/dev/kustomization.yaml
 resources:
   - ../../loki-stack/overlays/dev
 ```
@@ -305,16 +305,17 @@ grafana:
 
 Dashboards are provisioned via GitOps:
 
-| Dashboard | Source | Datasource |
-|-----------|--------|------------|
-| Kubernetes / Views / Global (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
-| Node Exporter Full (homelab) | ConfigMap `loki-stack-grafana-node-exporter-dashboard` | Prometheus |
-| Falco (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Loki |
-| Kubescape (homelab) | ConfigMap `loki-stack-grafana-homelab-dashboard` | Prometheus |
-| Loki / Promtail | gnetId 13639 | Loki |
-| Loki Kubernetes Logs | gnetId 15141 | Loki |
+| Dashboard | Grafana folder | Source | Datasource |
+|-----------|----------------|--------|------------|
+| Kubernetes / Views / Global (homelab) | Monitoring | ConfigMap `dashboards-homelab-monitoring` | Prometheus |
+| Node Exporter Full (homelab) | Monitoring | ConfigMap `dashboards-homelab-node` | Prometheus |
+| Falco (homelab) | Security | ConfigMap `dashboards-homelab-security` | Loki |
+| Kubescape (homelab) | Security | ConfigMap `dashboards-homelab-security` | Prometheus |
+| Trivy Operator (homelab) | Security | ConfigMap `dashboards-homelab-security` | Prometheus |
+| Loki / Promtail | default | gnetId 13639 | Loki |
+| Loki Kubernetes Logs | default | gnetId 15141 | Loki |
 
-gnetId dashboards use the `default` provider. Patched homelab dashboards use ConfigMap providers (`homelab`, `homelab-node`). Falco events require **Falco → Falcosidekick → Loki** (see `falcosidekick` Helm values).
+gnetId dashboards use the `default` provider. Homelab dashboards use providers `homelab`, `homelab-node`, and `homelab-security`. Falco events require **Falco → Falcosidekick → Loki** (see `falcosidekick` Helm values).
 
 Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
 
@@ -336,18 +337,18 @@ Prometheus homelab scrape interval is **120s** (`prometheus/base/helm-release.ya
 
 #### Dashboards show “No data” and browser console has 401
 
-Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Pocket ID access token, no refresh). Logs show `user token not found` / `No refresh token available`.
+Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session expired** (Dex access token, no refresh). Logs show `user token not found` / `No refresh token available`.
 
-1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Pocket ID only (no local login form).
-2. **Pocket ID:** Grafana OIDC client must allow **PKCE** and scopes `openid email profile offline_access` for refresh tokens.
-3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Pocket ID-only login (`disable_login_form`; HTTP Basic stays on for API/bootstrap).
+1. **Immediate:** Clear **all** site data/cookies for `grafana.${DOMAIN}` (stale `grafana_session` breaks `/api/user/auth-tokens/rotate`), then open Grafana — you should redirect to Dex only (no local login form).
+2. **Dex:** Grafana static client `grafanaHomelabK8s` in `kubernetes/apps/dex/overlays/dev/dex-config.secret.enc.yaml`; scopes include `offline_access` for refresh tokens.
+3. **Grafana:** `use_refresh_token`, `offline_access` scope, `server.domain`, Dex-only login (`disable_login_form`; HTTP Basic stays on for API/bootstrap).
 4. **Not the cause:** Prometheus/Loki datasource URLs (401 is session auth, not datasource).
 
-### Grafana OAuth (Pocket ID)
+### Grafana OAuth (Dex)
 
-Login flow: browser → `https://pocket-id.${DOMAIN}/authorize` (passkey) → callback → Grafana exchanges code at in-cluster `http://pocket-id.pocket-id.svc.cluster.local:1411/api/oidc/token`.
+Login flow: browser → `https://dex.${DOMAIN}/auth` → callback → Grafana exchanges code at in-cluster `http://dex.dex.svc.cluster.local:5556/token`.
 
-First-time IdP setup: `kubernetes/apps/pocket-id/README.md`. Debug: `scripts/debugging/test-grafana-oauth.sh`, `scripts/debugging/check-pocket-id-oidc.sh`.
+Client secret: `kubernetes/infrastructure/loki-stack/overlays/dev/grafana-oidc.secret.enc.yaml` (SOPS). Must match Dex `staticClients` entry.
 
 ### Alerting
 

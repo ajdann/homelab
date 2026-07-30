@@ -7,4 +7,8 @@ resources:
 - clusterrole-headlamp-oidc-nodes.yaml
 - helm-repository.yaml
 - helm-release.yaml
-- ingress.yaml
+# Network policies (co-located with the component).
+- headlamp-ingress.yaml
+- headlamp-egress.yaml
+# RETIRED: served via Envoy Gateway (headlamp.${DOMAIN}). Tailscale = kube-API only. Reversible.
+# - ingress.yaml

@@ -13,6 +13,7 @@ spec:
     kind: GitRepository
     name: homelab-repo
   dependsOn:
+    - name: cilium
     - name: tailscale-cluster
     - name: kyverno-policies
   # Ansible fast bootstrap does not wait for Ready; Flux reconciles in background.
@@ -23,6 +24,10 @@ spec:
       kind: PolicyException
       name: host-security-workloads
       namespace: kyverno
+  decryption:
+    provider: sops
+    secretRef:
+      name: sops-age
   postBuild:
     substituteFrom:
       - kind: ConfigMap

@@ -49,7 +49,9 @@
     - name: Run tailscale-prune-devices.sh (all tagged operator/proxy devices)
       ansible.builtin.shell: |
         set -euo pipefail
-        cmd=(bash "{{ tailscale_prune_script_path }}")
+        script="$(mktemp)"
+        tr -d '\r' < "{{ tailscale_prune_script_path }}" > "$script"
+        cmd=(bash "$script")
         {% for tag in tailscale_prune_script_tags | default(['tag:k8s-operator', 'tag:k8s']) %}
         cmd+=(--all-with-tag "{{ tag }}")
         {% endfor %}
@@ -64,19 +66,21 @@
         HOMELAB_ENV_FILE: '{{ tailscale_prune_env_file_effective }}'
       register: tailscale_prune_script_all_tags
       changed_when: "'Deleted' in (tailscale_prune_script_all_tags.stdout | default(''))"
-      failed_when: false
+      failed_when: >-
+        (tailscale_prune_fail_on_error | default(true) | bool)
+        and (tailscale_prune_script_all_tags.rc | default(0) != 0)
       when: (tailscale_prune_script_mode | default('all_with_tags')) == 'all_with_tags'
 
     - name: Run tailscale-prune-devices.sh (stale k8s-operator duplicates)
-      ansible.builtin.command:
-        argv:
-          - bash
-          - '{{ tailscale_prune_script_path }}'
-          - --k8s-operator-duplicates
-          - --stale-minutes
-          - '{{ tailscale_prune_script_stale_minutes | default(5) | string }}'
-          - --execute
-          - --yes
+      ansible.builtin.shell: |
+        set -euo pipefail
+        script="$(mktemp)"
+        tr -d '\r' < "{{ tailscale_prune_script_path }}" > "$script"
+        bash "$script" --k8s-operator-duplicates \
+          --stale-minutes "{{ tailscale_prune_script_stale_minutes | default(5) }}" \
+          --execute --yes
+      args:
+        executable: /bin/bash
       delegate_to: localhost
       become: false
       run_once: true
@@ -84,18 +88,20 @@
         HOMELAB_ENV_FILE: '{{ tailscale_prune_env_file_effective }}'
       register: tailscale_prune_script_duplicates
       changed_when: "'Deleted' in (tailscale_prune_script_duplicates.stdout | default(''))"
-      failed_when: false
+      failed_when: >-
+        (tailscale_prune_fail_on_error | default(true) | bool)
+        and (tailscale_prune_script_duplicates.rc | default(0) != 0)
       when: (tailscale_prune_script_mode | default('all_with_tags')) == 'duplicates'
 
     - name: Run tailscale-prune-devices.sh (hostname regex)
-      ansible.builtin.command:
-        argv:
-          - bash
-          - '{{ tailscale_prune_script_path }}'
-          - --hostname-regex
-          - '{{ tailscale_prune_operator_hostname_regex }}'
-          - --execute
-          - --yes
+      ansible.builtin.shell: |
+        set -euo pipefail
+        script="$(mktemp)"
+        tr -d '\r' < "{{ tailscale_prune_script_path }}" > "$script"
+        bash "$script" --hostname-regex "{{ tailscale_prune_operator_hostname_regex }}" \
+          --execute --yes
+      args:
+        executable: /bin/bash
       delegate_to: localhost
       become: false
       run_once: true
@@ -103,7 +109,9 @@
         HOMELAB_ENV_FILE: '{{ tailscale_prune_env_file_effective }}'
       register: tailscale_prune_script_hostname
       changed_when: "'Deleted' in (tailscale_prune_script_hostname.stdout | default(''))"
-      failed_when: false
+      failed_when: >-
+        (tailscale_prune_fail_on_error | default(true) | bool)
+        and (tailscale_prune_script_hostname.rc | default(0) != 0)
       when: (tailscale_prune_script_mode | default('all_with_tags')) == 'hostname_regex'
 
     - name: Show tailscale-prune-devices output (all tags)
@@ -138,9 +146,19 @@
 
   rescue:
     - name: tailscale-prune-devices.sh failed — continuing play
+      when: not (tailscale_prune_fail_on_error | default(true) | bool)
       ansible.builtin.debug:
         msg: >-
           Tailscale tailnet prune script failed: {{ ansible_failed_result.msg | default('unknown') }}.
           Clear stale devices manually: scripts/tailscale-prune-devices.sh (see Makefile).
       delegate_to: localhost
       run_once: true
+
+    - name: tailscale-prune-devices.sh failed — aborting play
+      when: tailscale_prune_fail_on_error | default(true) | bool
+      ansible.builtin.fail:
+        msg: >-
+          Tailscale tailnet prune failed (required for cold-start MagicDNS).
+          Fix OAuth in secrets/.env (device delete scope) or run:
+          scripts/tailscale-prune-devices.sh --help
+          Error: {{ ansible_failed_result.msg | default('unknown') }}

@@ -1,0 +1,38 @@
+---
+- name: Deploy nftables exporter (Debian family)
+  when:
+    - nftables_exporter_enable | bool
+    - ansible_facts.os_family == 'Debian'
+  block:
+    - name: Ensure install dir exists
+      ansible.builtin.file:
+        path: "{{ nftables_exporter_install_dir }}"
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Deploy exporter script
+      ansible.builtin.copy:
+        src: nftables_exporter.py
+        dest: "{{ nftables_exporter_install_dir }}/nftables_exporter.py"
+        owner: root
+        group: root
+        mode: '0755'
+      notify: Restart nftables exporter
+
+    - name: Deploy systemd unit
+      ansible.builtin.template:
+        src: nftables-exporter.service.j2
+        dest: /etc/systemd/system/nftables-exporter.service
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart nftables exporter
+
+    - name: Enable and start nftables exporter
+      ansible.builtin.systemd:
+        name: nftables-exporter
+        enabled: true
+        state: started
+        daemon_reload: true

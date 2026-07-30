@@ -1,0 +1,22 @@
+---
+# Wildcard *.home.lab cert (signed by the local CA) in the gateway namespace, referenced by the
+# Envoy Gateway HTTPS listener (kubernetes/infrastructure/gateway). Secret: home-lab-tls.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: home-lab-wildcard
+  namespace: gateway
+spec:
+  secretName: home-lab-tls
+  duration: 8760h    # 1y
+  renewBefore: 720h  # 30d
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  dnsNames:
+    - 'home.lab'
+    - '*.home.lab'
+  issuerRef:
+    name: home-lab-ca
+    kind: ClusterIssuer
+    group: cert-manager.io

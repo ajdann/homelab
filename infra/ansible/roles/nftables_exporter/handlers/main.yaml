@@ -1,0 +1,6 @@
+---
+- name: Restart nftables exporter
+  ansible.builtin.systemd:
+    name: nftables-exporter
+    state: restarted
+    daemon_reload: true

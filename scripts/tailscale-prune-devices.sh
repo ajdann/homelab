@@ -119,24 +119,41 @@ if [[ ! -f "$ENV_FILE" ]]; then
   exit 1
 fi
 
-client_id=$(grep '^TAILSCALE_CLIENT_ID=' "$ENV_FILE" | cut -d= -f2- | tr -d '\r' | sed 's/^ //')
-client_secret=$(grep '^TAILSCALE_CLIENT_SECRET=' "$ENV_FILE" | cut -d= -f2- | tr -d '\r' | sed 's/^ //')
+read_env_var() {
+  local key="$1"
+  grep "^${key}=" "$ENV_FILE" | head -1 | cut -d= -f2- | tr -d '\r\n' | sed 's/^[[:space:]"'"'"']*//;s/[[:space:]"'"'"']*$//'
+}
+
+client_id=$(read_env_var TAILSCALE_CLIENT_ID)
+client_secret=$(read_env_var TAILSCALE_CLIENT_SECRET)
 if [[ -z "$client_id" || -z "$client_secret" ]]; then
   echo "error: TAILSCALE_CLIENT_ID / TAILSCALE_CLIENT_SECRET missing in $ENV_FILE" >&2
   exit 1
 fi
 
-response=$(curl -sf -X POST "$TS_API/oauth/token" \
+oauth_tmp=$(mktemp)
+oauth_http=$(curl -sS -o "$oauth_tmp" -w '%{http_code}' -X POST "$TS_API/oauth/token" \
   -d "client_id=$client_id" \
   -d "client_secret=$client_secret" \
   -d "grant_type=client_credentials") || {
-  echo "error: OAuth token exchange failed" >&2
+  echo "error: OAuth token exchange request failed" >&2
+  rm -f "$oauth_tmp"
   exit 1
 }
 
+if [[ "$oauth_http" != "200" ]]; then
+  echo "error: OAuth token exchange failed (HTTP $oauth_http): $(tr -d '\n' < "$oauth_tmp")" >&2
+  echo "Fix TAILSCALE_CLIENT_ID / TAILSCALE_CLIENT_SECRET in $ENV_FILE (device delete scope required for --execute)." >&2
+  rm -f "$oauth_tmp"
+  exit 1
+fi
+
+response=$(cat "$oauth_tmp")
+rm -f "$oauth_tmp"
+
 API_TOKEN=$(echo "$response" | jq -r '.access_token // empty')
-if [[ -z "$API_TOKEN" ]]; then
-  echo "error: OAuth response missing access_token" >&2
+if [[ -z "$API_TOKEN" || "$API_TOKEN" == "null" ]]; then
+  echo "error: OAuth response missing access_token: $response" >&2
   exit 1
 fi
 

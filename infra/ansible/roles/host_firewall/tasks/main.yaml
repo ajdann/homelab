@@ -1,0 +1,45 @@
+---
+- name: Configure nftables host-firewall backstop (Debian family)
+  when:
+    - host_firewall_enable | bool
+    - ansible_facts.os_family == 'Debian'
+  block:
+    - name: Install nftables
+      ansible.builtin.apt:
+        name: nftables
+        state: present
+        update_cache: true
+
+    - name: Ensure /etc/nftables.d exists
+      ansible.builtin.file:
+        path: /etc/nftables.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Deploy homelab backstop ruleset
+      ansible.builtin.template:
+        src: homelab-backstop.nft.j2
+        dest: /etc/nftables.d/homelab-backstop.nft
+        owner: root
+        group: root
+        mode: '0644'
+        validate: nft -c -f %s
+      notify: Reload nftables
+
+    - name: Deploy nftables.conf (includes backstop; no flush ruleset)
+      ansible.builtin.template:
+        src: nftables.conf.j2
+        dest: /etc/nftables.conf
+        owner: root
+        group: root
+        mode: '0644'
+        validate: nft -c -f %s
+      notify: Reload nftables
+
+    - name: Enable and start nftables service (loads backstop at boot)
+      ansible.builtin.systemd:
+        name: nftables
+        enabled: true
+        state: started

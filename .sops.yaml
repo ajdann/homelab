@@ -1,0 +1,5 @@
+﻿# Public Age key only — private key in secrets/age.key (gitignored). Regenerate: make sops-setup
+creation_rules:
+  - path_regex: .*\.secret\.(plain|enc)\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age1d2zn3ldqpuhmksvddpxgn80rh6xs5dkk4tdpqc9zgp7ydn39ng7sppqsjk

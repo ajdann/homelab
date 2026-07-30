@@ -1,0 +1,39 @@
+---
+# metrics-server (k3s packaged addon) cannot scrape the kubelet: the node InternalIP is the VPS public
+# IP, and a pod's connection to that IP is blackholed by the Cilium/VPS datapath ("timeout to access
+# kubelet ... 10250 context deadline exceeded"). Running metrics-server with hostNetwork makes the scrape
+# originate in the host netns (reaches the local kubelet). Its own serving port is moved off 10250 to
+# avoid colliding with the kubelet on the host. k3s re-applies the packaged manifest when the file
+# changes. NOTE: a k3s upgrade rewrites this file, so this task re-patches it on every run (idempotent).
+- name: Set metrics-server packaged manifest path
+  ansible.builtin.set_fact:
+    ms_deploy_file: /var/lib/rancher/k3s/server/manifests/metrics-server/metrics-server-deployment.yaml
+
+- name: Wait for k3s to write the packaged metrics-server manifest
+  ansible.builtin.wait_for:
+    path: '{{ ms_deploy_file }}'
+    timeout: 120
+
+- name: Check whether metrics-server is already patched for hostNetwork
+  ansible.builtin.command: "grep -q 'hostNetwork: true' {{ ms_deploy_file }}"
+  register: ms_hostnetwork_check
+  failed_when: false
+  changed_when: false
+
+- name: Move metrics-server serving port off the kubelet's 10250 (idempotent)
+  ansible.builtin.replace:
+    path: '{{ ms_deploy_file }}'
+    regexp: '{{ item.re }}'
+    replace: '{{ item.rep }}'
+  loop:
+    - { re: '--secure-port=10250', rep: '--secure-port=10251' }
+    - { re: 'containerPort: 10250', rep: 'containerPort: 10251' }
+  become: true
+
+- name: Enable hostNetwork + host DNS on metrics-server
+  ansible.builtin.replace:
+    path: '{{ ms_deploy_file }}'
+    regexp: '^(\s+serviceAccountName: metrics-server)\s*$'
+    replace: "\\1\n      hostNetwork: true\n      dnsPolicy: ClusterFirstWithHostNet"
+  become: true
+  when: ms_hostnetwork_check.rc != 0

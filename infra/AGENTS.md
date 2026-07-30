@@ -11,7 +11,7 @@ infra/
 ├── ansible/
 │   ├── playbooks/        # 9 playbooks — entry points for all operations
 │   ├── roles/            # 10 roles (see role map below)
-│   ├── inventory/        # 3 inventories: single-node, vagrant, hosts (Proxmox)
+│   ├── inventory/        # Remote: home-lan, contabo, … (INVENTORY=); vagrant; hosts (multi-node)
 │   ├── group_vars/       # all.yaml (global + K3s apiserver OIDC toggles), proxmox.yaml
 │   ├── ansible.cfg       # Default inventory: hosts.yaml, roles_path: ./roles
 │   ├── requirements.yaml # Galaxy collections: community.general, community.proxmox, kubernetes.core
@@ -37,7 +37,7 @@ infra/
 | Add role | `ansible/roles/<name>/` | tasks/main.yaml required. Optional: defaults/, vars/, handlers/, templates/ |
 | Change VM resources | `vagrant/config/vm_resources.rb` | Toggle `enabled: true/false`, set CPU/memory/IPs |
 | Add Vagrant VM | `vagrant/vms/<name>.rb` | Define `configure_<name>(config)`, add call in `Vagrantfile` |
-| Change inventory | `ansible/inventory/` | `single-node.yaml` for remote, `vagrant.yaml` for local |
+| Change inventory | `ansible/inventory/` | `INVENTORY=contabo\|home-lan` for remote; `vagrant.yaml` for local |
 | Headlamp / K3s apiserver OIDC toggles | `ansible/group_vars/all.yaml` | `k3s_apiserver_oidc_enable`, `headlamp_oidc_k8s_group`, `headlamp_oidc_k8s_user_emails`, … |
 | Proxmox VMs | `terraform/main.tf` + `terraform.tfvars` | `terraform apply` from `infra/terraform/` |
 
@@ -159,9 +159,11 @@ The Vagrant provisioners pass `vagrant_run: true` via `extra_vars`. Ansible role
 
 Recreating the VM leaves **offline** operator devices on your tailnet; the next operator registers as `tailscale-operator-1`, etc.
 
-**Automatic (host):** Before `vagrant up`, **`make vagrant-cluster`** runs `scripts/tailscale-prune-devices.sh` with tags `tag:k8s-operator` and `tag:k8s` **only when the target VM is not already running** (so live cluster devices are not deleted). Requires `secrets/.env` with OAuth that can **remove devices**; failures are ignored so bring-up still proceeds. On Windows hosts, the Makefile invokes the script via **WSL** (`/mnt/d/work/homelab`); override tags with `make vagrant-cluster TAILSCALE_PRUNE_TAGS="tag:a tag:b"` if needed.
+**Automatic (host):** Before `vagrant up`, **`make vagrant-cluster`** runs `scripts/tailscale-prune-devices.sh` with tags `tag:k8s-operator` and `tag:k8s` **only when the target VM is not already running** (so live cluster devices are not deleted). Before **`make remote-cluster`**, **`scripts/tailscale-prune-cold-remote.sh`** runs the same prune **only when K3s is not yet installed** on the SSH target (skipped on re-runs). Requires `secrets/.env` with OAuth that can **remove devices**; remote path fails the play if prune fails (`tailscale_prune_fail_on_error`). On Windows hosts, the Makefile invokes scripts via **WSL** (`/mnt/d/work/homelab`); override tags with `make vagrant-cluster TAILSCALE_PRUNE_TAGS="tag:a tag:b"` if needed.
 
-**Automatic (in-cluster):** The `k3s_server` role runs the Tailscale API prune when **`/etc/rancher/k3s/k3s.yaml` is not present yet** (first K3s install). On **Vagrant**, `k8s_bootstrap` runs the same prune **before** Tailscale manifests when **`vagrant_run`** is true **and** the **`tailscale` namespace does not exist yet** (typical right after VM recreate, while K3s already exists — so the first-install prune did not run). That clears stale `tailscale-operator*` so the operator can reclaim the base hostname. Skips on later `vagrant provision` once the namespace exists so the live operator device is not deleted. Uses `secrets/.env` on the guest (`/vagrant/...` with `delegate_to: localhost`). Set `tailscale_prune_enabled: false` to disable. OAuth must allow **device removal**; otherwise the playbook logs and continues.
+**Automatic (in-cluster):** The `k3s_server` role runs the Tailscale API prune when **`/etc/rancher/k3s/k3s.yaml` is not present yet** (first K3s install). `k8s_bootstrap` runs the same prune **before** Tailscale manifests when the **`tailscale` namespace does not exist yet** (typical cold start / VM recreate). That clears stale operator/proxy devices so MagicDNS names are free. **Immediately after that prune**, bootstrap re-runs **`ensure-online`** on the host (host uses `tag:k8s-operator` and is deleted by the same prune that ran after `k8s-server` registered it). Skips on later bootstrap when the namespace exists. Set `tailscale_prune_enabled: false` to disable. OAuth must allow **device removal**; otherwise the playbook logs and continues.
+
+**Automatic (every bootstrap — prevents `-1`/`-2` growth):** `k8s_bootstrap` always runs `scripts/tailscale-prune-devices.sh --k8s-operator-duplicates` (conservative: keeps the **newest** device per base name, deletes only **older duplicates offline > `tailscale_prune_duplicate_stale_minutes`**, default 5). This runs on **re-runs too** (namespace exists), so accumulated ghost `tailscale-operator-1/-2`, `dex-1`, etc. are cleaned without touching the live device. The OIDC heal (`tailscale-heal-stale-proxies.yaml`) runs the same duplicates prune before recycling proxies, and triggers when the IdP hostname resolves to an **offline** device (reachability pre-check), not only when DNS fails. To fully reclaim a base name already taken by a live `-N` device, reset its state (`scripts/fix-tailscale-stale-state.sh`) so it re-registers.
 
 **Manual:** Run `scripts/tailscale-prune-devices.sh` (see `--help`) with `bash`, `curl`, `jq`, and `secrets/.env` if you need a one-off outside `make vagrant-cluster`.
 

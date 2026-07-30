@@ -34,13 +34,28 @@ else
 fi
 
 MCP_ENV="${REPO_ROOT}/.cursor/mcp.env"
+GRAFANA_TOKEN=""
 if [[ -f "${MCP_ENV}" ]]; then
   if grep -qE '^[[:space:]]*GRAFANA_SERVICE_ACCOUNT_TOKEN[[:space:]]*=[[:space:]]*.{10,}' "${MCP_ENV}"; then
     ok "GRAFANA_SERVICE_ACCOUNT_TOKEN set"
+    GRAFANA_TOKEN="$(sed -nE 's/^[[:space:]]*GRAFANA_SERVICE_ACCOUNT_TOKEN[[:space:]]*=[[:space:]]*(\S+).*/\1/p' "${MCP_ENV}" | head -n1)"
   else
     fail "GRAFANA_SERVICE_ACCOUNT_TOKEN empty — make grafana-mcp-token"
   fi
   grep -qE '^[[:space:]]*GRAFANA_URL[[:space:]]*=https?://' "${MCP_ENV}" && ok "GRAFANA_URL set" || warn "GRAFANA_URL missing"
+fi
+
+# Live-validate the Grafana token: a present-but-revoked/expired token still returns 401
+# to the grafana MCP. Reuse the same pod-exec path as scripts/grafana-mcp-token.sh so this
+# works without needing the Tailscale URL reachable from the host.
+if [[ -n "${GRAFANA_TOKEN}" ]] && command -v kubectl >/dev/null && [[ -f "${KC}" ]]; then
+  HTTP_CODE="$(kubectl --kubeconfig "${KC}" exec -n monitoring deploy/loki-stack-grafana -c grafana -- \
+    sh -c "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ${GRAFANA_TOKEN}' http://127.0.0.1:3000/api/org" 2>/dev/null)"
+  case "${HTTP_CODE}" in
+    200)     ok "Grafana token accepted (HTTP 200 /api/org)" ;;
+    401|403) fail "Grafana token rejected (HTTP ${HTTP_CODE}) — make grafana-mcp-token, then reload Cursor" ;;
+    *)       warn "Could not validate Grafana token live (HTTP '${HTTP_CODE}') — Grafana pod may be down or unreachable" ;;
+  esac
 fi
 
 [[ -n "${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ]] && ok "GITHUB_PERSONAL_ACCESS_TOKEN" || warn "GITHUB_PERSONAL_ACCESS_TOKEN not set (optional)"

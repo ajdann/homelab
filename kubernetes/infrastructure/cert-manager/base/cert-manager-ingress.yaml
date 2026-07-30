@@ -1,0 +1,24 @@
+---
+# Phase 1.3 ingress default-deny for cert-manager. Inbound: the API server calls the admission webhook
+# (on k3s the apiserver is host-network, so allow both kube-apiserver and host), and Prometheus scrapes
+# metrics (:9402). Allow control-plane + intra-ns + Prometheus. Getting host/kube-apiserver wrong would
+# break the webhook -> CR admission; verified with a server-side dry-run of a Certificate.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: cert-manager-ingress
+  namespace: cert-manager
+spec:
+  description: Default-deny ingress; allow control-plane (webhook from apiserver + kubelet probes) + intra-ns + Prometheus.
+  endpointSelector: {}
+  ingress:
+    - fromEntities:
+        - host
+        - remote-node
+        - kube-apiserver
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: cert-manager
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: prometheus

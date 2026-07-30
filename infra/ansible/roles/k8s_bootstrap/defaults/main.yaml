@@ -26,3 +26,39 @@ k8s_bootstrap_coredns_dnsconfig_delay: 15
 k8s_bootstrap_wait_for_authentik: false
 k8s_bootstrap_authentik_hr_wait_timeout: 600
 k8s_bootstrap_authentik_deploy_wait_timeout: 600
+
+# IdP Tailscale exposure / MagicDNS before host OIDC discovery.
+k8s_bootstrap_tailscale_proxy_pod_retries: 24
+k8s_bootstrap_tailscale_proxy_pod_delay: 15
+k8s_bootstrap_tailscale_proxy_heal_retries: 30
+k8s_bootstrap_tailscale_proxy_heal_delay: 10
+k8s_bootstrap_tailscale_oidc_precheck_retries: 12
+k8s_bootstrap_tailscale_oidc_precheck_delay: 10
+
+# Cilium (aligned with kubernetes/infrastructure/cilium/base/helm-release.yaml)
+k3s_cilium_enable: true
+k3s_cilium_chart_version: '1.19.5'
+k3s_cilium_helm_wait_timeout: 600s
+# Gateway API CRDs (standard channel). Installed before the Cilium Helm release (gatewayAPI.enabled).
+# v1.5.x ships a ValidatingAdmissionPolicy (safe-upgrades.gateway.networking.k8s.io) that BLOCKS
+# installing CRDs older than v1.5.0 — so this pin must not be downgraded below what the cluster has
+# (the install task also skips when the CRDs already exist). Compatible with Cilium 1.19 + Envoy Gateway 1.8.
+k3s_gateway_api_crds_url: 'https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml'
+
+# Prometheus-operator CRDs (PodMonitor/ServiceMonitor/Prometheus/Alertmanager/...). Installed at
+# bootstrap to break a Flux CRD-ordering deadlock: cilium-metrics/blackbox/node-exporter create
+# PodMonitor/ServiceMonitor CRs in the same 'homelab' Kustomization that installs kube-prometheus-stack,
+# so the whole Kustomization dry-run fails until these CRDs exist. helm leaves existing CRDs untouched.
+# Keep roughly aligned with the kube-prometheus-stack version in kubernetes/infrastructure/prometheus.
+k3s_prometheus_operator_crds_url: 'https://github.com/prometheus-operator/prometheus-operator/releases/download/v0.85.0/stripped-down-crds.yaml'
+
+# cert-manager CRDs (Certificate/ClusterIssuer/Issuer/...). Installed at bootstrap for the same reason
+# as prometheus-operator: the local-CA ClusterIssuer + wildcard Certificate live in the same 'homelab'
+# Kustomization that installs cert-manager, so the whole Kustomization apply fails on unknown kinds until
+# these CRDs exist. Keep the version aligned with the cert-manager chart in
+# kubernetes/infrastructure/cert-manager/base/helm-release.yaml. The chart (crds.enabled + CreateReplace)
+# adopts them afterwards.
+k3s_cert_manager_crds_url: 'https://github.com/cert-manager/cert-manager/releases/download/v1.20.3/cert-manager.crds.yaml'
+
+# SOPS Age private key on Ansible controller (gitignored secrets/age.key).
+sops_age_key_path: '{{ playbook_dir }}/../../../secrets/age.key'

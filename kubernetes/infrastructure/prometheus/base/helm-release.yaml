@@ -103,10 +103,6 @@ spec:
       enabled: false
 
     prometheus-node-exporter:
-      # systemd collector talks to host D-Bus; K3s/containerd AppArmor blocks it without unconfined.
-      # https://github.com/prometheus-community/helm-charts/issues/2304
-      podAnnotations:
-        container.apparmor.security.beta.kubernetes.io/node-exporter: unconfined
       # hostRootFsMount adds --path.rootfs in the chart; also listing it in extraArgs duplicates the flag and crashes node-exporter.
       hostRootFsMount:
         enabled: false
@@ -116,19 +112,26 @@ spec:
           mountPath: /host/root
           readOnly: true
           type: Directory
-      # Homelab low-resource: core metrics + PSI only (drops processes/interrupts/tcpstat/systemd).
+      # Core metrics + PSI, plus processes/tcpstat (default-disabled in node-exporter) so the
+      # node-exporter-full dashboard's PID/thread/process/TCP-stat/socket panels populate.
+      # NOTE: --collector.systemd is intentionally omitted — it needs the host systemd private /
+      # D-Bus socket mounted into the pod (privileged), which isn't worth it for a single homelab
+      # node, so the dashboard's "Systemd *" panels stay empty by design.
       extraArgs:
         - --path.rootfs=/host/root
         - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
         - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs)$
         - --collector.pressure
+        - --collector.processes
+        - --collector.tcpstat
+      # CPU 50m -> 100m: node-exporter was ~72% throttled (scrape latency/gaps).
       resources:
         requests:
           memory: 64Mi
           cpu: 25m
         limits:
           memory: 128Mi
-          cpu: 50m
+          cpu: 100m
       prometheus:
         monitor:
           interval: 120s
@@ -158,19 +161,23 @@ spec:
         labels:
           headlamp-prometheus: "true"
       prometheusSpec:
+        # Accept remote-write (Tempo metrics-generator pushes service-graph + span RED metrics here for
+        # the Grafana service graph). See kubernetes/infrastructure/tempo/base/helm-release.yaml.
+        enableRemoteWriteReceiver: true
         labels:
           app.kubernetes.io/name: prometheus
         podMetadata:
           labels:
             app.kubernetes.io/name: prometheus
             headlamp-prometheus: "true"
+        # CPU 300m -> 400m: Prometheus was ~18% throttled at 120s scrape.
         resources:
           requests:
             memory: 384Mi
             cpu: 100m
           limits:
             memory: 768Mi
-            cpu: 300m
+            cpu: 400m
         securityContext:
           runAsNonRoot: true
           runAsUser: 1000
@@ -186,9 +193,81 @@ spec:
         retention: 3d
         scrapeInterval: 120s
         evaluationInterval: 120s
+        # CrowdSec Security Engine runs on the host (infra/ansible/roles/crowdsec) and exposes
+        # Prometheus metrics on node:6060. Discover the node via SD and rewrite the port; the
+        # nftables backstop blocks :6060 from the public internet. Dashboard: loki-stack "Security".
+        additionalScrapeConfigs:
+          - job_name: crowdsec
+            scheme: http
+            metrics_path: /metrics
+            kubernetes_sd_configs:
+              - role: node
+            relabel_configs:
+              # $${1} escapes Flux postBuild envsubst (renders to literal ${1} for Prometheus).
+              - source_labels: [__address__]
+                regex: '(.*):.*'
+                replacement: '$${1}:6060'
+                target_label: __address__
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: instance
+              - target_label: cluster
+                replacement: homelab
+          # nftables exporter (infra/ansible/roles/nftables_exporter) on node:9630 exposes the
+          # host_firewall backstop named-counter metrics. Blocked from the public internet by the
+          # backstop itself. Dashboard: loki-stack "Network" (Homelab nftables backstop).
+          - job_name: nftables
+            scheme: http
+            metrics_path: /metrics
+            kubernetes_sd_configs:
+              - role: node
+            relabel_configs:
+              - source_labels: [__address__]
+                regex: '(.*):.*'
+                replacement: '$${1}:9630'
+                target_label: __address__
+              - source_labels: [__meta_kubernetes_node_name]
+                target_label: instance
+              - target_label: cluster
+                replacement: homelab
+          # Blackbox HTTP auto-discovery: any Service annotated prometheus.io/probe="true" gets a
+          # synthetic probe via the blackbox exporter (module http_internal by default; override per
+          # service with annotation prometheus.io/probe-module). Opt-in so we don't probe headless or
+          # non-HTTP services. New apps get synthetic monitoring by adding the annotation — no edits here.
+          - job_name: blackbox-http-services
+            metrics_path: /probe
+            params:
+              module: [http_internal]
+            kubernetes_sd_configs:
+              - role: service
+            relabel_configs:
+              - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_probe]
+                action: keep
+                regex: "true"
+              - source_labels: [__meta_kubernetes_service_annotation_prometheus_io_probe_module]
+                target_label: __param_module
+                regex: (.+)
+              - source_labels: [__address__]
+                target_label: __param_target
+              - target_label: __address__
+                replacement: blackbox-exporter.blackbox-exporter.svc.cluster.local:9115
+              - source_labels: [__param_target]
+                target_label: instance
+              - source_labels: [__meta_kubernetes_namespace]
+                target_label: namespace
+              - source_labels: [__meta_kubernetes_service_name]
+                target_label: service
+              - target_label: cluster
+                replacement: homelab
+    # Enabled: the kube-prometheus default rules (KubePodCrashLooping, KubeContainerWaiting,
+    # CPUThrottlingHigh, Kube*Overcommit, node PSI, etc.) were firing into the void because there
+    # was no Alertmanager. With it enabled, Prometheus connects and the Alertmanager UI lists active
+    # alerts. Default route uses the 'null' receiver (no external notifications yet) — wire a real
+    # receiver (ntfy/Discord/Slack/email) later via alertmanagerSpec/config.
     alertmanager:
-      enabled: false
+      enabled: true
       alertmanagerSpec:
+        # Served at alertmanager.${DOMAIN} (root) via Envoy Gateway subdomain routing.
+        externalUrl: 'https://alertmanager.${DOMAIN}'
         resources:
           requests:
             memory: 128Mi
