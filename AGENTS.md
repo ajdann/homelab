@@ -50,8 +50,8 @@ homelab/
 | Local Vagrant cluster | `make vagrant-cluster` | Vagrant up + in-VM provisioning |
 | Add K8s component | `kubernetes/infrastructure/<name>/` or `kubernetes/apps/<name>/` | Follow base/overlays/dev pattern |
 | Enable/disable component | `kubernetes/infrastructure/overlays/dev/kustomization.yaml` or `kubernetes/apps/overlays/dev/kustomization.yaml` | Comment/uncomment resource line |
-| Flux branch (GitOps) | `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` | Normally `dev`; feature branches temporarily — see `.cursor/rules/git-workflow.mdc` |
-| Switch live cluster to a git branch | `make flux-set-branch BRANCH=feature/foo` | **Required** after gitrepository.yaml change — patch GitRepository + reconcile |
+| Flux branch (GitOps) | `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` | **Always `dev`** — validate on PR, no repointing. See `.cursor/rules/git-workflow.mdc` |
+| Live-test a feature branch (rare) | `make flux-set-branch BRANCH=feature/foo` | **Escape hatch only** — patches live GitRepository CR; always `flux-set-branch BRANCH=dev` after |
 | Add Ansible role | `infra/ansible/roles/<name>/` | tasks/, defaults/, vars/, handlers/ |
 | Add Kyverno policy | `kubernetes/infrastructure/kyverno/base/policies/` | Then add to kustomization.yaml |
 | Tailscale OAuth | `secrets/.env` → Ansible creates K8s Secret | See `.env.example` for format |
@@ -120,33 +120,29 @@ bash kubernetes/infrastructure/wazuh/base/certs/indexer_cluster/generate_certs.s
 # Terraform (Proxmox only)
 cd infra/terraform && terraform apply
 
-# Flux: point live cluster at a git branch (feature testing)
+# Flux: ESCAPE HATCH only — live-test a feature branch before merge, then return to dev
 make flux-set-branch BRANCH=feature/my-topic
+make flux-set-branch BRANCH=dev
 ```
 
 ## GIT / FLUX WORKFLOW
 
+Flux **permanently tracks `dev`**. Validate on the **PR via CI**; **do not repoint** Flux for normal work.
+
 ```
-feature/short-topic  →  PR  →  dev  →  cluster (Flux on dev)
-                              ↘
-                                 PR  →  main  (optional)
+feature/short-topic  →  PR  →  dev  →  cluster (Flux always on dev)
+                                    ↘ (optional) PR → main (archive, not deployed)
 ```
 
-**Both steps required** for cluster-facing work:
-
-1. **Git:** edit `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` → push branch
-2. **Live cluster:** `make flux-set-branch BRANCH=...` (or kubectl / Flux MCP / flux CLI) — **YAML alone does not switch the cluster**
-
-| Phase | Git (`gitrepository.yaml`) | Live cluster |
-|-------|---------------------------|--------------|
-| Start feature | `branch: feature/foo` | `make flux-set-branch BRANCH=feature/foo` |
-| Finish | `branch: dev` in PR | After merge: `make flux-set-branch BRANCH=dev` |
+1. Branch from `dev` → make changes (leave `gitrepository.yaml` on `branch: dev`) → push.
+2. Open **PR into `dev`** → existing CI validates → **human merges** → Flux deploys. No repointing.
+3. **Escape hatch (rare):** to see a feature running on the cluster *before* merge, `make flux-set-branch BRANCH=feature/foo`, test, then **always** `make flux-set-branch BRANCH=dev`. Prefer a preview namespace for risky app changes.
 
 Full rules: `.cursor/rules/git-workflow.mdc`
 
 ## NOTES
 
-- **Flux default branch:** `dev` in `gitrepository.yaml` (feature branches are temporary)
+- **Flux deploy branch:** `dev` in `gitrepository.yaml` — **always** (validate on PR, no repointing; `flux-set-branch` is a rare escape hatch). See `.cursor/rules/git-workflow.mdc`
 - **GitOps interval**: GitRepository polls every 10s, Kustomization reconciles every 1m
 - **infrastructure/ has 11 active components** (2 core: Tailscale + Reloader, 7 security, 1 monitoring: loki-stack, 1 app). Others (dashboard, traefik, prometheus, etc.) are commented out in `kubernetes/infrastructure/overlays/dev/kustomization.yaml`
 - **2 apps active** in `apps/`: Homepage + **Dex** (the OIDC IdP for Grafana/Headlamp/Policy Reporter, served via the Envoy Gateway at `dex.${DOMAIN}`). Others (pocket-id, authentik, adguard, gitea, nextcloud, seafile) commented out in `kubernetes/apps/overlays/dev/kustomization.yaml` — pocket-id/authentik superseded by Dex

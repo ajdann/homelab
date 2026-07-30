@@ -1,0 +1,46 @@
+name: Claude
+
+# AI build assistant (Phase 0 MVP — see docs/research/agentic-workflow-findings.md).
+#
+# Workflow: discuss in Cursor/Claude -> open a GitHub issue with the plan ->
+# comment "@claude implement this" on the issue -> Claude opens a PR on a
+# feature branch -> the existing 6 CI workflows validate it (+ optional
+# "@claude review") -> a HUMAN merges -> Flux deploys on dev (no repointing).
+#
+# The action deliberately CANNOT merge — the human merge gate is preserved.
+# Requires repo secret ANTHROPIC_API_KEY and the Claude GitHub App installed.
+# NOTE: issue/issue_comment events use the workflow file from the repo's
+# DEFAULT branch, so this file must exist on the default branch to react to
+# "@claude" mentions on issues.
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [assigned]
+
+jobs:
+  claude:
+    # React only to explicit "@claude" mentions, or issues assigned to Claude.
+    if: >-
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'issues' && github.event.action == 'assigned')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write        # create feature branch + commits
+      pull-requests: write   # open PRs, comment
+      issues: write          # respond on issues
+      id-token: write        # OIDC (auth); no merge permission granted
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Claude Code
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
