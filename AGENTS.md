@@ -50,8 +50,8 @@ homelab/
 | Local Vagrant cluster | `make vagrant-cluster` | Vagrant up + in-VM provisioning |
 | Add K8s component | `kubernetes/infrastructure/<name>/` or `kubernetes/apps/<name>/` | Follow base/overlays/dev pattern |
 | Enable/disable component | `kubernetes/infrastructure/overlays/dev/kustomization.yaml` or `kubernetes/apps/overlays/dev/kustomization.yaml` | Comment/uncomment resource line |
-| Flux branch (GitOps) | `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` | **Always `dev`** — validate on PR, no repointing. See `.cursor/rules/git-workflow.mdc` |
-| Live-test a feature branch (rare) | `make flux-set-branch BRANCH=feature/foo` | **Escape hatch only** — patches live GitRepository CR; always `flux-set-branch BRANCH=dev` after |
+| Flux branch (GitOps) | `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` | **Always `dev`** — deploy-on-push; PRs go to `main`; no repointing. See `.cursor/rules/git-workflow.mdc` |
+| Live-test a branch (rare) | `make flux-set-branch BRANCH=<branch>` | **Escape hatch only** — patches live GitRepository CR; always `flux-set-branch BRANCH=dev` after |
 | Add Ansible role | `infra/ansible/roles/<name>/` | tasks/, defaults/, vars/, handlers/ |
 | Add Kyverno policy | `kubernetes/infrastructure/kyverno/base/policies/` | Then add to kustomization.yaml |
 | Tailscale OAuth | `secrets/.env` → Ansible creates K8s Secret | See `.env.example` for format |
@@ -127,22 +127,23 @@ make flux-set-branch BRANCH=dev
 
 ## GIT / FLUX WORKFLOW
 
-Flux **permanently tracks `dev`**. Validate on the **PR via CI**; **do not repoint** Flux for normal work.
+Flux **permanently tracks `dev`** → **pushing to `dev` deploys**. **Do not repoint** Flux. **PRs go to `main`**
+(GitHub default branch + reviewed stable archive; not deployed).
 
 ```
-feature/short-topic  →  PR  →  dev  →  cluster (Flux always on dev)
-                                    ↘ (optional) PR → main (archive, not deployed)
+push (you or the AI)  →  dev  →  cluster (Flux always on dev, deploy-on-push)
+                            ↘  PR  →  main  (reviewed stable archive / default branch)
 ```
 
-1. Branch from `dev` → make changes (leave `gitrepository.yaml` on `branch: dev`) → push.
-2. Open **PR into `dev`** → existing CI validates → **human merges** → Flux deploys. No repointing.
-3. **Escape hatch (rare):** to see a feature running on the cluster *before* merge, `make flux-set-branch BRANCH=feature/foo`, test, then **always** `make flux-set-branch BRANCH=dev`. Prefer a preview namespace for risky app changes.
+1. Work on `dev` → **push** → Flux deploys. Leave `gitrepository.yaml` on `branch: dev`. **No pre-deploy gate** (CI runs on push as a signal; `git revert` if bad).
+2. Periodically **PR `dev → main`** to advance the reviewed stable/default branch (deploys nothing).
+3. **Escape hatch (rare):** live-test a branch before pushing to `dev` — `make flux-set-branch BRANCH=<b>`, test, then **always** `make flux-set-branch BRANCH=dev`.
 
 Full rules: `.cursor/rules/git-workflow.mdc`
 
 ## NOTES
 
-- **Flux deploy branch:** `dev` in `gitrepository.yaml` — **always** (validate on PR, no repointing; `flux-set-branch` is a rare escape hatch). See `.cursor/rules/git-workflow.mdc`
+- **Flux deploy branch:** `dev` in `gitrepository.yaml` — **always** (deploy-on-push; PRs go to `main`; no repointing; `flux-set-branch` is a rare escape hatch). See `.cursor/rules/git-workflow.mdc`
 - **GitOps interval**: GitRepository polls every 10s, Kustomization reconciles every 1m
 - **infrastructure/ has 11 active components** (2 core: Tailscale + Reloader, 7 security, 1 monitoring: loki-stack, 1 app). Others (dashboard, traefik, prometheus, etc.) are commented out in `kubernetes/infrastructure/overlays/dev/kustomization.yaml`
 - **2 apps active** in `apps/`: Homepage + **Dex** (the OIDC IdP for Grafana/Headlamp/Policy Reporter, served via the Envoy Gateway at `dex.${DOMAIN}`). Others (pocket-id, authentik, adguard, gitea, nextcloud, seafile) commented out in `kubernetes/apps/overlays/dev/kustomization.yaml` — pocket-id/authentik superseded by Dex

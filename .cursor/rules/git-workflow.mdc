@@ -1,71 +1,69 @@
 ---
-description: Git branching + Flux deploy workflow — Flux stays on dev, validate on PR, no repointing
+description: Git branching + Flux deploy workflow — Flux on dev (deploy-on-push), PRs go to main
 alwaysApply: true
 ---
 
 # Git & Flux workflow
 
-**Deploy branch:** `dev` — Flux **permanently** tracks `dev`, in git and on the live cluster.
-`kubernetes/clusters/homelab/flux-system/gitrepository.yaml` always says `branch: dev`.
-**Archive branch:** `main` — optional known-good snapshot; merge `dev` → `main` when you want one. Flux does
-**not** track `main`.
+**Deploy branch:** `dev` — Flux **permanently** tracks `dev`. **Pushing to `dev` deploys.**
+`kubernetes/clusters/homelab/flux-system/gitrepository.yaml` always says `branch: dev`; never repoint Flux.
+**Default + stable branch:** `main` — the GitHub **default** branch and reviewed **stable archive**. Updated
+**only** via PR from `dev`. **Not deployed.**
 
 ```
-feature/short-topic  →  PR  →  dev  →  cluster (Flux always on dev)
-                                    ↘ (optional) PR → main (archive)
+push (you or the AI)  →  dev  →  cluster (Flux always on dev, deploy-on-push)
+                            ↘  PR  →  main  (reviewed stable archive / default branch)
 ```
 
-## Core model: validate on the PR, never repoint Flux
+## Model
 
-Flux stays on `dev`. Feature branches are validated by **CI on the PR** (kustomize build/dry-run, kubesec,
-checkov, trivy, gitleaks, yamllint) — **not** by repointing the live cluster. After a human merges to `dev`,
-Flux deploys automatically.
+- **Push directly to `dev`** for normal work — humans and the AI. **No PR gate into `dev`.** Flux deploys on
+  push.
+- **No pre-deploy gate by design** — speed over gating on a solo, revert-friendly homelab. CI runs on push as
+  a **signal**; it does **not** block Flux. Safety net = CI signal + `git revert` + Flux self-heal.
+- **PRs go `dev → main`** to promote a reviewed, stable snapshot and keep the default branch clean. `main` is
+  **not deployed**; merging to it deploys nothing.
+- **Flux never repoints.** `gitrepository.yaml` stays on `branch: dev`. `flux-set-branch` is a rare escape
+  hatch only (below).
 
-**Do NOT** change `gitrepository.yaml`'s branch or run `flux-set-branch` as part of normal feature work. This
-**replaces** the old two-step "repoint Flux to the feature branch, then repoint back" dance.
+## Normal work
 
-## When starting a feature (K8s / Flux / homelab manifest work)
+1. `git checkout dev && git pull` → make changes → commit → **push to `dev`** → Flux deploys. Leave
+   `gitrepository.yaml` on `branch: dev`.
+2. CI runs on the push as a **signal** (does not block Flux). If it fails or the change misbehaves,
+   `git revert` and push again.
+3. Periodically open a **PR `dev → main`** to advance the reviewed stable/default branch. Review there; merge
+   when happy. Keep `main` an ancestor of `dev` by only merging `dev → main`; if a reviewer commits into the
+   PR, merge `main` back into `dev`.
 
-1. `git fetch origin && git checkout dev && git pull origin dev`
-2. `git checkout -b feature/<short-topic>` (or `fix/<short-topic>`)
-3. Make changes. **Leave `gitrepository.yaml` on `branch: dev`.**
-4. Commit and push the feature branch.
-5. Open a **PR into `dev`**. Let CI validate.
-6. **Human reviews + merges** → Flux deploys on `dev`. Delete the feature branch.
+## AI changes
 
-## Escape hatch: live-testing a feature branch on the cluster (rare)
+- The AI also targets `dev` (deploy-on-push). ⚠️ Autonomous changes deploy **without a human gate** — accepted
+  for this experimental homelab; mitigations are CI-as-signal + `git revert`.
+- The managed **Claude Code GitHub Action is PR-based** (opens a PR, cannot merge). To approximate "direct to
+  `dev`", either **click-merge** its PR to `dev` or enable **branch auto-merge** on `dev`. True agent
+  direct-push is a Phase-2 self-hosted-builder concern.
+- Agents must not touch the Flux branch or run `flux-set-branch`.
 
-Only when a change genuinely must be seen **running on the cluster before merge** (CI dry-run isn't enough):
+## Escape hatch: live-test a branch before it hits `dev` (rare)
 
-1. `make flux-set-branch BRANCH=feature/<short-topic>` (patches the live `GitRepository` CR + reconciles; does
-   **not** require editing `gitrepository.yaml`).
+Only if a change must be seen running on the cluster **before** you push it to `dev`:
+
+1. `make flux-set-branch BRANCH=<branch>` (patches the live `GitRepository` CR; does **not** edit
+   `gitrepository.yaml`).
 2. Verify:
    ```bash
    kubectl --kubeconfig secrets/kubeconfig-tailscale get gitrepository homelab-repo -n flux-system -o jsonpath='{.spec.ref.branch}{"\n"}'
    ```
-   → shows the feature branch.
-3. Test on the cluster.
-4. **Always return to dev afterwards:** `make flux-set-branch BRANCH=dev` and re-verify. Never leave the
-   cluster on a feature branch.
-
-Prefer a **preview namespace** over repointing for risky app changes when possible. If kubeconfig is missing,
-run `make kubeconfig-tailscale` first (see `mcp-homelab.mdc`).
-
-## Human merge gate (mandatory)
-
-- Merge to `dev` = live deploy. **A human merges** — no agent auto-merge. Agents open and review PRs only.
-- Agents work only on `feature/*`; never push directly to `dev`/`main`.
-- Recovery from a bad merge: `git revert` → Flux self-heals (`kubernetes/**` errors are usually caught by CI
-  first).
+3. Test, then **always** `make flux-set-branch BRANCH=dev` and re-verify. Never leave the cluster off `dev`.
+   Prefer a **preview namespace** over repointing for risky app changes. If kubeconfig is missing, run
+   `make kubeconfig-tailscale` first (see `mcp-homelab.mdc`).
 
 ## Do not
 
-- Do **not** repoint Flux (`flux-set-branch` / edit the `gitrepository.yaml` branch) for normal feature work —
-  validate on the PR instead.
-- Do **not** leave the cluster on a feature branch after using the escape hatch.
-- Do **not** push feature work directly to `dev`/`main` without a PR (unless the user explicitly requests a
-  hotfix).
-- Do **not** point Flux at `main` without user approval.
+- Do **not** repoint Flux for normal work; `gitrepository.yaml` stays on `branch: dev`.
+- Do **not** point Flux at `main` (it is not a deploy branch) without user approval.
+- Do **not** leave the cluster on a non-`dev` branch after using the escape hatch.
 
 ## File
 

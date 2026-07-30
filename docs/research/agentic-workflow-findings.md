@@ -48,10 +48,14 @@ capability stays scoped per project.
 
 ## Hard constraints (decided)
 
-1. **Human merge gate is mandatory.** Merge to `dev` triggers a live Flux deploy to the cluster, so no agent
-   auto-merges. Agents open and review PRs; a human presses merge. `kubernetes/**` changes still need the
-   separate `make flux-set-branch` step — never wire that into automation. (Aligns with
-   `.cursor/rules/git-workflow.mdc` and `git-no-push-without-approval.mdc`.)
+1. **Deploy-on-push to `dev`; PRs go to `main`.** Flux permanently tracks `dev`, so **pushing to `dev`
+   deploys** — both humans **and the AI** push directly to `dev` (no PR gate into `dev`). There is **no
+   pre-deploy human gate** by design (speed over gating on a solo, revert-friendly homelab); the safety net is
+   **CI-as-signal + `git revert` + Flux self-heal**. **PRs go `dev → main`** to promote a reviewed, stable
+   snapshot (`main` = default branch, **not deployed**). `flux-set-branch` stays a rare escape hatch; never
+   wire it into automation. ⚠️ Consequence: the AI auto-deploys — **accepted risk** (revised 2026-07-30; this
+   supersedes the original "human merge gate is mandatory" constraint). See Branching model +
+   `.cursor/rules/git-workflow.mdc`.
 2. **Do NOT use the company-managed Cursor subscription for this private project.** On a company/team plan,
    service-account keys, usage, and agent activity are visible to the org admin, may violate acceptable-use,
    and the org can rotate/revoke keys (breaking the automation). Keep personal and work credentials separate.
@@ -383,45 +387,50 @@ cluster (human-promoted only) vs **disposable** sandbox VMs the agent owns.
 - **pfSense / firewall** (`pfsense-config.xml`) → classic self-lockout.
 - **Single real node = no self-heal** → until multi-VM, any agent infra apply to it stays L0 (author-only).
 
-## Branching model — Flux on `dev`, no repointing · decided 2026-07-30
+## Branching model — Flux on `dev` (deploy-on-push), PRs to `main` · decided 2026-07-30
 
-**Problem with the old model:** feature branch → `flux-set-branch` to it → test → merge → `flux-set-branch`
-back to `dev` (the two-step repoint dance in `git-workflow.mdc`). It exists only to *live-test a feature branch
-on the cluster before merge*, and it's fiddly and error-prone — especially for an AI to automate.
+**Goals:** (a) never repoint Flux between branches; (b) no PR friction on day-to-day work.
 
-**Decision:** validate on the **PR via CI**, not on the live cluster. Then Flux never moves.
-
+**Model:**
 - **Flux permanently tracks `dev`.** `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` always says
-  `branch: dev`.
-- Feature branch → **PR into `dev`** → existing CI validates (kustomize build/dry-run, kubesec, checkov, trivy,
-  gitleaks, yamllint) → **human merges** → Flux deploys. **No repointing, ever, in the normal path.**
-- `make flux-set-branch` is demoted to a **rare escape hatch** for the occasional change you truly must see
-  running before merge — not the default.
-- `main` = optional "known-good" archive (merge `dev` → `main` when you want a snapshot); **not deployed**.
+  `branch: dev`. **Pushing to `dev` deploys.**
+- **Push directly to `dev`** for normal work — humans *and* the AI. No PR gate into `dev`.
+- **PRs go `dev → main`.** `main` is the **default branch** + reviewed **stable archive**; **not deployed**.
+  Merging to `main` deploys nothing — it just advances the stable line.
+- `make flux-set-branch` = **rare escape hatch** only (live-test a branch before pushing to `dev`); always
+  return to `dev`.
 
-**Why single-branch (not a dev+main deploy split):** two deploy branches only pay off with two
-environments/clusters. One single-node cluster → one deploy branch is correct; a split just adds ceremony.
+**Accepted tradeoff — no pre-deploy gate:** every push to `dev` goes live; CI runs on push as a **signal** but
+does **not** block Flux. Chosen deliberately (solo, experimental, revertible). Safety net = CI signal +
+`git revert` + Flux self-heal. ⚠️ This also means **the AI auto-deploys** (it pushes to `dev` too) — accepted.
 
-**Rejected idea (polarity bug):** "Flux stays on `dev`, but PRs/validation go to `main`" would deploy the
-*unvalidated* `dev` while the *validated* `main` sits undeployed — inverted. Whatever branch Flux tracks **is**
-what's live, so validated PRs must land on that branch.
+**Why `main` is the PR target (not `dev`):** keeps the default/public branch clean and reviewed without
+slowing the deploy branch. `main` stays an ancestor of `dev` as long as you only merge `dev → main` (if a
+reviewer edits the `main` PR, merge `main` back into `dev`).
 
-**What we give up + mitigations:** lose pre-merge live-cluster testing → covered by CI dry-run, Flux self-heal
-+ `git revert`, the occasional escape-hatch repoint, or a preview namespace for risky app changes. Acceptable
-given the "experimental, can revert" posture.
+**AI mechanism caveat:** the managed **Claude Code Action is PR-based** (opens a PR, cannot merge). To
+approximate "AI pushes to `dev`", either **click-merge** its PR to `dev` immediately or enable **branch
+auto-merge** on `dev`. True agent *direct-push* is a Phase-2 self-hosted-builder concern.
 
-**Supersedes** the two-step repoint workflow in `.cursor/rules/git-workflow.mdc` and the `AGENTS.md` Git/Flux
-sections (both updated 2026-07-30).
+**Rejected earlier idea (polarity bug), noted for the record:** "Flux on `dev`, but PRs/validation on `main`"
+was considered as a *pre-deploy gate* — it fails at that (deploys unvalidated `dev`, leaves validated `main`
+undeployed). We are **not** using it as a gate; we're using `dev → main` PRs purely as **post-deploy
+promotion** to a stable branch, which is coherent.
+
+**Supersedes** the original "feature → PR → dev, human merge gate" model and the two-step repoint workflow.
+`.cursor/rules/git-workflow.mdc` and the `AGENTS.md` Git/Flux sections updated 2026-07-30.
 
 ## Recommended rollout (phased)
 
 1. **Phase 0 — MVP (decided starting point): GitHub-native, nothing self-hosted.**
    Discuss in Cursor/Claude → create a **GitHub issue** (the plan) → comment **`@claude implement`** →
-   **Claude Code GitHub Action** (`anthropics/claude-code-action@v1`, GitHub-hosted runners) opens a PR on a
-   `feature/*` branch → existing **6 CI workflows validate** + optional **`@claude review`** → **human merges**
-   → Flux deploys on `dev` (no repointing). Setup: personal `ANTHROPIC_API_KEY` secret + Claude GitHub App +
-   `.github/workflows/claude.yml`. "From anywhere / persistent context" is covered for the MVP by GitHub
-   issues/PRs + the GitHub mobile app. Reuses CI + Flux + human-merge gate already in place.
+   **Claude Code GitHub Action** (`anthropics/claude-code-action@v1`, GitHub-hosted runners) opens a PR →
+   **merge to `dev`** (click-merge or branch auto-merge — no pre-deploy gate by design) → Flux deploys on
+   `dev`. Existing **6 CI workflows** run on the push/PR as a **signal** (+ optional **`@claude review`**).
+   Periodically **PR `dev → main`** to advance the stable/default branch. Setup: personal `ANTHROPIC_API_KEY`
+   + Claude GitHub App + `.github/workflows/claude.yml` (**must live on `main`, the default branch**, for
+   issue triggers). "From anywhere / persistent context" is covered for the MVP by GitHub issues/PRs + the
+   GitHub mobile app.
 2. **Phase 1 — chat front door (Hermes, already deployed):** use Hermes (Telegram) as the from-anywhere brain
    that discusses and drafts the issue; keep the builder as the Claude Action. Adds true shared conversational
    context across devices (the part GitHub threads don't give).

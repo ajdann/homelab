@@ -3,14 +3,17 @@ name: Claude
 # AI build assistant (Phase 0 MVP — see docs/research/agentic-workflow-findings.md).
 #
 # Workflow: discuss in Cursor/Claude -> open a GitHub issue with the plan ->
-# comment "@claude implement this" on the issue -> Claude opens a PR on a
-# feature branch -> the existing 6 CI workflows validate it (+ optional
-# "@claude review") -> a HUMAN merges -> Flux deploys on dev (no repointing).
+# comment "@claude implement this" -> Claude opens a PR -> the existing 6 CI
+# workflows run as a signal (+ optional "@claude review") -> merge to dev
+# (click-merge or branch auto-merge; no pre-deploy gate by design) -> Flux
+# deploys on dev. Periodically PR dev -> main (default/stable, not deployed).
 #
-# The action deliberately CANNOT merge — the human merge gate is preserved.
+# Branching model: Flux permanently tracks dev (deploy-on-push); PRs go to
+# main. The action is PR-based (it cannot merge itself) — to approximate
+# "AI pushes to dev", click-merge its PR or enable branch auto-merge on dev.
 # Requires repo secret ANTHROPIC_API_KEY and the Claude GitHub App installed.
 # NOTE: issue/issue_comment events use the workflow file from the repo's
-# DEFAULT branch, so this file must exist on the default branch to react to
+# DEFAULT branch (main), so this file MUST exist on main to react to
 # "@claude" mentions on issues.
 
 on:
