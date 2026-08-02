@@ -20,6 +20,11 @@ spec:
         namespace: gitea
   values:
     replicaCount: 1
+    # Single replica on one RWO PVC with a sqlite DB + leveldb queue: a RollingUpdate would run two pods
+    # against the same volume and deadlock on the queue lock (resource temporarily unavailable). Recreate
+    # tears down the old pod before starting the new one.
+    strategy:
+      type: Recreate
     resources:
       limits:
         cpu: 1000m
