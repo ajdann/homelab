@@ -121,10 +121,13 @@ spec:
         # Accounts are managed in Dex, not Gitea: auto-create on first OIDC login and auto-link to an
         # existing user when the email matches, so Dex login never shows the register/link interstitial.
         # (ENABLE_AUTO_REGISTRATION only works here in [oauth2_client]; it is a no-op under [server].)
+        # USERNAME must be a claim Dex actually emits: it sends sub/email/name/groups but NOT nickname or
+        # preferred_username, so `nickname` breaks auto-register. `email` derives the username from the email
+        # local part (e.g. admin@homelab.local -> admin) and auto-links to the matching local admin account.
         oauth2_client:
           ENABLE_AUTO_REGISTRATION: true
           ACCOUNT_LINKING: auto
-          USERNAME: nickname
+          USERNAME: email
         database:
           DB_TYPE: sqlite3
         session:
