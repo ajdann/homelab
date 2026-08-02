@@ -1,0 +1,11 @@
+---
+# Immich publishes its chart to an OCI registry (the HTTP repo is deprecated).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: immich
+  namespace: immich
+spec:
+  type: oci
+  interval: 1h
+  url: oci://ghcr.io/immich-app/immich-charts

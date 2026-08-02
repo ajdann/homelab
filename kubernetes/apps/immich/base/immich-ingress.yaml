@@ -1,0 +1,33 @@
+---
+# Default-deny ingress for the immich namespace. The Envoy Gateway proxy reaches the immich server
+# (port 2283); intra-namespace covers server -> Postgres (5432) / valkey (6379) / machine-learning (3003).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: immich-ingress
+  namespace: immich
+  labels:
+    app.kubernetes.io/name: immich
+spec:
+  description: Default-deny ingress; allow Envoy Gateway to the server (2283) and intra-namespace backends.
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+      toPorts:
+        - ports:
+            - port: "2283"
+              protocol: TCP
+    # Postgres, valkey, and machine-learning are reached by the immich server within the namespace.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: immich
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+            - port: "6379"
+              protocol: TCP
+            - port: "3003"
+              protocol: TCP

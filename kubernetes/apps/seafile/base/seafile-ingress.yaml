@@ -1,0 +1,31 @@
+---
+# Default-deny ingress for the seafile namespace. The Envoy Gateway proxy reaches the seafile web app
+# (port 80); the seafile pod reaches its MariaDB (3306) + Redis (6379) intra-namespace.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: seafile-ingress
+  namespace: seafile
+  labels:
+    app.kubernetes.io/name: seafile
+spec:
+  description: Default-deny ingress; allow Envoy Gateway to the web app (80) and intra-namespace DB/Redis.
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # MariaDB + Redis are reached by the seafile pod within the namespace.
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: seafile
+      toPorts:
+        - ports:
+            - port: "3306"
+              protocol: TCP
+            - port: "6379"
+              protocol: TCP

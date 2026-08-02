@@ -19,76 +19,98 @@ spec:
         name: nextcloud
         namespace: nextcloud
   values:
+    # Exposure is handled by the Envoy Gateway HTTPRoute (base/httproute.yaml); disable the chart Ingress
+    # (retired per-service Tailscale ingress). TLS terminates at the gateway with the home.lab wildcard cert.
     ingress:
-      enabled: true
-      className: 'tailscale'
-      annotations:
-        tailscale.com/tags: tag:k8s-operator
-        gethomepage.dev/enabled: 'true'
-        gethomepage.dev/name: 'Nextcloud'
-        gethomepage.dev/description: 'File storage'
-        gethomepage.dev/group: 'Homelab Services'
-        gethomepage.dev/icon: 'nextcloud.png'
-        gethomepage.dev/href: 'https://nextcloud.${DOMAIN}'
-        # For loadbalance over multiple Pods, it is useful to configure sticky session
-        # nginx.ingress.kubernetes.io/affinity: cookie
-        # traefik.ingress.kubernetes.io/service.sticky.cookie: "true"
-        # haproxy-ingress.github.io/affinity: cookie
-      hosts:
-        - host: nextcloud
-          paths:
-            - path: /
-              pathType: ImplementationSpecific
-      tls:
-        - hosts:
-            - nextcloud
+      enabled: false
     nextcloud:
-      host: 'nextcloud'
+      host: 'nextcloud.${DOMAIN}'
+      # Behind the Envoy Gateway: trust the external host and force https so generated URLs + the OIDC
+      # redirect land on https://nextcloud.${DOMAIN}.
       trustedDomains:
         - 'nextcloud.${DOMAIN}'
-        - 'nextcloud'
       existingSecret:
         enabled: true
         secretName: nextcloud-admin-credentials
         usernameKey: username
         passwordKey: password
-    extraEnv:
-      - name: AUTHENTIK_CLIENT_ID
-        valueFrom:
-          secretKeyRef:
-            name: nextcloud-authentik-oidc
-            key: client_id
-      - name: AUTHENTIK_CLIENT_SECRET
-        valueFrom:
-          secretKeyRef:
-            name: nextcloud-authentik-oidc
-            key: client_secret
+      extraEnv:
+        - name: OVERWRITEPROTOCOL
+          value: 'https'
+        - name: OVERWRITEHOST
+          value: 'nextcloud.${DOMAIN}'
+        - name: OVERWRITECLIURL
+          value: 'https://nextcloud.${DOMAIN}'
+        # k3s pod + service CIDRs so the gateway proxy is a trusted reverse proxy.
+        - name: TRUSTED_PROXIES
+          value: '10.42.0.0/16 10.43.0.0/16'
+        # Dex OIDC client (Secret nextcloud-oidc). Consumed by the postStart provider registration below.
+        - name: OIDC_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: nextcloud-oidc
+              key: client_id
+        - name: OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: nextcloud-oidc
+              key: client_secret
+      # Mount the local home.lab CA so PHP/curl trusts https://dex.${DOMAIN} during OIDC discovery
+      # (CoreDNS resolves *.home.lab to the Envoy Gateway, which serves the home.lab cert). update-ca-certificates
+      # in the postStart hook folds it into the system bundle Guzzle/curl read from.
+      extraVolumes:
+        - name: home-lab-ca
+          secret:
+            secretName: nextcloud-ca-trust
+            items:
+              - key: ca.crt
+                path: home-lab-ca.crt
+      extraVolumeMounts:
+        - name: home-lab-ca
+          mountPath: /usr/local/share/ca-certificates/home-lab-ca.crt
+          subPath: home-lab-ca.crt
+          readOnly: true
+    # Default internal SQLite DB is fine for a test/homelab instance.
+    internalDatabase:
+      enabled: true
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: '1'
+        memory: 1Gi
+    persistence:
+      enabled: true
+      size: 10Gi
+    # $${VAR} escapes Flux var-substitution so the literal shell reference ${VAR} survives to the container;
+    # ${DOMAIN} (single $) is substituted by Flux at apply time.
     lifecycle:
       postStartCommand:
-        - su
-        - -s
         - /bin/sh
-        - www-data
         - -c
         - |
+          set -e
+          # Trust the home.lab CA for the Dex OIDC discovery call.
+          update-ca-certificates || true
           echo "Waiting for Nextcloud to become ready..."
-          until php occ status >/dev/null 2>&1; do
+          until su -p -s /bin/sh www-data -c 'php occ status' >/dev/null 2>&1; do
             sleep 5
           done
-
-          echo "Installing OpenID Connect user backend"
-          php occ app:install user_oidc
-          php occ app:enable user_oidc
-
-          CLIENT_ID="${AUTHENTIK_CLIENT_ID}"
-          CLIENT_SECRET="${AUTHENTIK_CLIENT_SECRET}"
-
-          if ! php occ config:list | grep -q authentik; then
-            php occ user_oidc:provider authentik \
-              --clientid "$CLIENT_ID" \
-              --clientsecret "$CLIENT_SECRET" \
-              --discoveryuri "https://authentik-server.authentik.svc.cluster.local/application/o/nextcloud/.well-known/openid-configuration" \
-              --scope "openid email profile"
+          echo "Enabling user_oidc app"
+          su -p -s /bin/sh www-data -c 'php occ app:install user_oidc' || true
+          su -p -s /bin/sh www-data -c 'php occ app:enable user_oidc'
+          if ! su -p -s /bin/sh www-data -c 'php occ user_oidc:provider' | grep -q '^- dex'; then
+            echo "Registering Dex OIDC provider"
+            su -p -s /bin/sh www-data -c 'php occ user_oidc:provider dex \
+              --clientid="$${OIDC_CLIENT_ID}" \
+              --clientsecret="$${OIDC_CLIENT_SECRET}" \
+              --discoveryuri="https://dex.${DOMAIN}/.well-known/openid-configuration" \
+              --scope="openid email profile" \
+              --mapping-uid=sub \
+              --mapping-email=email \
+              --mapping-display-name=name \
+              --unique-uid=0'
           else
-            echo "OIDC provider 'authentik' already exists, skipping."
+            echo "Dex OIDC provider already registered, skipping."
           fi

@@ -1,0 +1,16 @@
+---
+# Immich media library (photos/videos). The chart does not create this PVC — it is referenced via
+# immich.persistence.library.existingClaim and mounted at /data in the server.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: immich-library
+  namespace: immich
+  labels:
+    app.kubernetes.io/name: immich
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi

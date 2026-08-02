@@ -8,5 +8,6 @@ resources:
 # - ../../pocket-id/overlays/dev   # disabled: Dex Headlamp OIDC trial (manifests kept in kubernetes/apps/pocket-id/)
 # - ../../authentik/overlays/dev   # disabled: replaced by pocket-id (manifests kept in kubernetes/apps/authentik/)
 #  - ../../adguard/overlays/dev
-#  - ../../nextcloud/overlays/dev
-#  - ../../seafile/overlays/dev
+  - ../../nextcloud/overlays/dev
+  - ../../seafile/overlays/dev
+  - ../../immich/overlays/dev

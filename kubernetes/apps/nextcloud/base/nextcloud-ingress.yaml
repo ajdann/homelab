@@ -1,0 +1,21 @@
+---
+# Default-deny ingress for the nextcloud namespace. Only the Envoy Gateway proxy may reach the app
+# (port 8080); it fronts nextcloud.${DOMAIN} behind the node's tailscale serve.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: nextcloud-ingress
+  namespace: nextcloud
+  labels:
+    app.kubernetes.io/name: nextcloud
+spec:
+  description: Default-deny ingress; allow only the Envoy Gateway proxy to reach Nextcloud (8080).
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP

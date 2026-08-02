@@ -1,0 +1,110 @@
+---
+# Seafile CE needs an external MySQL/MariaDB (the chart ships none). Single-node MariaDB for the homelab.
+# Seafile init (initMode) connects as root (DB_ROOT_PASSWD) to create ccnet_db/seafile_db/seahub_db and
+# the seafile DB user, so MYSQL_ROOT_PASSWORD must equal the seafile-secret DB_ROOT_PASSWD.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: seafile-mariadb
+  namespace: seafile
+  labels:
+    app.kubernetes.io/name: seafile-mariadb
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: seafile-mariadb
+  namespace: seafile
+  labels:
+    app.kubernetes.io/name: seafile-mariadb
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seafile-mariadb
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seafile-mariadb
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mariadb
+          image: mariadb:11.4.4
+          args:
+            - --character-set-server=utf8mb4
+            - --collation-server=utf8mb4_unicode_ci
+          securityContext:
+            allowPrivilegeEscalation: false
+            privileged: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop:
+                - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          env:
+            - name: MARIADB_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: seafile-secret
+                  key: DB_ROOT_PASSWD
+            - name: MARIADB_AUTO_UPGRADE
+              value: '1'
+          ports:
+            - name: mysql
+              containerPort: 3306
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: '1'
+              memory: 1Gi
+          livenessProbe:
+            exec:
+              command: ['sh', '-c', 'mariadb-admin ping -h 127.0.0.1 -uroot -p"$MARIADB_ROOT_PASSWORD"']
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          readinessProbe:
+            exec:
+              command: ['sh', '-c', 'mariadb-admin ping -h 127.0.0.1 -uroot -p"$MARIADB_ROOT_PASSWORD"']
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: seafile-mariadb
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: seafile-mariadb
+  namespace: seafile
+  labels:
+    app.kubernetes.io/name: seafile-mariadb
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: seafile-mariadb
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql

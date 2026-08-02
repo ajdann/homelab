@@ -5,4 +5,10 @@ resources:
   - namespace.yaml
   - helm-repository.yaml
   - helm-release.yaml
-  - ingress.yaml
+  - certificate.yaml
+  - mariadb.yaml
+  - redis.yaml
+  - httproute.yaml
+  # Network policies (co-located with the app).
+  - seafile-egress.yaml
+  - seafile-ingress.yaml
