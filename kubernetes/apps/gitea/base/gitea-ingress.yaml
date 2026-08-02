@@ -1,0 +1,28 @@
+---
+# Default-deny ingress for the gitea namespace. Gitea serves HTTP on 3000; browser traffic arrives via
+# the Envoy Gateway (gitea.${DOMAIN}) and kubelet runs the startup/readiness/liveness probes from the node.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: gitea-ingress
+  namespace: gitea
+  labels:
+    app.kubernetes.io/name: gitea
+spec:
+  description: Default-deny ingress for Gitea; allow HTTP (3000) from the Envoy Gateway and node kubelet probes.
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
+    - fromEntities:
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "3000"
+              protocol: TCP
