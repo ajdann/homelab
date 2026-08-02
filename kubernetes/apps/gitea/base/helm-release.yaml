@@ -101,6 +101,7 @@ spec:
       # [admin] app.ini section and the chart falls back to its default gitea_admin account.
       admin:
         existingSecret: gitea-admin-secret
+        email: admin@homelab.local
       livenessProbe:
         enabled: true
       readinessProbe:
