@@ -83,34 +83,29 @@ spec:
     persistence:
       enabled: true
       size: 10Gi
-    # $${VAR} escapes Flux var-substitution so the literal shell reference ${VAR} survives to the container;
-    # ${DOMAIN} (single $) is substituted by Flux at apply time.
+    # postStart runs concurrently with Nextcloud's (multi-minute) first-run install. A blocking or failing
+    # hook would kill the container, so this hook only trusts the CA, then fires the OIDC registration
+    # DETACHED and best-effort (always exits 0). If it can't complete, admin can register Dex manually.
+    # Flux escaping: $$ -> literal $ for shell-time refs; ${DOMAIN} (single $) is substituted by Flux.
     lifecycle:
       postStartCommand:
         - /bin/sh
         - -c
         - |
-          set -e
-          # Trust the home.lab CA for the Dex OIDC discovery call.
-          update-ca-certificates || true
-          echo "Waiting for Nextcloud to become ready..."
-          until su -p -s /bin/sh www-data -c 'php occ status' >/dev/null 2>&1; do
-            sleep 5
-          done
-          echo "Enabling user_oidc app"
-          su -p -s /bin/sh www-data -c 'php occ app:install user_oidc' || true
-          su -p -s /bin/sh www-data -c 'php occ app:enable user_oidc'
-          if ! su -p -s /bin/sh www-data -c 'php occ user_oidc:provider' | grep -q '^- dex'; then
-            echo "Registering Dex OIDC provider"
-            su -p -s /bin/sh www-data -c 'php occ user_oidc:provider dex \
-              --clientid="$${OIDC_CLIENT_ID}" \
-              --clientsecret="$${OIDC_CLIENT_SECRET}" \
-              --discoveryuri="https://dex.${DOMAIN}/.well-known/openid-configuration" \
-              --scope="openid email profile" \
-              --mapping-uid=sub \
-              --mapping-email=email \
-              --mapping-display-name=name \
-              --unique-uid=0'
-          else
-            echo "Dex OIDC provider already registered, skipping."
-          fi
+          update-ca-certificates 2>/dev/null || true
+          nohup /bin/sh -c '
+            for _ in $$(seq 1 120); do
+              su -p -s /bin/sh www-data -c "php occ status" >/dev/null 2>&1 && break
+              sleep 10
+            done
+            su -p -s /bin/sh www-data -c "php occ app:install user_oidc" >/dev/null 2>&1 || true
+            su -p -s /bin/sh www-data -c "php occ app:enable user_oidc" >/dev/null 2>&1 || true
+            su -p -s /bin/sh www-data -c "php occ user_oidc:provider" 2>/dev/null | grep -q dex || \
+            su -p -s /bin/sh www-data -c "php occ user_oidc:provider dex \
+              --clientid=\"$${OIDC_CLIENT_ID}\" \
+              --clientsecret=\"$${OIDC_CLIENT_SECRET}\" \
+              --discoveryuri=\"https://dex.${DOMAIN}/.well-known/openid-configuration\" \
+              --scope=\"openid email profile\" \
+              --mapping-uid=sub --mapping-email=email --mapping-display-name=name --unique-uid=0" >/dev/null 2>&1 || true
+          ' >/tmp/oidc-setup.log 2>&1 &
+          exit 0
