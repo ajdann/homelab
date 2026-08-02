@@ -24,13 +24,11 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+    # Dex OIDC via the Envoy Gateway. The gateway Service is 443 -> targetPort 10443, and Cilium enforces
+    # egress against the translated backend port, so do not restrict ports here (mirrors policy-reporter).
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: envoy-gateway-system
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP
     - toEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: gitea

@@ -97,6 +97,16 @@ spec:
           autoDiscoverUrl: 'https://dex.${DOMAIN}/.well-known/openid-configuration'
           scopes: 'openid email profile groups'
           # First OIDC login auto-provisions the Gitea account (ENABLE_AUTO_REGISTRATION below).
+      # Local admin fallback. Must be gitea.admin (top-level) — under gitea.config it becomes an inert
+      # [admin] app.ini section and the chart falls back to its default gitea_admin account.
+      admin:
+        existingSecret: gitea-admin-secret
+      livenessProbe:
+        enabled: true
+      readinessProbe:
+        enabled: true
+      startupProbe:
+        enabled: true
       config:
         server:
           DOMAIN: gitea.${DOMAIN}
@@ -113,14 +123,6 @@ spec:
           TYPE: level
         security:
           INSTALL_LOCK: true
-        admin:
-          existingSecret: gitea-admin-secret
-        startupProbe:
-          enabled: true
-        readinessProbe:
-          enabled: true
-        livenessProbe:
-          enabled: true
     persistence:
       enabled: true
       size: 10Gi
