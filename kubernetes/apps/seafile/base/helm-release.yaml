@@ -6,6 +6,11 @@ metadata:
   namespace: seafile
 spec:
   interval: 5m
+  # First-run image pull (~560MB) + Seafile init can exceed Helm's readiness wait; don't fail the release on it.
+  install:
+    disableWait: true
+  upgrade:
+    disableWait: true
   chart:
     spec:
       chart: ce
