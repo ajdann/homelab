@@ -118,7 +118,13 @@ spec:
           DOMAIN: gitea.${DOMAIN}
           ROOT_URL: https://gitea.${DOMAIN}/
           DISABLE_SSH: true
-          ENABLE_AUTO_REGISTRATION: 'true'
+        # Accounts are managed in Dex, not Gitea: auto-create on first OIDC login and auto-link to an
+        # existing user when the email matches, so Dex login never shows the register/link interstitial.
+        # (ENABLE_AUTO_REGISTRATION only works here in [oauth2_client]; it is a no-op under [server].)
+        oauth2_client:
+          ENABLE_AUTO_REGISTRATION: true
+          ACCOUNT_LINKING: auto
+          USERNAME: nickname
         database:
           DB_TYPE: sqlite3
         session:
