@@ -9,4 +9,4 @@ spec:
   secretRef:
     name: homelab-repo-auth
   ref:
-    branch: feature/drive-apps-dex
+    branch: dev
