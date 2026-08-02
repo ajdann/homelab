@@ -20,6 +20,11 @@ spec:
         namespace: gitea
   values:
     replicaCount: 1
+    # Single replica on one RWO PVC with a sqlite DB + leveldb queue: a RollingUpdate would run two pods
+    # against the same volume and deadlock on the queue lock (resource temporarily unavailable). Recreate
+    # tears down the old pod before starting the new one.
+    strategy:
+      type: Recreate
     resources:
       limits:
         cpu: 1000m
@@ -66,42 +71,63 @@ spec:
         readOnlyRootFilesystem: false
         seccompProfile:
           type: RuntimeDefault
+    # Mount the local home.lab CA so BOTH the configure-gitea init container (runs `gitea admin
+    # add-oauth`, which does OIDC discovery against Dex at config time) and the main container (login-time
+    # token/JWKS calls) trust https://dex.${DOMAIN}. Go scans /etc/ssl/certs, so adding the CA there as an
+    # extra file (without overwriting the system bundle) is enough. Gitea has no OAuth skip-tls option.
+    extraVolumes:
+      - name: home-lab-ca
+        secret:
+          secretName: gitea-ca-trust
+          items:
+            - key: ca.crt
+              path: home-lab-ca.pem
+    extraInitVolumeMounts:
+      - name: home-lab-ca
+        mountPath: /etc/ssl/certs/home-lab-ca.pem
+        subPath: home-lab-ca.pem
+        readOnly: true
+    extraContainerVolumeMounts:
+      - name: home-lab-ca
+        mountPath: /etc/ssl/certs/home-lab-ca.pem
+        subPath: home-lab-ca.pem
+        readOnly: true
     gitea:
       oauth:
-        - name: 'authentik'
+        - name: 'dex'
           provider: 'openidConnect'
-          existingSecret: gitea-authentik-secret
-          autoDiscoverUrl: 'http://authentik.${DOMAIN}/application/o/gitea-app/.well-known/openid-configuration'
-          iconUrl: 'http://authentik.${DOMAIN}/static/dist/assets/icons/icon.png'
-
-          # Not working as I intended
-          # useCustomUrls: true
-          # # These two are used by the browser — must be external
-          # customAuthUrl: 'https://authentik.${DOMAIN}/application/o/authorize/'
-          # customProfileUrl: 'http://authentik.${DOMAIN}/application/o/userinfo/'
-
-          # # These two are used by Gitea internally — can be internal
-          # customTokenUrl: 'http://authentik-server.authentik.svc.cluster.local/application/o/token/'
-          # customEmailUrl: 'http://authentik-server.authentik.svc.cluster.local/application/o/userinfo/'
-
-          # skipTlsVerify: # Idk if this works
-          scopes: 'openid email profile'
-          # required_claim_value: "" # Leave empty if no specific value is required
-          # required_claim_name: "gitea"
-          # group_claim_name: "gitea"
-          # admin_group: "admin"
-          # restricted_group: "restricted"
-          # requiredClaimValue: "" # Leave empty if no specific value is required
-          # requiredClaimName: "gitea"
-          # groupClaimName: "gitea"
-          # adminGroup: "admin"
-          # restrictedGroup: "restricted"
+          # existingSecret must contain keys: key (Dex client id) + secret (client secret).
+          existingSecret: gitea-oidc
+          # Discovery/token/JWKS resolve via CoreDNS -> Envoy Gateway (home.lab CA); trusted via extraVolumes above.
+          autoDiscoverUrl: 'https://dex.${DOMAIN}/.well-known/openid-configuration'
+          scopes: 'openid email profile groups'
+          # First OIDC login auto-provisions the Gitea account (ENABLE_AUTO_REGISTRATION below).
+      # Local admin fallback. Must be gitea.admin (top-level) — under gitea.config it becomes an inert
+      # [admin] app.ini section and the chart falls back to its default gitea_admin account.
+      admin:
+        existingSecret: gitea-admin-secret
+        email: admin@homelab.local
+      livenessProbe:
+        enabled: true
+      readinessProbe:
+        enabled: true
+      startupProbe:
+        enabled: true
       config:
         server:
           DOMAIN: gitea.${DOMAIN}
           ROOT_URL: https://gitea.${DOMAIN}/
           DISABLE_SSH: true
-          ENABLE_AUTO_REGISTRATION: 'true'
+        # Accounts are managed in Dex, not Gitea: auto-create on first OIDC login and auto-link to an
+        # existing user when the email matches, so Dex login never shows the register/link interstitial.
+        # (ENABLE_AUTO_REGISTRATION only works here in [oauth2_client]; it is a no-op under [server].)
+        # USERNAME must be a claim Dex actually emits: it sends sub/email/name/groups but NOT nickname or
+        # preferred_username, so `nickname` breaks auto-register. `email` derives the username from the email
+        # local part (e.g. admin@homelab.local -> admin) and auto-links to the matching local admin account.
+        oauth2_client:
+          ENABLE_AUTO_REGISTRATION: true
+          ACCOUNT_LINKING: auto
+          USERNAME: email
         database:
           DB_TYPE: sqlite3
         session:
@@ -112,43 +138,18 @@ spec:
           TYPE: level
         security:
           INSTALL_LOCK: true
-        admin:
-          existingSecret: gitea-admin-secret
-        startupProbe:
-          enabled: true
-        readinessProbe:
-          enabled: true
-        livenessProbe:
-          enabled: true
     persistence:
-      enabled: false
+      enabled: true
       size: 10Gi
     service:
       http:
         type: ClusterIP
         port: 3000
         clusterIP:
+    # Ingress is handled by the Envoy Gateway HTTPRoute (base/httproute.yaml), not the retired
+    # per-service Tailscale ingress. Disable the chart's Ingress object.
     ingress:
-      enabled: true
-      className: tailscale
-      annotations:
-        tailscale.com/tags: tag:k8s-operator
-        gethomepage.dev/enabled: 'true'
-        gethomepage.dev/name: 'Gitea'
-        gethomepage.dev/description: 'Git repository management'
-        gethomepage.dev/group: 'Homelab Services'
-        gethomepage.dev/icon: 'gitea.png'
-        gethomepage.dev/href: 'https://gitea.${DOMAIN}'
-        # gethomepage.dev/widget.url: 'https://gitea.${DOMAIN}'
-        # gethomepage.dev/pod-selector: 'app.kubernetes.io/name=gitea'
-      hosts:
-        - host: gitea
-          paths:
-            - path: /
-              pathType: Prefix
-      tls:
-        - hosts:
-            - gitea
+      enabled: false
     valkey-cluster:
       enabled: false
     valkey:

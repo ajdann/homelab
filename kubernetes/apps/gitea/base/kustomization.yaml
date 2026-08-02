@@ -5,5 +5,8 @@ resources:
   - namespace.yaml
   - helm-repository.yaml
   - helm-release.yaml
-# - secret.yaml
+  - certificate.yaml
+  - httproute.yaml
+  - gitea-ingress.yaml
+  - gitea-egress.yaml
 # - httpscaled-object.yaml

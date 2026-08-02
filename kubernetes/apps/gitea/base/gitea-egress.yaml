@@ -1,0 +1,41 @@
+---
+# Default-deny egress for the gitea namespace. Gitea needs DNS and, for Dex OIDC, HTTPS to
+# https://dex.${DOMAIN} — CoreDNS resolves *.home.lab to the Envoy Gateway, so the OIDC
+# discovery/token/JWKS calls egress to envoy-gateway-system on 443. Intra-namespace is allowed for the
+# chart's init containers. Uncomment the world-443 rule if you want Gitea to mirror/migrate external repos.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: gitea-egress
+  namespace: gitea
+  labels:
+    app.kubernetes.io/name: gitea
+spec:
+  description: Default-deny egress; allow DNS, intra-namespace, and OIDC to Dex via the Envoy Gateway (443).
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Dex OIDC via the Envoy Gateway. The gateway Service is 443 -> targetPort 10443, and Cilium enforces
+    # egress against the translated backend port, so do not restrict ports here (mirrors policy-reporter).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: gitea
+    # Repo mirroring / migration from external git hosts (uncomment to enable outbound HTTPS to the world):
+    # - toEntities:
+    #     - world
+    #   toPorts:
+    #     - ports:
+    #         - port: "443"
+    #           protocol: TCP
