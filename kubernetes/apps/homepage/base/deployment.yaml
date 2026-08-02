@@ -6,6 +6,10 @@ metadata:
   namespace: homepage
   labels:
     app.kubernetes.io/name: homepage
+  annotations:
+    # Reloader watches the ConfigMaps/Secrets mounted by this Deployment and rolls it when any
+    # change (e.g. the `homepage` ConfigMap). Must live on the Deployment metadata, not the pod template.
+    reloader.stakater.com/auto: 'true'
 spec:
   replicas: 1
   selector:
@@ -15,10 +19,6 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: homepage
-      annotations:
-        # Reloader auto-detects mounted ConfigMaps/Secrets and rolls this
-        # Deployment when any of them change (e.g. the `homepage` ConfigMap).
-        reloader.stakater.com/auto: 'true'
     spec:
       securityContext:
         runAsNonRoot: true
