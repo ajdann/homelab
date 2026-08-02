@@ -35,10 +35,9 @@ spec:
       labels:
         app.kubernetes.io/name: seafile-mariadb
     spec:
+      # The MariaDB entrypoint starts as root to initialize/chown /var/lib/mysql and then drops to the
+      # mysql user, so it cannot run with runAsNonRoot / dropped caps. fsGroup makes the PVC group-writable.
       securityContext:
-        runAsNonRoot: true
-        runAsUser: 999
-        runAsGroup: 999
         fsGroup: 999
         seccompProfile:
           type: RuntimeDefault
@@ -49,12 +48,7 @@ spec:
             - --character-set-server=utf8mb4
             - --collation-server=utf8mb4_unicode_ci
           securityContext:
-            allowPrivilegeEscalation: false
             privileged: false
-            readOnlyRootFilesystem: false
-            capabilities:
-              drop:
-                - ALL
             seccompProfile:
               type: RuntimeDefault
           env:

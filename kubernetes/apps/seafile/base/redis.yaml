@@ -56,6 +56,12 @@ spec:
               command: ['redis-cli', 'ping']
             initialDelaySeconds: 5
             periodSeconds: 10
+          volumeMounts:
+            - name: data
+              mountPath: /data
+      volumes:
+        - name: data
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service

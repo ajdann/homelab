@@ -34,10 +34,9 @@ spec:
       labels:
         app.kubernetes.io/name: immich-postgres
     spec:
+      # The Postgres entrypoint starts as root to chown PGDATA and then drops to uid 999 (postgres) via
+      # gosu, so it cannot run with runAsNonRoot / dropped caps. fsGroup makes the PVC group-writable.
       securityContext:
-        runAsNonRoot: true
-        runAsUser: 999
-        runAsGroup: 999
         fsGroup: 999
         seccompProfile:
           type: RuntimeDefault
@@ -45,12 +44,7 @@ spec:
         - name: postgres
           image: ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0
           securityContext:
-            allowPrivilegeEscalation: false
             privileged: false
-            readOnlyRootFilesystem: false
-            capabilities:
-              drop:
-                - ALL
             seccompProfile:
               type: RuntimeDefault
           env:
