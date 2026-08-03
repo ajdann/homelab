@@ -50,6 +50,9 @@ resources:
 - ../../cert-manager/overlays/dev
 # Local-CA issuers + *.home.lab wildcard cert (needs cert-manager CRDs to exist first).
 - ../../cert-manager/issuers/overlays/dev
+# trust-manager: distributes the home.lab CA bundle (public CAs + local CA) into namespaces labelled
+# homelab.io/trust-ca=true. Pods consume it via the Kyverno inject-homelab-ca mutate policy.
+- ../../trust-manager/overlays/dev
 
 # --- Ingress: Envoy Gateway (pod-based Gateway API) behind node kernel tailscale serve ---
 # PRIMARY ingress. Cilium Gateway had a co-located envoy->backend bug (docs/research/cilium-gateway-api-findings.md).

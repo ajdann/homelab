@@ -1,0 +1,56 @@
+---
+# trust-manager: single source of truth for the homelab CA trust bundle. It assembles the public CA set
+# (baked into the trust-package image) + our local home.lab CA (secret home-lab-ca, ns cert-manager) into a
+# ConfigMap that is synced into every namespace we opt in via the `homelab.io/trust-ca=true` label
+# (see base/bundle.yaml). Pods pick it up through the Kyverno inject-homelab-ca mutate policy — no per-app
+# CA mounts. Installed in cert-manager so its default trust namespace already holds the CA secret.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: trust-manager
+  namespace: cert-manager
+spec:
+  interval: 1h
+  install:
+    timeout: 10m
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 10m
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: trust-manager
+      version: '0.24.0'
+      sourceRef:
+        kind: HelmRepository
+        name: jetstack-oci
+        namespace: cert-manager
+  values:
+    # Reads source secrets/configmaps only from this namespace; the home-lab-ca secret lives here.
+    trust:
+      namespace: cert-manager
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+    securityContext:
+      seccompProfile:
+        type: RuntimeDefault
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      capabilities:
+        drop:
+          - ALL
