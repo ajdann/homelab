@@ -1,0 +1,39 @@
+---
+# Default-deny egress for the nextcloud namespace. Nextcloud needs DNS, OIDC to Dex via the Envoy Gateway
+# (CoreDNS resolves *.home.lab to envoy-gateway-system), intra-namespace, and outbound HTTPS to the world
+# (app store, external storage, avatar/link previews).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: nextcloud-egress
+  namespace: nextcloud
+  labels:
+    app.kubernetes.io/name: nextcloud
+spec:
+  description: Default-deny egress; allow DNS, intra-namespace, OIDC to Dex via Envoy Gateway, and world 443.
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    # Dex OIDC via the Envoy Gateway. The gateway Service is 443 -> targetPort 10443 and Cilium enforces
+    # egress against the translated backend port, so do not restrict ports here (mirrors gitea).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: nextcloud
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

@@ -1,0 +1,22 @@
+---
+# Default-deny ingress for the nextcloud namespace. Only the Envoy Gateway proxy may reach the app.
+# NOTE: Cilium enforces on the destination POD port. The nextcloud Service is 8080 -> targetPort 80,
+# so the apache container listens on 80 and the policy must allow 80 (not the 8080 service port).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: nextcloud-ingress
+  namespace: nextcloud
+  labels:
+    app.kubernetes.io/name: nextcloud
+spec:
+  description: Default-deny ingress; allow only the Envoy Gateway proxy to reach Nextcloud (pod port 80).
+  endpointSelector: {}
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP

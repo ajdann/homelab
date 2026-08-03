@@ -1,0 +1,19 @@
+---
+# Seafile at seafile.${DOMAIN} via the Envoy Gateway (replaces the retired per-service Tailscale ingress).
+# TLS terminates at the gateway with the home.lab wildcard cert. Backend Service "seafile" (port 80) is
+# created by the seafile Helm chart.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: seafile
+  namespace: seafile
+spec:
+  parentRefs:
+    - name: homelab
+      namespace: gateway
+  hostnames:
+    - seafile.${DOMAIN}
+  rules:
+    - backendRefs:
+        - name: seafile
+          port: 80

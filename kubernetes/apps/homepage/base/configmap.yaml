@@ -52,6 +52,10 @@ data:
         style: row
         columns: 2
         icon: mdi-shield-check
+      Files & Media:
+        style: row
+        columns: 3
+        icon: mdi-folder-multiple
   bookmarks.yaml: |
     - Operations:
         - Tailscale Admin:
@@ -102,6 +106,19 @@ data:
             icon: mdi-shield-check
             href: https://policy-reporter.${DOMAIN}
             description: Policy compliance
+    - Files & Media:
+        - Nextcloud:
+            icon: nextcloud
+            href: https://nextcloud.${DOMAIN}
+            description: Files, calendar & contacts
+        - Seafile:
+            icon: seafile
+            href: https://seafile.${DOMAIN}
+            description: File sync & share
+        - Immich:
+            icon: immich
+            href: https://immich.${DOMAIN}
+            description: Photos & videos
   widgets.yaml: |
     - greeting:
         text_size: 2xl

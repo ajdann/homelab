@@ -1,0 +1,25 @@
+---
+# Immich (Node.js) trusts the local home.lab CA (via NODE_EXTRA_CA_CERTS) to complete OIDC discovery to
+# https://dex.${DOMAIN} (CoreDNS -> Envoy Gateway, home.lab cert). Throwaway leaf from the home-lab-ca
+# ClusterIssuer purely to obtain its ca.crt in this namespace; cert-manager auto-renews it.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: immich-ca-trust
+  namespace: immich
+  labels:
+    app.kubernetes.io/name: immich
+spec:
+  secretName: immich-ca-trust
+  duration: 8760h    # 1y
+  renewBefore: 720h  # 30d
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  commonName: immich-ca-trust.immich.svc
+  dnsNames:
+    - immich-ca-trust.immich.svc
+  issuerRef:
+    name: home-lab-ca
+    kind: ClusterIssuer
+    group: cert-manager.io

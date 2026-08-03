@@ -1,0 +1,84 @@
+---
+# One-time, idempotent admin bootstrap so a fresh cluster never shows Immich's first-run "create admin"
+# onboarding. Immich has no env-based admin seeding (feature request immich#22749), so this Job calls
+# POST /api/auth/admin-sign-up with credentials from the SOPS Secret immich-admin (overlays/dev). It is
+# safe to re-run: "already has an admin" (400) is treated as success. Everyone else logs in via Dex
+# (oauth.autoRegister); this account is break-glass. No ttlSecondsAfterFinished so the completed Job
+# persists and Flux re-apply is a no-op (avoids re-running every reconcile).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: immich-admin-bootstrap
+  namespace: immich
+  labels:
+    app.kubernetes.io/name: immich
+    app.kubernetes.io/component: admin-bootstrap
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: immich
+        app.kubernetes.io/component: admin-bootstrap
+    spec:
+      restartPolicy: OnFailure
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: bootstrap
+          image: curlimages/curl:8.11.1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: ADMIN_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: immich-admin
+                  key: email
+            - name: ADMIN_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: immich-admin
+                  key: name
+            - name: ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: immich-admin
+                  key: password
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              echo "waiting for immich-server..."
+              i=0
+              until curl -sf -o /dev/null http://immich-server:2283/api/server/config; do
+                i=$$((i+1)); [ "$$i" -ge 60 ] && echo "server not ready" && exit 1; sleep 5
+              done
+              payload=$$(printf '{"email":"%s","name":"%s","password":"%s"}' "$$ADMIN_EMAIL" "$$ADMIN_NAME" "$$ADMIN_PASSWORD")
+              resp=$$(curl -s -w '\n%{http_code}' -X POST http://immich-server:2283/api/auth/admin-sign-up \
+                -H 'Content-Type: application/json' -d "$$payload")
+              code=$$(printf '%s' "$$resp" | tail -n1)
+              body=$$(printf '%s' "$$resp" | sed '$$d')
+              echo "admin-sign-up -> $$code $$body"
+              case "$$code" in
+                200|201) echo "admin created"; exit 0;;
+                400) printf '%s' "$$body" | grep -q "already has an admin" && { echo "already exists, ok"; exit 0; } || { echo "bad request"; exit 1; };;
+                *) echo "unexpected $$code"; exit 1;;
+              esac
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

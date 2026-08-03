@@ -1,0 +1,38 @@
+---
+# Default-deny egress for the immich namespace. Immich needs DNS, its in-namespace Postgres + valkey and
+# the machine-learning service (intra-namespace), OIDC to Dex via the Envoy Gateway, and outbound HTTPS to
+# the world (ML model downloads from Hugging Face, map tiles, release checks).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: immich-egress
+  namespace: immich
+  labels:
+    app.kubernetes.io/name: immich
+spec:
+  description: Default-deny egress; allow DNS, intra-namespace (DB/valkey/ML), OIDC to Dex via Envoy Gateway, world 443.
+  endpointSelector: {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: kube-system
+            k8s:k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: immich
+    # Dex OIDC via the Envoy Gateway (do not restrict ports — gateway Service 443 -> targetPort 10443).
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP

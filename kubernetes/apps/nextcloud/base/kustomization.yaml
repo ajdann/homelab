@@ -5,3 +5,8 @@ resources:
   - namespace.yaml
   - helm-repository.yaml
   - helm-release.yaml
+  - certificate.yaml
+  - httproute.yaml
+  # Network policies (co-located with the app).
+  - nextcloud-egress.yaml
+  - nextcloud-ingress.yaml
