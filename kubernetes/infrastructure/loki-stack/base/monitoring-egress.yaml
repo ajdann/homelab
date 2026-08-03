@@ -32,8 +32,13 @@ spec:
             # Grafana Alertmanager datasource (active alerts in Grafana Alerting UI).
             - port: "9093"
               protocol: TCP
-    # Grafana OIDC now targets https://dex.${DOMAIN} via the Envoy Gateway (covered by the in-cluster
-    # allow-all rule above); the old direct dex ClusterIP:5556 HTTP rule was removed with the HTTPS switch.
+    # Grafana OIDC (token/userinfo) hits https://dex.${DOMAIN}, which CoreDNS resolves to the Envoy
+    # Gateway ClusterIP — same pattern as headlamp/gitea/policy-reporter. Intra-ns `toEndpoints: [{}]`
+    # does NOT cover EG; without this rule Grafana hangs ~15s on token refresh and Envoy returns
+    # "upstream request timeout".
+    - toEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: envoy-gateway-system
     - toEntities:
         - world
       toPorts:
