@@ -32,9 +32,6 @@ spec:
     # let Helm leave CRDs alone to avoid two managers fighting over the same object.
     crds:
       enabled: false
-    # Reads source secrets/configmaps only from this namespace; the home-lab-ca secret lives here.
-    trust:
-      namespace: cert-manager
     resources:
       requests:
         cpu: 10m
@@ -42,17 +39,22 @@ spec:
       limits:
         cpu: 100m
         memory: 128Mi
-    securityContext:
-      seccompProfile:
-        type: RuntimeDefault
     podSecurityContext:
       runAsNonRoot: true
       seccompProfile:
         type: RuntimeDefault
-    containerSecurityContext:
-      allowPrivilegeEscalation: false
-      readOnlyRootFilesystem: true
-      runAsNonRoot: true
-      capabilities:
-        drop:
-          - ALL
+    app:
+      # Reads source secrets/configmaps only from this namespace; the home-lab-ca secret lives here.
+      trust:
+        namespace: cert-manager
+      # The chart already defaults this to a restricted-PSS container context (drop ALL, RO rootfs,
+      # runAsNonRoot, seccomp RuntimeDefault); set explicitly to keep it stable across chart bumps.
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault
