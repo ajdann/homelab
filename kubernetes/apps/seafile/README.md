@@ -20,14 +20,22 @@ Edit: `sops kubernetes/apps/seafile/overlays/dev/seafile.secret.enc.yaml`
 
 ## Dex OAuth (manual, one-time)
 
-Seafile CE has **no declarative OAuth config** — settings live in `seahub_settings.py`, which is generated
-on first init on the data PVC. The Dex static client (`seafileHomelabK8s`) and the home.lab CA mount
-(`seafile-ca-trust`) are already wired; you only need to append the OAuth block after first boot. Get the client secret with
+Seafile CE has **no declarative OAuth config** — settings live in `seahub_settings.py`, generated on first
+init on the data PVC. Everything else is wired declaratively:
+
+- Dex static client `seafileHomelabK8s` (`kubernetes/apps/dex/overlays/dev/dex-config.secret.enc.yaml`).
+- CA trust: `helm-release.yaml` sets `REQUESTS_CA_BUNDLE` to the mounted home.lab CA so seahub's Python
+  `requests` (which uses certifi, **not** the system store) trusts `https://dex.${DOMAIN}`. No
+  `update-ca-certificates` needed.
+- In-cluster DNS: CoreDNS resolves `*.home.lab` to the Envoy Gateway via a `template` plugin that returns a
+  proper CNAME chain (see `infra/ansible/roles/k8s_bootstrap/tasks/coredns-homelab-gateway.yaml`).
+
+The **only** manual step is appending the OAuth block to `seahub_settings.py` (persists on the PVC; re-run if
+the PVC is ever recreated). Get the client secret with
 `sops -d kubernetes/apps/dex/overlays/dev/dex-config.secret.enc.yaml` (the `seafileHomelabK8s` entry):
 
 ```bash
-kubectl -n seafile exec deploy/seafile -- sh -c 'update-ca-certificates'   # trust home.lab CA for seahub
-kubectl -n seafile exec -it deploy/seafile -- sh -c "cat >> /shared/seafile/conf/seahub_settings.py <<'PY'
+kubectl -n seafile exec -it deploy/seafile -- sh -c "grep -q ENABLE_OAUTH /shared/seafile/conf/seahub_settings.py || cat >> /shared/seafile/conf/seahub_settings.py <<'PY'
 
 ENABLE_OAUTH = True
 OAUTH_ENABLE_INSECURE_TRANSPORT = False
@@ -48,6 +56,7 @@ kubectl -n seafile rollout restart deploy/seafile
 ```
 
 Replace `${DOMAIN}` with your domain (`home.lab`). The redirect URL must match the Dex client exactly.
+Users log in via the **Single Sign-On** link on the Seafile login page; accounts are keyed by email.
 
 ## Notes
 

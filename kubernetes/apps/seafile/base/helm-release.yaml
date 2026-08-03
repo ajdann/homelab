@@ -52,6 +52,11 @@ spec:
         ENABLE_SEAFILE_AI: 'false'
         MD_FILE_COUNT_LIMIT: '100000'
 
+        # Seahub's OAuth (Python requests) uses certifi, which does NOT trust the local home.lab CA, so the
+        # Dex token/userinfo calls fail TLS. Point requests at the mounted CA (verified working) so SSO works.
+        # Seafile makes no other outbound HTTPS in this config, so a CA-only bundle is sufficient.
+        REQUESTS_CA_BUNDLE: '/usr/local/share/ca-certificates/home-lab-ca.crt'
+
         # for Seafile admin (password from seafile-secret INIT_SEAFILE_ADMIN_PASSWORD)
         INIT_SEAFILE_ADMIN_EMAIL: 'admin@homelab.local'
 
