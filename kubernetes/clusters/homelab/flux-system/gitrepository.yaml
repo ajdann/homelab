@@ -9,4 +9,4 @@ spec:
   secretRef:
     name: homelab-repo-auth
   ref:
-    branch: feature/homelab-ca-trust
+    branch: dev

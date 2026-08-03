@@ -14,11 +14,17 @@ deployed as an app (`kubernetes/apps/dex`) and served at `https://dex.${DOMAIN}`
 
 ## Consumers
 
+All in-cluster OIDC calls to `dex.${DOMAIN}` verify TLS against the local CA, injected centrally by
+trust-manager + Kyverno (namespaces labelled `homelab.io/trust-ca=true` — see
+[certificates.md](certificates.md#central-pod-ca-trust-trust-manager--kyverno--homelab-standard)). No app
+uses skip-TLS or an internal HTTP shortcut anymore.
+
 | App | Integration |
 |-----|-------------|
-| **Grafana** | `generic_oauth` — `auth_url` external (`dex.${DOMAIN}`, browser), `token_url`/`api_url` internal HTTP (`dex.dex.svc:5556`), so no local-CA trust needed backend-side. |
-| **Headlamp** | OIDC UI login **and** kube-API access: the apiserver validates Headlamp's id_token (see apiserver OIDC below). |
-| **Policy Reporter** | OIDC via `ui.openIDConnect.secretRef` → SOPS secret `policy-reporter-oidc` (clientId/secret/discoveryUrl/skipTLS). |
+| **Gitea** | `generic_oauth` (Dex) — auto-discovery over `https://dex.${DOMAIN}`; init + main containers trust the CA via the injected bundle. |
+| **Grafana** | `generic_oauth` — `auth_url`/`token_url`/`api_url` all `https://dex.${DOMAIN}` (backend verifies TLS via injected CA). |
+| **Headlamp** | OIDC UI login **and** kube-API access: the apiserver validates Headlamp's id_token (see apiserver OIDC below). Verifies Dex TLS via the injected CA (no `-oidc-skip-tls-verify`). |
+| **Policy Reporter** | OIDC via `ui.openIDConnect.secretRef` → SOPS secret `policy-reporter-oidc` (clientId/secret/discoveryUrl); `skipTLS: "false"` (verifies via injected CA). |
 
 Each app has a matching Dex `staticClient` (`headlampHomelabK8s`, `grafanaHomelabK8s`,
 `policyReporterHomelabK8s`); client secrets are stored SOPS-encrypted and must match on both sides.

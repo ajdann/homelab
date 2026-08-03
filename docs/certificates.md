@@ -24,15 +24,47 @@ selfsigned (ClusterIssuer)
 
 ## Trusting the CA (who needs it)
 
-The `home.lab` CA is not publicly trusted, so each consumer must trust it (or skip verification):
+The `home.lab` CA is not publicly trusted, so each consumer must trust it. In-cluster pods trust it centrally
+via **trust-manager + Kyverno** (see below); browsers and the API server are configured out-of-band.
 
 | Consumer | How it trusts `dex.home.lab` / `*.home.lab` |
 |----------|---------------------------------------------|
 | Your machines / browsers | **Install the CA cert** (`home-lab-ca`) in the OS/browser trust store. |
 | kube-apiserver | `--oidc-ca-file` = CA extracted to the node at bootstrap (for `dex.home.lab` JWKS). |
-| Headlamp (pod) | `-oidc-skip-tls-verify` (chart postRenderer). |
-| Policy Reporter (pod) | `skipTLS: "true"` in its OIDC secret. |
-| Grafana (pod) | N/A — uses the **internal HTTP** Dex service for backend calls (only `auth_url` is external). |
+| In-cluster pods (Go apps) | **Central bundle** — namespace labelled `homelab.io/trust-ca=true`; Kyverno mounts the CA bundle and sets `SSL_CERT_FILE` (no per-app config). Covers Gitea, Grafana, Headlamp, Policy Reporter. |
+
+## Central pod CA trust (trust-manager + Kyverno) — homelab standard
+
+There is no native Kubernetes setting to make every pod trust a custom CA (a pod's trust store comes from its
+image). The homelab distributes and injects the CA centrally:
+
+```
+cert-manager secret home-lab-ca (tls.crt)
+   └─> trust-manager Bundle "homelab-ca-bundle" (public CAs + home.lab CA)
+          └─> ConfigMap homelab-ca-bundle  (synced into every ns labelled homelab.io/trust-ca=true)
+                 └─> Kyverno ClusterPolicy inject-homelab-ca
+                        └─> mounts /etc/homelab-ca/ca-certificates.crt + sets SSL_CERT_FILE on each pod
+```
+
+- **trust-manager** — `kubernetes/infrastructure/trust-manager` (chart in cert-manager ns; the Bundle CRD is
+  vendored in `base/bundle-crd.yaml` so Flux applies it before the `Bundle` CR).
+- **Bundle** — `useDefaultCAs: true` (keeps public HTTPS working under `SSL_CERT_FILE`) **+** the local
+  `home-lab-ca` secret. Written as ConfigMap key `ca-certificates.crt`.
+- **Kyverno** — `kubernetes/infrastructure/kyverno/base/policies/inject-homelab-ca.yaml` (mutate; injects into
+  containers **and** init containers, e.g. Gitea's `configure-gitea`).
+
+### Opt a namespace in
+
+```yaml
+metadata:
+  labels:
+    homelab.io/trust-ca: 'true'
+```
+
+That's it — trust-manager creates the bundle ConfigMap there and Kyverno injects it into that namespace's
+pods on next rollout. Works for Go / OpenSSL / Python apps (honour `SSL_CERT_FILE`). **Node.js** apps need
+`NODE_EXTRA_CA_CERTS` instead, so `immich` / `nextcloud` / `seafile` still use per-app `*-ca-trust`
+Certificates for now (future work).
 
 ### Export the CA cert (to install on your machines)
 
