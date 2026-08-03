@@ -1,0 +1,21 @@
+---
+# Suricata network IDS (host service), IDS-mode on the public NIC, EVE JSON -> Loki.
+# Detection-only (never inline/IPS) so it can't drop traffic or add a failure mode on the node.
+# Pairs with CrowdSec (behavioural + ban) and Falco (host/syscall): Suricata adds signature-based
+# network threat detection (ET Open ruleset). See docs/research/build-backlog.md.
+suricata_enable: true
+
+# Public NIC to sniff (AF_PACKET). Defaults to the same interface as the nftables backstop.
+suricata_iface: "{{ host_firewall_public_iface | default(ansible_default_ipv4.interface) }}"
+
+# HOME_NET must include THIS host's public IP so inbound attacks match EXTERNAL_NET->HOME_NET rules.
+# Adds the tailnet (CGNAT 100.64.0.0/10) + RFC1918 for completeness.
+suricata_home_net: "[{{ ansible_default_ipv4.address }}/32,100.64.0.0/10,10.0.0.0/8,192.168.0.0/16,172.16.0.0/12]"
+
+# Cap Suricata memory via systemd (node has plenty, but bound a runaway). EVE log path is the Ubuntu default.
+suricata_memory_max: "3G"
+suricata_config: /etc/suricata/suricata.yaml
+suricata_eve_path: /var/log/suricata/eve.json
+
+# Pull the ET Open ruleset with suricata-update on deploy (needs egress to rules.emergingthreats.net).
+suricata_update_on_deploy: true

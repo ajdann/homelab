@@ -36,6 +36,8 @@ configMapGenerator:
       - homelab-trivy-operator.json=dashboards/trivy-operator.json
       - homelab-crowdsec.json=dashboards/crowdsec.json
       - homelab-envoy-access.json=dashboards/envoy-access-logs.json
+      # Suricata network IDS (ET Open) alerts, categories, top signatures + attacker IPs.
+      - suricata.json=dashboards/suricata.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-node-exporter-dashboard

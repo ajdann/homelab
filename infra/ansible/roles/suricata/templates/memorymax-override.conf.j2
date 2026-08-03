@@ -1,0 +1,5 @@
+# Managed by Ansible role suricata. Bounds Suricata's memory + auto-restarts on failure.
+[Service]
+MemoryMax={{ suricata_memory_max }}
+Restart=on-failure
+RestartSec=5

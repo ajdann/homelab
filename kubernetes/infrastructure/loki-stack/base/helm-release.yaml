@@ -125,6 +125,14 @@ spec:
                   labels:
                     job: crowdsec-firewall-bouncer
                     __path__: /var/log/host/crowdsec-firewall-bouncer.log
+            # Suricata IDS EVE JSON (one JSON object per line). Parse at query time with `| json`.
+            # Deployed by the host `suricata` Ansible role (IDS-mode on the public NIC).
+            - job_name: suricata
+              static_configs:
+                - targets: [localhost]
+                  labels:
+                    job: suricata
+                    __path__: /var/log/host/suricata/eve.json
       # Mount host /var/log (read-only) so promtail can read the audit + CrowdSec logs referenced above.
       extraVolumes:
         - name: varloghost

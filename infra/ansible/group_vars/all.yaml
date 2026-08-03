@@ -61,6 +61,12 @@ crowdsec_enable: true
 # (packets/bytes per rule, incl. c_dropped = public traffic blocked) to Prometheus on :9630.
 nftables_exporter_enable: true
 
+# --- Suricata network IDS (suricata role) ---
+# Signature-based network threat detection (ET Open) in IDS/detect-only mode on the public NIC.
+# EVE JSON -> promtail -> Loki -> Grafana "Suricata" dashboard. Complements CrowdSec (behavioural/ban)
+# and Falco (host/syscall). Detect-only: never inline, so it cannot drop traffic. Memory-capped via systemd.
+suricata_enable: true
+
 # --- K3s kube-apiserver OIDC (Headlamp + IdP) — not secrets; edit here or override per inventory ---
 # IdP hostname for MagicDNS issuer and Tailscale proxy heal (dex, pocket-id, authentik, …).
 oidc_idp_host: dex
