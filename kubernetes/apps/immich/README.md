@@ -20,8 +20,11 @@ CA trust (`NODE_EXTRA_CA_CERTS` → `immich-ca-trust`) are already set up. Redir
 - `https://immich.${DOMAIN}/user-settings`
 - `app.immich:///oauth-callback` (mobile app)
 
-`autoLaunch: true` sends the login page straight to Dex (break-glass:
-`https://immich.${DOMAIN}/auth/login?autoLaunch=0`). Password login stays enabled for the break-glass admin.
+`autoLaunch: true` sends the login page straight to Dex. **Password login is disabled** (`passwordLogin.enabled:
+false`) — Dex is the only way in. The admin account's email is `admin@homelab.local`, matching the Dex static
+user, so logging in via Dex grants admin (Immich maps OAuth logins to accounts by email). Break-glass if Dex
+is unavailable: flip `passwordLogin.enabled` back to `true` in git (or `kubectl -n immich set env`
+`deploy/immich-server`) and run `immich-admin reset-admin-password` in the immich-server pod.
 
 ## Admin bootstrap (no "first user" prompt)
 
