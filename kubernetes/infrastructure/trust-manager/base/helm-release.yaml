@@ -13,12 +13,10 @@ spec:
   interval: 1h
   install:
     timeout: 10m
-    crds: CreateReplace
     remediation:
       retries: 3
   upgrade:
     timeout: 10m
-    crds: CreateReplace
     remediation:
       retries: 3
   chart:
@@ -30,6 +28,10 @@ spec:
         name: jetstack-oci
         namespace: cert-manager
   values:
+    # CRD is vendored in the kustomization (base/bundle-crd.yaml) so Flux applies it before the Bundle CR;
+    # let Helm leave CRDs alone to avoid two managers fighting over the same object.
+    crds:
+      enabled: false
     # Reads source secrets/configmaps only from this namespace; the home-lab-ca secret lives here.
     trust:
       namespace: cert-manager
