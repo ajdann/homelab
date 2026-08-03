@@ -71,27 +71,10 @@ spec:
         readOnlyRootFilesystem: false
         seccompProfile:
           type: RuntimeDefault
-    # Mount the local home.lab CA so BOTH the configure-gitea init container (runs `gitea admin
-    # add-oauth`, which does OIDC discovery against Dex at config time) and the main container (login-time
-    # token/JWKS calls) trust https://dex.${DOMAIN}. Go scans /etc/ssl/certs, so adding the CA there as an
-    # extra file (without overwriting the system bundle) is enough. Gitea has no OAuth skip-tls option.
-    extraVolumes:
-      - name: home-lab-ca
-        secret:
-          secretName: gitea-ca-trust
-          items:
-            - key: ca.crt
-              path: home-lab-ca.pem
-    extraInitVolumeMounts:
-      - name: home-lab-ca
-        mountPath: /etc/ssl/certs/home-lab-ca.pem
-        subPath: home-lab-ca.pem
-        readOnly: true
-    extraContainerVolumeMounts:
-      - name: home-lab-ca
-        mountPath: /etc/ssl/certs/home-lab-ca.pem
-        subPath: home-lab-ca.pem
-        readOnly: true
+    # home.lab CA trust for OIDC discovery/token calls to https://dex.${DOMAIN} (both the configure-gitea
+    # init container and the main container) is provided cluster-side by the Kyverno inject-homelab-ca
+    # policy (namespace gitea is labelled homelab.io/trust-ca=true), which mounts the trust-manager bundle
+    # and sets SSL_CERT_FILE. No per-app CA mount needed.
     gitea:
       oauth:
         - name: 'dex'

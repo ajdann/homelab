@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  # Namespace cert-manager is owned by the cert-manager component; do not recreate it here.
+  - helm-repository.yaml
+  - helm-release.yaml
+  # Vendored CRD applied (and established) before the Bundle CR by Flux, breaking the CRD/CR ordering
+  # deadlock (Helm installs the chart asynchronously, so its CRD would not exist at CR apply time).
+  - bundle-crd.yaml
+  - bundle.yaml

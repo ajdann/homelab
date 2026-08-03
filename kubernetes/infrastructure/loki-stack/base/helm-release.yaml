@@ -423,10 +423,12 @@ spec:
           empty_scopes: false
           use_pkce: true
           use_refresh_token: true
-          # Browser uses MagicDNS; token + userinfo run inside the pod (ClusterIP, HTTP).
+          # All three endpoints use the verified public URL. The Grafana pod trusts the home.lab CA via the
+          # Kyverno inject-homelab-ca bundle (namespace monitoring is labelled homelab.io/trust-ca=true),
+          # so backend token/userinfo calls to dex.${DOMAIN} verify TLS instead of using internal HTTP.
           auth_url: https://dex.${DOMAIN}/auth
-          token_url: http://dex.dex.svc.cluster.local:5556/token
-          api_url: http://dex.dex.svc.cluster.local:5556/userinfo
+          token_url: https://dex.${DOMAIN}/token
+          api_url: https://dex.${DOMAIN}/userinfo
           email_attribute_path: email
           login_attribute_path: email
           name_attribute_path: name

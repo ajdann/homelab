@@ -1,0 +1,60 @@
+---
+# trust-manager: single source of truth for the homelab CA trust bundle. It assembles the public CA set
+# (baked into the trust-package image) + our local home.lab CA (secret home-lab-ca, ns cert-manager) into a
+# ConfigMap that is synced into every namespace we opt in via the `homelab.io/trust-ca=true` label
+# (see base/bundle.yaml). Pods pick it up through the Kyverno inject-homelab-ca mutate policy — no per-app
+# CA mounts. Installed in cert-manager so its default trust namespace already holds the CA secret.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: trust-manager
+  namespace: cert-manager
+spec:
+  interval: 1h
+  install:
+    timeout: 10m
+    remediation:
+      retries: 3
+  upgrade:
+    timeout: 10m
+    remediation:
+      retries: 3
+  chart:
+    spec:
+      chart: trust-manager
+      version: '0.24.0'
+      sourceRef:
+        kind: HelmRepository
+        name: jetstack-oci
+        namespace: cert-manager
+  values:
+    # CRD is vendored in the kustomization (base/bundle-crd.yaml) so Flux applies it before the Bundle CR;
+    # let Helm leave CRDs alone to avoid two managers fighting over the same object.
+    crds:
+      enabled: false
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+    podSecurityContext:
+      runAsNonRoot: true
+      seccompProfile:
+        type: RuntimeDefault
+    app:
+      # Reads source secrets/configmaps only from this namespace; the home-lab-ca secret lives here.
+      trust:
+        namespace: cert-manager
+      # The chart already defaults this to a restricted-PSS container context (drop ALL, RO rootfs,
+      # runAsNonRoot, seccomp RuntimeDefault); set explicitly to keep it stable across chart bumps.
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        capabilities:
+          drop:
+            - ALL
+        seccompProfile:
+          type: RuntimeDefault

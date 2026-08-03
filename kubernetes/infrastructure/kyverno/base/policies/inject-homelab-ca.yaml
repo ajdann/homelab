@@ -1,0 +1,93 @@
+---
+# Mutating policy that wires the trust-manager homelab-ca-bundle ConfigMap into every pod in a namespace
+# labelled `homelab.io/trust-ca=true`, and points SSL_CERT_FILE at it. This is the homelab standard for
+# trusting the local home.lab CA: opt a namespace in (label) and its Go workloads trust *.home.lab (and
+# public CAs, since the bundle includes the default set) with no per-app CA mounts. The bundle ConfigMap is
+# produced by trust-manager (kubernetes/infrastructure/trust-manager). Unlike the other (audit-only)
+# policies here, this one MUTATES on purpose.
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: inject-homelab-ca
+  annotations:
+    policies.kyverno.io/title: Inject Homelab CA Trust Bundle
+    policies.kyverno.io/category: TLS
+    policies.kyverno.io/severity: medium
+    policies.kyverno.io/subject: Pod
+    kyverno.io/kyverno-version: 3.8.0
+    policies.kyverno.io/minversion: 1.8.0
+    policies.kyverno.io/description: >-
+      Mounts the trust-manager homelab-ca-bundle ConfigMap and sets SSL_CERT_FILE on pods in namespaces
+      labelled homelab.io/trust-ca=true so Go workloads trust the local home.lab CA without per-app config.
+spec:
+  background: false
+  rules:
+    # 1) Add the bundle volume once per pod (optional: pod still starts if the ConfigMap is briefly absent).
+    - name: add-ca-volume
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaceSelector:
+                matchLabels:
+                  homelab.io/trust-ca: 'true'
+      mutate:
+        patchStrategicMerge:
+          spec:
+            volumes:
+              - name: homelab-ca-bundle
+                configMap:
+                  name: homelab-ca-bundle
+                  optional: true
+                  items:
+                    - key: ca-certificates.crt
+                      path: ca-certificates.crt
+    # 2) Mount it + set SSL_CERT_FILE on every regular container.
+    - name: add-ca-to-containers
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaceSelector:
+                matchLabels:
+                  homelab.io/trust-ca: 'true'
+      mutate:
+        foreach:
+          - list: 'request.object.spec.containers'
+            patchStrategicMerge:
+              spec:
+                containers:
+                  - (name): '{{ element.name }}'
+                    volumeMounts:
+                      - name: homelab-ca-bundle
+                        mountPath: /etc/homelab-ca
+                        readOnly: true
+                    env:
+                      - name: SSL_CERT_FILE
+                        value: /etc/homelab-ca/ca-certificates.crt
+    # 3) Same for init containers (e.g. Gitea's configure-gitea does OIDC discovery at config time).
+    - name: add-ca-to-init-containers
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+              namespaceSelector:
+                matchLabels:
+                  homelab.io/trust-ca: 'true'
+      mutate:
+        foreach:
+          - list: 'request.object.spec.initContainers || `[]`'
+            patchStrategicMerge:
+              spec:
+                initContainers:
+                  - (name): '{{ element.name }}'
+                    volumeMounts:
+                      - name: homelab-ca-bundle
+                        mountPath: /etc/homelab-ca
+                        readOnly: true
+                    env:
+                      - name: SSL_CERT_FILE
+                        value: /etc/homelab-ca/ca-certificates.crt

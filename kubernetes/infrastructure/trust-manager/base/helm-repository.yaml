@@ -1,0 +1,12 @@
+---
+# trust-manager ships via OCI (quay.io/jetstack/charts) — the classic charts.jetstack.io repo no longer
+# publishes it. Separate from cert-manager's HTTP `jetstack` HelmRepository (that one stays for cert-manager).
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: HelmRepository
+metadata:
+  name: jetstack-oci
+  namespace: cert-manager
+spec:
+  type: oci
+  url: oci://quay.io/jetstack/charts
+  interval: 1h

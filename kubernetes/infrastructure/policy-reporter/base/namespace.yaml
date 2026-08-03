@@ -6,6 +6,8 @@ metadata:
   labels:
     app.kubernetes.io/name: policy-reporter
     app.kubernetes.io/instance: policy-reporter
+    # Opt into the central home.lab CA trust bundle (trust-manager Bundle + Kyverno inject-homelab-ca).
+    homelab.io/trust-ca: 'true'
     # PSA: enforce baseline (reboot-safe); warn/audit restricted = gap to close before restricted enforce.
     pod-security.kubernetes.io/enforce: baseline
     pod-security.kubernetes.io/enforce-version: latest
