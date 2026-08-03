@@ -24,8 +24,9 @@ Seafile CE has **no declarative OAuth config** — settings live in `seahub_sett
 init on the data PVC. Everything else is wired declaratively:
 
 - Dex static client `seafileHomelabK8s` (`kubernetes/apps/dex/overlays/dev/dex-config.secret.enc.yaml`).
-- CA trust: `helm-release.yaml` sets `REQUESTS_CA_BUNDLE` to the mounted home.lab CA so seahub's Python
-  `requests` (which uses certifi, **not** the system store) trusts `https://dex.${DOMAIN}`. No
+- CA trust: seahub's Python `requests` uses certifi (**not** the system store) and the chart drops custom
+  env keys, so the OAuth block below sets `REQUESTS_CA_BUNDLE` via `os.environ` to the mounted home.lab CA
+  (`helm-release.yaml` mounts it at `/usr/local/share/ca-certificates/home-lab-ca.crt`). No
   `update-ca-certificates` needed.
 - In-cluster DNS: CoreDNS resolves `*.home.lab` to the Envoy Gateway via a `template` plugin that returns a
   proper CNAME chain (see `infra/ansible/roles/k8s_bootstrap/tasks/coredns-homelab-gateway.yaml`).
@@ -37,6 +38,9 @@ the PVC is ever recreated). Get the client secret with
 ```bash
 kubectl -n seafile exec -it deploy/seafile -- sh -c "grep -q ENABLE_OAUTH /shared/seafile/conf/seahub_settings.py || cat >> /shared/seafile/conf/seahub_settings.py <<'PY'
 
+import os as _os
+# seahub's requests uses certifi, not the system store; point it at the mounted home.lab CA so Dex TLS verifies.
+_os.environ.setdefault('REQUESTS_CA_BUNDLE', '/usr/local/share/ca-certificates/home-lab-ca.crt')
 ENABLE_OAUTH = True
 OAUTH_ENABLE_INSECURE_TRANSPORT = False
 OAUTH_CLIENT_ID = 'seafileHomelabK8s'
