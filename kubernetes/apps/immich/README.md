@@ -20,7 +20,19 @@ CA trust (`NODE_EXTRA_CA_CERTS` → `immich-ca-trust`) are already set up. Redir
 - `https://immich.${DOMAIN}/user-settings`
 - `app.immich:///oauth-callback` (mobile app)
 
-Password login stays enabled so you can create the first admin, then log in with Dex ("Login with Dex").
+`autoLaunch: true` sends the login page straight to Dex (break-glass:
+`https://immich.${DOMAIN}/auth/login?autoLaunch=0`). Password login stays enabled for the break-glass admin.
+
+## Admin bootstrap (no "first user" prompt)
+
+Immich mandates exactly one local admin at first run and has **no env-based seeding**
+(immich#22749). To avoid the interactive "you are the first user…" onboarding on a fresh cluster,
+`base/bootstrap-job.yaml` runs once after install and calls `POST /api/auth/admin-sign-up` with the
+credentials in `overlays/dev/immich-admin.secret.enc.yaml` (Secret `immich-admin`). It is idempotent —
+"already has an admin" is treated as success — so it is safe to leave in place. Everyone else logs in via
+Dex (`oauth.autoRegister`); this account is break-glass. Change it with
+`sops kubernetes/apps/immich/overlays/dev/immich-admin.secret.plain.yaml` then re-encrypt to `.enc.yaml`.
+Set `IMMICH_ALLOW_SETUP: 'false'` (server env) to lock the sign-up endpoint after bootstrap if desired.
 
 ## Secrets (SOPS)
 
@@ -28,6 +40,7 @@ Password login stays enabled so you can create the first admin, then log in with
 |------|--------|---------|
 | `overlays/dev/immich-config.secret.enc.yaml` | `immich-config` | Runtime config incl. Dex OAuth client secret |
 | `overlays/dev/immich-db.secret.enc.yaml` | `immich-db` | Postgres password (server `DB_PASSWORD` + `POSTGRES_PASSWORD`) |
+| `overlays/dev/immich-admin.secret.enc.yaml` | `immich-admin` | Break-glass admin (email/name/password) for the bootstrap Job |
 
 Edit: `sops kubernetes/apps/immich/overlays/dev/immich-config.secret.enc.yaml`
 
@@ -37,4 +50,4 @@ Edit: `sops kubernetes/apps/immich/overlays/dev/immich-config.secret.enc.yaml`
   switch `machine-learning.persistence.cache` to a PVC to persist).
 - **Postgres** must stay on pg14 with VectorChord (do not swap the image major version without an Immich
   migration).
-- Create the admin account at `https://immich.${DOMAIN}` on first load before enabling Dex-only login.
+- The admin account is created automatically by the bootstrap Job (see above); no manual first-run step.

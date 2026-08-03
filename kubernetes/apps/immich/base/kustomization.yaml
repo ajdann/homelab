@@ -9,6 +9,7 @@ resources:
   - postgres.yaml
   - library-pvc.yaml
   - httproute.yaml
+  - bootstrap-job.yaml
   # Network policies (co-located with the app).
   - immich-egress.yaml
   - immich-ingress.yaml

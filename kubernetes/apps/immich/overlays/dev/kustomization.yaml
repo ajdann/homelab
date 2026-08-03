@@ -4,3 +4,4 @@ resources:
   - ../../base
   - immich-config.secret.enc.yaml
   - immich-db.secret.enc.yaml
+  - immich-admin.secret.enc.yaml

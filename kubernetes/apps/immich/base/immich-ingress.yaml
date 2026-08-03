@@ -19,12 +19,15 @@ spec:
         - ports:
             - port: "2283"
               protocol: TCP
-    # Postgres, valkey, and machine-learning are reached by the immich server within the namespace.
+    # Intra-namespace: the server reaches Postgres (5432) / valkey (6379) / machine-learning (3003), and the
+    # admin-bootstrap Job (bootstrap-job.yaml) reaches the server API (2283).
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: immich
       toPorts:
         - ports:
+            - port: "2283"
+              protocol: TCP
             - port: "5432"
               protocol: TCP
             - port: "6379"
