@@ -1,6 +1,6 @@
 {
   "annotations": { "list": [ { "builtIn": 1, "datasource": { "type": "grafana", "uid": "grafana" }, "enable": true, "hide": true, "name": "Annotations & Alerts", "type": "dashboard" } ] },
-  "description": "Suricata network IDS (host, detect-only on the public NIC). Signature-based threat detection from the ET Open ruleset - alerts, categories, top signatures + source IPs. EVE JSON -> Loki (job=suricata). Complements CrowdSec (behavioural/ban) and Falco (host/syscall). See docs/research/build-backlog.md.",
+  "description": "Suricata network IDS (host, detect-only on the public NIC). Signature-based threat detection from the ET Open ruleset - alerts, categories, top signatures + source IPs. EVE JSON -> Loki (job=suricata). Queries pre-filter to alert lines with a line matcher BEFORE `| json` and extract only needed fields (avoids parsing the large stats events -> no gateway timeouts). Complements CrowdSec (behavioural/ban) and Falco (host/syscall).",
   "editable": true,
   "graphTooltip": 0,
   "links": [ { "asDropdown": true, "icon": "external link", "tags": ["security"], "targetBlank": false, "title": "Security dashboards", "type": "dashboards" } ],
@@ -10,11 +10,11 @@
   "style": "dark",
   "tags": ["security", "suricata", "ids", "network"],
   "templating": { "list": [] },
-  "time": { "from": "now-24h", "to": "now" },
+  "time": { "from": "now-6h", "to": "now" },
   "timezone": "",
   "title": "Suricata IDS (homelab)",
   "uid": "homelab-suricata",
-  "version": 1,
+  "version": 2,
   "panels": [
     { "type": "row", "id": 100, "title": "Alert overview", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
     {
@@ -26,7 +26,7 @@
       "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
       "title": "Alerts (range)",
       "type": "stat",
-      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({job=\"suricata\"} | json | event_type=\"alert\" [$__range]))", "queryType": "instant", "refId": "A" } ]
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({job=\"suricata\"} |= `\"event_type\":\"alert\"` [$__range]))", "queryType": "instant", "refId": "A" } ]
     },
     {
       "datasource": { "type": "loki", "uid": "loki" },
@@ -37,7 +37,7 @@
       "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
       "title": "Severity-1 alerts (range)",
       "type": "stat",
-      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({job=\"suricata\"} | json | event_type=\"alert\" | alert_severity=\"1\" [$__range]))", "queryType": "instant", "refId": "A" } ]
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({job=\"suricata\"} |= `\"event_type\":\"alert\"` |= `\"severity\":1` [$__range]))", "queryType": "instant", "refId": "A" } ]
     },
     {
       "datasource": { "type": "loki", "uid": "loki" },
@@ -48,12 +48,12 @@
       "options": { "colorMode": "background", "graphMode": "none", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "textMode": "value" },
       "title": "Distinct alerting source IPs",
       "type": "stat",
-      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "count(sum by (src_ip)(count_over_time({job=\"suricata\"} | json | event_type=\"alert\" | src_ip=~\".+\" [$__range])))", "queryType": "instant", "refId": "A" } ]
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "count(sum by (src_ip)(count_over_time({job=\"suricata\"} |= `\"event_type\":\"alert\"` | json src_ip=\"src_ip\" [$__range])))", "queryType": "instant", "refId": "A" } ]
     },
     {
       "datasource": { "type": "loki", "uid": "loki" },
       "description": "Suricata engine liveness (any EVE events flowing = engine up).",
-      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "none", "thresholds": { "mode": "absolute", "steps": [ { "color": "red" }, { "color": "green", "value": 1 } ] }, "mappings": [ { "type": "special", "options": { "match": "null", "result": { "text": "NO DATA", "color": "red" } } } ] }, "overrides": [] },
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "none", "thresholds": { "mode": "absolute", "steps": [ { "color": "red" }, { "color": "green", "value": 1 } ] } }, "overrides": [] },
       "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
       "id": 4,
       "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
@@ -70,7 +70,7 @@
       "options": { "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true }, "tooltip": { "mode": "multi", "sort": "desc" } },
       "title": "Alerts over time by severity",
       "type": "timeseries",
-      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum by (alert_severity) (count_over_time({job=\"suricata\"} | json | event_type=\"alert\" [$__auto]))", "queryType": "range", "legendFormat": "severity {{alert_severity}}", "refId": "A" } ]
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum by (sev) (count_over_time({job=\"suricata\"} |= `\"event_type\":\"alert\"` | json sev=\"alert.severity\" [$__auto]))", "queryType": "range", "legendFormat": "severity {{sev}}", "refId": "A" } ]
     },
 
     { "type": "row", "id": 101, "title": "What & who", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 13 } },
@@ -83,8 +83,8 @@
       "options": { "showHeader": true, "sortBy": [ { "displayName": "count", "desc": true } ] },
       "title": "Top signatures",
       "type": "table",
-      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(25, sum by (alert_signature) (count_over_time({job=\"suricata\"} | json | event_type=\"alert\" [$__range])))", "queryType": "instant", "refId": "A" } ],
-      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "count", "alert_signature": "signature" } } } ]
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(25, sum by (sig) (count_over_time({job=\"suricata\"} |= `\"event_type\":\"alert\"` | json sig=\"alert.signature\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "count", "sig": "signature" } } } ]
     },
     {
       "datasource": { "type": "loki", "uid": "loki" },
@@ -95,7 +95,7 @@
       "options": { "showHeader": true, "sortBy": [ { "displayName": "alerts", "desc": true } ] },
       "title": "Top source IPs (attackers)",
       "type": "table",
-      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(25, sum by (src_ip) (count_over_time({job=\"suricata\"} | json | event_type=\"alert\" | src_ip=~\".+\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(25, sum by (src_ip) (count_over_time({job=\"suricata\"} |= `\"event_type\":\"alert\"` | json src_ip=\"src_ip\" [$__range])))", "queryType": "instant", "refId": "A" } ],
       "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "alerts", "src_ip": "source IP" } } } ]
     },
     {
@@ -107,18 +107,18 @@
       "options": { "showHeader": true, "sortBy": [ { "displayName": "count", "desc": true } ] },
       "title": "Alerts by category",
       "type": "table",
-      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(25, sum by (alert_category) (count_over_time({job=\"suricata\"} | json | event_type=\"alert\" [$__range])))", "queryType": "instant", "refId": "A" } ],
-      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "count", "alert_category": "category" } } } ]
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(25, sum by (cat) (count_over_time({job=\"suricata\"} |= `\"event_type\":\"alert\"` | json cat=\"alert.category\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "count", "cat": "category" } } } ]
     },
     {
       "datasource": { "type": "loki", "uid": "loki" },
-      "description": "Recent alerts: source -> dest [category] signature.",
+      "description": "Recent alerts: source -> dest [severity] (category) signature.",
       "gridPos": { "h": 9, "w": 12, "x": 12, "y": 23 },
       "id": 13,
       "options": { "showTime": true, "showLabels": false, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" },
       "title": "Recent alerts (log)",
       "type": "logs",
-      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "{job=\"suricata\"} | json | event_type=\"alert\" | line_format \"{{.src_ip}}:{{.src_port}} -> {{.dest_ip}}:{{.dest_port}} [sev {{.alert_severity}}] ({{.alert_category}}) {{.alert_signature}}\"", "queryType": "range", "refId": "A" } ]
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "{job=\"suricata\"} |= `\"event_type\":\"alert\"` | json sig=\"alert.signature\", cat=\"alert.category\", sev=\"alert.severity\", sip=\"src_ip\", dip=\"dest_ip\", sp=\"src_port\", dp=\"dest_port\" | line_format `{{.sip}}:{{.sp}} -> {{.dip}}:{{.dp}} [sev {{.sev}}] ({{.cat}}) {{.sig}}`", "queryType": "range", "refId": "A" } ]
     }
   ]
 }
