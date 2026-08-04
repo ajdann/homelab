@@ -1,0 +1,10 @@
+# Managed by Ansible role crowdsec. Feeds Suricata fast.log to CrowdSec so the
+# crowdsecurity/suricata collection can auto-ban on HIGH/MAJOR (priority 1-2) alerts.
+# Low-severity ET INFO/policy noise (priority 3) never creates a decision.
+source: file
+filenames:
+  - {{ crowdsec_suricata_fastlog_path }}
+labels:
+  # Must equal the program the parser filters on (crowdsecurity/suricata-fastlogs:
+  # `filter: evt.Parsed.program == 'suricata-fastlogs'`). `type: suricata` leaves lines UNPARSED.
+  type: suricata-fastlogs

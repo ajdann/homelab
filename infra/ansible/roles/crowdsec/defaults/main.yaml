@@ -8,10 +8,13 @@ crowdsec_install_script_url: https://install.crowdsec.net
 
 # Collections define the parsers/scenarios. linux+sshd cover the host; iptables parses
 # firewall logs. Add crowdsecurity/base-http-scenarios etc. if you later ship web logs.
+# crowdsecurity/suricata: parses Suricata fast.log + auto-bans on HIGH/MAJOR alerts only
+# (priority 1-2), so low-severity ET INFO noise never triggers a ban. Feeds the same nftables bouncer.
 crowdsec_collections:
   - crowdsecurity/linux
   - crowdsecurity/sshd
   - crowdsecurity/iptables
+  - crowdsecurity/suricata
 
 # Prometheus metrics endpoint. Bound to 0.0.0.0 so the in-cluster Prometheus can scrape it via
 # the node IP; the nftables backstop blocks :6060 from the public internet.
@@ -24,6 +27,14 @@ crowdsec_whitelist_cidrs:
   - 172.16.0.0/12
   - 192.168.0.0/16
   - 100.64.0.0/10
+# Also whitelist THIS node's own public IP so a Suricata alert triggered by our own outbound
+# traffic (e.g. STUN/NAT-traversal) can never ban the server itself.
+crowdsec_whitelist_self_public_ip: true
+
+# Suricata -> CrowdSec: feed Suricata's fast.log to CrowdSec (crowdsecurity/suricata collection).
+# Only high/major (priority 1-2) alerts create decisions, enforced by the existing nftables bouncer.
+crowdsec_suricata_acquisition: true
+crowdsec_suricata_fastlog_path: /var/log/suricata/fast.log
 
 # Optional CrowdSec Console (SaaS) enrollment key. Leave empty for pure-FOSS + Grafana.
 crowdsec_console_enroll_key: ''

@@ -18,6 +18,7 @@
     # Runs last (independent of k3s). See docs/security.md#host-firewall-layered.
     - role: ../roles/crowdsec
       when: crowdsec_enable | default(true) | bool
+      tags: ['crowdsec']
     # Suricata network IDS (detect-only) on the public NIC: signature-based threat detection (ET Open),
     # EVE JSON -> Loki. Independent of k3s. See docs/research/build-backlog.md.
     - role: ../roles/suricata
