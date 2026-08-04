@@ -38,6 +38,7 @@ configMapGenerator:
       - homelab-envoy-access.json=dashboards/envoy-access-logs.json
       # Suricata network IDS (ET Open) alerts, categories, top signatures + attacker IPs.
       - suricata.json=dashboards/suricata.json
+      - suricata-netintel.json=dashboards/suricata-netintel.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-node-exporter-dashboard

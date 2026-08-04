@@ -1,0 +1,153 @@
+{
+  "annotations": { "list": [ { "builtIn": 1, "datasource": { "type": "grafana", "uid": "grafana" }, "enable": true, "hide": true, "name": "Annotations & Alerts", "type": "dashboard" } ] },
+  "description": "Suricata network intelligence - the non-alert richness of EVE JSON (flows, HTTP, DNS, TLS/JA3). Lower-noise, higher-value visibility into what the host actually talks to: top talkers, egress destinations (exfil/C2 under assume-breach), HTTP hosts/URLs/user-agents, DNS queries and TLS SNI + JA3 client fingerprints. EVE JSON -> Loki (job=suricata). Complements the alert-focused Suricata IDS board (homelab-suricata).",
+  "editable": true,
+  "graphTooltip": 0,
+  "links": [ { "asDropdown": true, "icon": "external link", "tags": ["security"], "targetBlank": false, "title": "Security dashboards", "type": "dashboards" } ],
+  "liveNow": false,
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "style": "dark",
+  "tags": ["security", "suricata", "network", "ids"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "timezone": "",
+  "title": "Suricata - Network Intel (homelab)",
+  "uid": "homelab-suricata-netintel",
+  "version": 1,
+  "panels": [
+    { "type": "row", "id": 100, "title": "Flows & talkers", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Total network flows Suricata recorded in the selected range (connection-level visibility, independent of alerts).",
+      "fieldConfig": { "defaults": { "color": { "mode": "thresholds" }, "unit": "none", "thresholds": { "mode": "absolute", "steps": [ { "color": "green" }, { "color": "blue", "value": 1 } ] } }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 6, "x": 0, "y": 1 },
+      "id": 1,
+      "options": { "colorMode": "background", "graphMode": "area", "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false } },
+      "title": "Flows (range)",
+      "type": "stat",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum(count_over_time({job=\"suricata\"} | json | event_type=\"flow\" [$__range]))", "queryType": "instant", "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Protocol mix across flows (app_proto): what the host actually speaks - HTTP, DNS, TLS, etc.",
+      "fieldConfig": { "defaults": { "color": { "mode": "palette-classic" }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 6, "x": 6, "y": 1 },
+      "id": 2,
+      "options": { "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }, "pieType": "pie", "tooltip": { "mode": "single", "sort": "none" }, "legend": { "displayMode": "list", "placement": "right", "showLegend": true, "values": [] } },
+      "title": "Protocol mix (app_proto)",
+      "type": "piechart",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "sum by (app_proto)(count_over_time({job=\"suricata\"} | json | event_type=\"flow\" | app_proto=~\".+\" [$__range]))", "queryType": "instant", "legendFormat": "{{app_proto}}", "refId": "A" } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Top talkers: which source -> destination pairs carry the most flows (busiest conversations).",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 1 },
+      "id": 3,
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "flows", "desc": true } ] },
+      "title": "Top talkers (src -> dest)",
+      "type": "table",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(20, sum by (src_ip, dest_ip)(count_over_time({job=\"suricata\"} | json | event_type=\"flow\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "flows", "src_ip": "source IP", "dest_ip": "dest IP" } } } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Top destination IPs by flow count - where the host/pods talk OUT. Under assume-breach this is a primary exfiltration / C2 signal: unexpected egress destinations are worth investigating.",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 9 },
+      "id": 4,
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "flows", "desc": true } ] },
+      "title": "Top destination IPs (egress)",
+      "type": "table",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(20, sum by (dest_ip)(count_over_time({job=\"suricata\"} | json | event_type=\"flow\" | dest_ip=~\".+\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "flows", "dest_ip": "dest IP" } } } ]
+    },
+
+    { "type": "row", "id": 101, "title": "HTTP", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 17 } },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Most-contacted HTTP hosts (http.hostname) - the plaintext web endpoints the host talks to.",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 18 },
+      "id": 10,
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "requests", "desc": true } ] },
+      "title": "Top HTTP hosts",
+      "type": "table",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(20, sum by (host)(count_over_time({job=\"suricata\"} | json host=\"http.hostname\" | event_type=\"http\" | host=~\".+\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "requests", "host": "host" } } } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Most-requested URLs (http.url) - specific paths being fetched.",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 18 },
+      "id": 11,
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "requests", "desc": true } ] },
+      "title": "Top URLs",
+      "type": "table",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(20, sum by (url)(count_over_time({job=\"suricata\"} | json url=\"http.url\" | event_type=\"http\" | url=~\".+\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "requests", "url": "url" } } } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Top User-Agents (http.http_user_agent) - tooling fingerprints. Scanner/attack tooling (sqlmap, nikto, curl, python-requests, bots) shows up here even without a signature hit.",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 18 },
+      "id": 12,
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "requests", "desc": true } ] },
+      "title": "Top User-Agents",
+      "type": "table",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(20, sum by (ua)(count_over_time({job=\"suricata\"} | json ua=\"http.http_user_agent\" | event_type=\"http\" | ua=~\".+\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "requests", "ua": "user-agent" } } } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Recent HTTP requests: source, method, host+URL and response status.",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 26 },
+      "id": 13,
+      "options": { "showTime": true, "showLabels": false, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true, "dedupStrategy": "none" },
+      "title": "Recent HTTP requests (log)",
+      "type": "logs",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "{job=\"suricata\"} | json method=\"http.http_method\", host=\"http.hostname\", url=\"http.url\", status=\"http.status\" | event_type=\"http\" | line_format \"{{.src_ip}} {{.method}} {{.host}}{{.url}} -> {{.status}}\"", "queryType": "range", "refId": "A" } ]
+    },
+
+    { "type": "row", "id": 102, "title": "DNS & TLS", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 34 } },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Top DNS queries (dns.rrname), query events only - the names the host is resolving. Unusual/algorithmically-generated domains can indicate malware DGA/C2.",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 9, "w": 8, "x": 0, "y": 35 },
+      "id": 20,
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "queries", "desc": true } ] },
+      "title": "Top DNS queries",
+      "type": "table",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(20, sum by (qname)(count_over_time({job=\"suricata\"} | json qname=\"dns.rrname\", dtype=\"dns.type\" | event_type=\"dns\" | dtype=\"query\" | qname=~\".+\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "queries", "qname": "query name" } } } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Top TLS SNI (tls.sni) - the encrypted destinations by requested server name. Visibility into HTTPS endpoints even though payloads are encrypted.",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 9, "w": 8, "x": 8, "y": 35 },
+      "id": 21,
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "sessions", "desc": true } ] },
+      "title": "Top TLS SNI",
+      "type": "table",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(20, sum by (sni)(count_over_time({job=\"suricata\"} | json sni=\"tls.sni\", ver=\"tls.version\" | event_type=\"tls\" | sni=~\".+\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "sessions", "sni": "server name (SNI)" } } } ]
+    },
+    {
+      "datasource": { "type": "loki", "uid": "loki" },
+      "description": "Top JA3 hashes (tls.ja3.hash) - client TLS fingerprints. JA3 identifies the connecting client stack (tooling / malware families) even over TLS, regardless of SNI or destination.",
+      "fieldConfig": { "defaults": { "custom": { "align": "auto", "filterable": true }, "unit": "none" }, "overrides": [] },
+      "gridPos": { "h": 9, "w": 8, "x": 16, "y": 35 },
+      "id": 22,
+      "options": { "showHeader": true, "sortBy": [ { "displayName": "sessions", "desc": true } ] },
+      "title": "Top JA3 hashes",
+      "type": "table",
+      "targets": [ { "datasource": { "type": "loki", "uid": "loki" }, "expr": "topk(20, sum by (ja3)(count_over_time({job=\"suricata\"} | json ja3=\"tls.ja3.hash\" | event_type=\"tls\" | ja3=~\".+\" [$__range])))", "queryType": "instant", "refId": "A" } ],
+      "transformations": [ { "id": "organize", "options": { "excludeByName": { "Time": true }, "renameByName": { "Value": "sessions", "ja3": "JA3 hash" } } } ]
+    }
+  ]
+}
