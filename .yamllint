@@ -6,9 +6,10 @@ rules:
   line-length: disable
   
   # Allow both single and double quotes
-  quotes:
+  quoted-strings:
     level: warning
     quote-type: any
+    required: false
   
   # Allow trailing spaces in some cases
   trailing-spaces: enable
