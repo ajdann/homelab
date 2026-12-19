@@ -6,7 +6,6 @@ on:
     paths: ['kubernetes/**']
   pull_request:
     branches: [main, master, dev]
-    paths: ['kubernetes/**']
 
 jobs:
   yamllint:

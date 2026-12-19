@@ -2,13 +2,13 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: headlamp
 resources:
-- namespace.yaml
-- clusterrole-headlamp-server.yaml
-- clusterrole-headlamp-oidc-nodes.yaml
-- helm-repository.yaml
-- helm-release.yaml
+  - namespace.yaml
+  - clusterrole-headlamp-server.yaml
+  - clusterrole-headlamp-oidc-nodes.yaml
+  - helm-repository.yaml
+  - helm-release.yaml
 # Network policies (co-located with the component).
-- headlamp-ingress.yaml
-- headlamp-egress.yaml
+  - headlamp-ingress.yaml
+  - headlamp-egress.yaml
 # RETIRED: served via Envoy Gateway (headlamp.${DOMAIN}). Tailscale = kube-API only. Reversible.
 # - ingress.yaml

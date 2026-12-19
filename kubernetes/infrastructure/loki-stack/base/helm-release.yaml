@@ -78,7 +78,7 @@ spec:
         privileged: false
         capabilities:
           drop:
-          - ALL
+            - ALL
         readOnlyRootFilesystem: true
 
       # Resource limits (homelab low-resource)
@@ -156,7 +156,7 @@ spec:
         privileged: false
         capabilities:
           drop:
-          - ALL
+            - ALL
         readOnlyRootFilesystem: true
 
       # Resource limits (homelab low-resource). CPU 100m -> 200m: promtail was ~43% throttled.
@@ -195,7 +195,7 @@ spec:
         privileged: false
         capabilities:
           drop:
-          - ALL
+            - ALL
         readOnlyRootFilesystem: false # Grafana needs write access for plugins
 
       # Resource limits (homelab low-resource). CPU 300m -> 500m: Grafana is user-facing and

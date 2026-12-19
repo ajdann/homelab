@@ -1,11 +1,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-- namespace.yaml
-- helm-repository.yaml
-- helm-release.yaml
+  - namespace.yaml
+  - helm-repository.yaml
+  - helm-release.yaml
 # Network policies (co-located with the component).
-- policy-reporter-ingress.yaml
-- policy-reporter-egress.yaml
+  - policy-reporter-ingress.yaml
+  - policy-reporter-egress.yaml
 # RETIRED: served via Envoy Gateway (policy-reporter.${DOMAIN}). Tailscale = kube-API only. Reversible.
 # - ingress.yaml
