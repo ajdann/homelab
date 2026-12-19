@@ -132,10 +132,11 @@ VirtualBox shared folders require host paths on a DrvFs-mounted filesystem (e.g.
 ### Commands (from repo root in WSL)
 
 ```bash
-make vagrant-cluster   # Sync + create k3s-master-1 with full provisioning
-make vagrant-vm        # Sync + create VM only (no provisioning)
+make status            # Inspect state before choosing a startup action
+make vagrant-vm        # Start k3s-master-1 without provisioners
+make vagrant-cluster   # Full provisioning; cold start can prune tagged Tailscale devices
+
 make provision       # Sync + re-run all provisioners
-make status          # Show VM status (no sync needed)
 make ssh             # SSH into k3s-master-1
 make halt            # Stop all VMs
 make destroy         # Destroy all VMs

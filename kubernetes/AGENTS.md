@@ -83,74 +83,13 @@ Every Helm component follows this exact structure:
     └── kustomization.yaml
 ```
 
-## ACTIVE COMPONENTS
+## CHECK DESIRED STATE
 
-### Infrastructure (11 active of 17 in dev overlay)
-
-#### Core (5 of 9 active)
-
-| Component | Type | Status |
-|-----------|------|--------|
-| **tailscale** | HelmRelease | Active |
-| **reloader** | HelmRelease | Active |
-| **headlamp** | HelmRelease + OIDC RBAC | Active — Pocket ID OIDC; see `docs/headlamp/README.md` |
-| **kured** | HelmRelease | Active (reboot window 03:00–05:00 UTC) |
-| **prometheus** | HelmRelease (kube-prometheus-stack) | Active |
-| netdata | HelmRelease | Commented |
-| nginx-ingress | HelmRelease | Commented |
-| traefik | HelmRelease | Commented |
-| keda | HelmRelease | Commented |
-
-#### Security (6 of 7 active in dev overlay)
-
-| Component | Type | Purpose |
-|-----------|------|---------|
-| wazuh | HelmRelease | SIEM — **commented out** in dev overlay (heavy) |
-| **kyverno** | HelmRelease | Policy engine (Flux: `kyverno-operator` + `kyverno-policies`) |
-| **falco** | HelmRelease | Runtime syscall monitoring |
-| **falcosidekick** | HelmRelease | Falco → Loki |
-| **kubescape** | HelmRelease | Scheduled config + vuln scans |
-| **trivy-operator** | HelmRelease | CIS compliance (replaces kube-bench) |
-| **policy-reporter** | HelmRelease | Policy violation UI |
-
-#### Former Monitoring (1 of 1 — active)
-
-| Component | Type | Status |
-|-----------|------|--------|
-| **loki-stack** | HelmRelease | Active |
-
-### Apps (2 of 6)
-
-| Component | Type | Status |
-|-----------|------|--------|
-| **homepage** | Raw manifests | Active |
-| **pocket-id** | Raw manifests + OIDC sync CronJob | Active — IdP for Grafana, Headlamp, Policy Reporter |
-| adguard | Raw manifests | Commented |
-| gitea | Raw + HelmRelease | Commented |
-| authentik | HelmRelease | Commented (replaced by pocket-id) |
-| nextcloud | HelmRelease | Commented |
-| seafile | Raw manifests | Commented |
-
-## KYVERNO POLICIES (16 available, 9 enabled — all Audit)
-
-| Policy | Enabled | Enforces |
-|--------|---------|----------|
-| **require-labels** | yes | `app.kubernetes.io/name` on workloads |
-| **require-resource-limits** | yes | CPU + memory limits/requests on all containers |
-| **require-security-context** | yes | runAsNonRoot, drop ALL caps, readOnlyRootFS, seccomp |
-| **prevent-privileged-containers** | yes | `privileged: true` (exempts `kured` ns) |
-| **prevent-latest-tag** | yes | Disallows `:latest` image tags |
-| **pod-security-baseline-standards** | yes | K8s PSS baseline profile |
-| **detect-non-flux-objects** | yes | Flags resources missing Flux labels |
-| **verify-flux-git-repositories** | yes | `flux-system` GitRepository → `github.com/ajdann/*` |
-| **verify-flux-images** | yes | Cosign verification for Flux controller images |
-| auto-add-security-context | no | Mutates workloads (not audit-only) |
-| require-network-policy | no | Namespace label only, not a real NetworkPolicy |
-| pod-security-restricted | no | Enable after baseline backlog is cleared |
-| podsecurity-subrule-* | no | Upstream samples with hardcoded exemptions |
-| verify-flux-sources-in-cel | no | Placeholder `myorg` URLs |
-
-Violations are reported only (`validationFailureAction: Audit`). Review in Policy Reporter UI. List in `infrastructure/kyverno/base/policies/kustomization.yaml`.
+Paths below are relative to kubernetes/. Follow resources from clusters/homelab/kustomization.yaml.
+- Check apps/overlays/dev/kustomization.yaml and infrastructure/overlays/dev/kustomization.yaml for enabled resources. A component directory alone does not enable deployment.
+- Inspect clusters/homelab/flux-system/*-kustomization.yaml for separately reconciled components such as Cilium, Tailscale and Kyverno.
+- Follow infrastructure/kyverno/policies/kustomization.yaml to ../base/policies and check each referenced policy for its actual enforcement mode and exceptions.
+- Report runtime health only when verified against the intended cluster. Otherwise label the result as Git desired state.
 
 ## SECRETS MANAGEMENT
 

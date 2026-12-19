@@ -97,7 +97,7 @@ make ssh                    # Vagrant only
 ## GitOps
 
 - Deploy branch: `dev` (`kubernetes/clusters/homelab/flux-system/gitrepository.yaml`)
-- Feature branch: edit `branch:` in git, push, then `make flux-set-branch BRANCH=feature/...`
-- YAML alone does not switch the live cluster — both steps are required.
+- Open a feature PR into dev and obtain review before human merge. See [agent workflow](agent-pr.md).
+- Promote reviewed snapshots through dev to main.
 
 Details: [.cursor/rules/git-workflow.mdc](../.cursor/rules/git-workflow.mdc)
