@@ -1,3 +1,4 @@
+import json
 import unittest
 from unittest.mock import patch
 
@@ -10,6 +11,26 @@ FILE = {"filename": "app.py", "patch": "+return 1"}
 
 
 class ReviewTests(unittest.TestCase):
+    def test_exact_serialized_limit(self):
+        size = len(json.dumps([FILE, FILE]))
+        with patch.object(ai, "LIMIT", size):
+            self.assertEqual(ai.select([FILE, FILE]), [FILE, FILE])
+        with patch.object(ai, "LIMIT", size - 1):
+            self.assertEqual(ai.select([FILE, FILE]), [FILE])
+
+    @patch.object(ai, "github")
+    def test_pagination(self, gh):
+        gh.side_effect = [[FILE] * 100, [FILE]]
+        self.assertEqual(len(list(ai.pages("pulls/2/files"))), 101)
+        gh.assert_called_with("pulls/2/files?per_page=100&page=2")
+
+    @patch.object(ai, "review")
+    @patch.object(ai, "github")
+    def test_changed_base_before_model(self, gh, model):
+        gh.side_effect = [PR, [FILE], dict(PR, base={"sha": "d" * 40, "ref": "dev"})]
+        ai.run(PR, "rules")
+        model.assert_not_called()
+
     def test_filter(self):
         excluded = [{"filename": name, "patch": "data"} for name in
                     (".env.yaml", "secrets/log.md", "db.secret.enc.yaml", "bundle.bin")]

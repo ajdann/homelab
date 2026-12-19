@@ -50,7 +50,7 @@ def pages(path):
 
 def select(files):
     selected = []
-    remaining = LIMIT
+    remaining = LIMIT - 2  # Array brackets
     for item in files:
         name = item["filename"]
         patch = item.get("patch")
@@ -61,7 +61,7 @@ def select(files):
         if re.search(r"PRIVATE KEY|ENC\[|(?:password|secret|token|api[_-]?key)\s*[:=]", patch, re.I):
             continue
         entry = {"filename": name, "patch": patch}
-        size = len(json.dumps(entry))
+        size = len(json.dumps(entry)) + (2 if selected else 0)  # Comma and space
         if size <= remaining:
             remaining -= size
             selected.append(entry)
