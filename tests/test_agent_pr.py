@@ -12,9 +12,12 @@ class PublicationTests(unittest.TestCase):
             with self.subTest(branch=branch), self.assertRaises(SystemExit):
                 agent_pr.validate_branch(branch)
 
-    def test_publish(self):
-        for mode in ("new", "existing", "dirty", "stale"):
+    @patch("scripts.agent_pr.time.sleep")
+    def test_publish(self, sleep):
+        for mode in ("new", "existing", "dirty", "stale", "delayed"):
             with self.subTest(mode=mode), patch.object(agent_pr, "run") as run:
+                sleep.reset_mock()
+
                 def simulate(*args):
                     if args[1] == "rev-parse":
                         return "a" * 40
@@ -25,7 +28,8 @@ class PublicationTests(unittest.TestCase):
                     if args[1:3] == ("pr", "list"):
                         if mode == "new":
                             return "[]"
-                        sha = ("b" if mode == "stale" else "a") * 40
+                        stale = mode == "stale" or (mode == "delayed" and not sleep.called)
+                        sha = ("b" if stale else "a") * 40
                         return '[{"headRefOid":"' + sha + '","isCrossRepository":false,"url":"example"}]'
                     return ""
 

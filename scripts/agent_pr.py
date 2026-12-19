@@ -3,6 +3,7 @@ import argparse
 import json
 import re
 import subprocess
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,6 +33,14 @@ def publish(branch, body):
     query = ("gh", "pr", "list", "--repo", REPO, "--base", "dev", "--head",
              branch, "--state", "open", "--json", "url,headRefOid,isCrossRepository")
     prs = [pr for pr in json.loads(run(*query)) if not pr["isCrossRepository"]]
+    if len(prs) == 1:
+        for delay in (1, 2, 4):
+            if prs[0]["headRefOid"] == head:
+                break
+            time.sleep(delay)
+            prs = [pr for pr in json.loads(run(*query)) if not pr["isCrossRepository"]]
+            if len(prs) != 1:
+                raise SystemExit("PR changed during refresh. Verify before retrying.")
     if not prs:
         print(run("gh", "pr", "create", "--repo", REPO, "--draft", "--base", "dev",
                   "--head", branch, "--title", run("git", "log", "-1", "--format=%s", head),
