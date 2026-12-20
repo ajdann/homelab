@@ -50,8 +50,8 @@ homelab/
 | Local Vagrant cluster | `make vagrant-cluster` | Vagrant up + in-VM provisioning |
 | Add K8s component | `kubernetes/infrastructure/<name>/` or `kubernetes/apps/<name>/` | Follow base/overlays/dev pattern |
 | Enable/disable component | `kubernetes/infrastructure/overlays/dev/kustomization.yaml` or `kubernetes/apps/overlays/dev/kustomization.yaml` | Comment/uncomment resource line |
-| Flux branch (GitOps) | `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` | **Always `dev`** — deploy-on-push; PRs go to `main`; no repointing. See `.cursor/rules/git-workflow.mdc` |
-| Live-test a branch (rare) | `make flux-set-branch BRANCH=<branch>` | **Escape hatch only** — patches live GitRepository CR; always `flux-set-branch BRANCH=dev` after |
+| Flux branch (GitOps) | `kubernetes/clusters/homelab/flux-system/gitrepository.yaml` | Feature PR to dev, stable promotion from dev to main. |
+
 | Add Ansible role | `infra/ansible/roles/<name>/` | tasks/, defaults/, vars/, handlers/ |
 | Add Kyverno policy | `kubernetes/infrastructure/kyverno/base/policies/` | Then add to kustomization.yaml |
 | Tailscale OAuth | `secrets/.env` → Ansible creates K8s Secret | See `.env.example` for format |
@@ -120,35 +120,24 @@ bash kubernetes/infrastructure/wazuh/base/certs/indexer_cluster/generate_certs.s
 # Terraform (Proxmox only)
 cd infra/terraform && terraform apply
 
-# Flux: ESCAPE HATCH only — live-test a feature branch before merge, then return to dev
-make flux-set-branch BRANCH=feature/my-topic
-make flux-set-branch BRANCH=dev
+# See docs/agent-pr.md for the branch and review workflow.
+
 ```
 
 ## GIT / FLUX WORKFLOW
 
-Flux **permanently tracks `dev`** → **pushing to `dev` deploys**. **Do not repoint** Flux. **PRs go to `main`**
-(GitHub default branch + reviewed stable archive; not deployed).
+For code delivery use $agent-pr (see docs/agent-pr.md). Create agent/<slug> from origin/dev before editing. Preserve unrelated work. Publish through the submit helper only for authorized PR tasks. Delegate independent read-only $security-review for the exact PR revision and recheck after changes. Leave merge to the owner.
 
-```
-push (you or the AI)  →  dev  →  cluster (Flux always on dev, deploy-on-push)
-                            ↘  PR  →  main  (reviewed stable archive / default branch)
-```
-
-1. Work on `dev` → **push** → Flux deploys. Leave `gitrepository.yaml` on `branch: dev`. **No pre-deploy gate** (CI runs on push as a signal; `git revert` if bad).
-2. Periodically **PR `dev → main`** to advance the reviewed stable/default branch (deploys nothing).
-3. **Escape hatch (rare):** live-test a branch before pushing to `dev` — `make flux-set-branch BRANCH=<b>`, test, then **always** `make flux-set-branch BRANCH=dev`.
-
-Full rules: `.cursor/rules/git-workflow.mdc`
+Flux always tracks dev. Merging a feature PR into dev triggers reconciliation. Never push directly to dev or repoint Flux. Promote reviewed snapshots through dev to main separately.
 
 ## NOTES
 
-- **Flux deploy branch:** `dev` in `gitrepository.yaml` — **always** (deploy-on-push; PRs go to `main`; no repointing; `flux-set-branch` is a rare escape hatch). See `.cursor/rules/git-workflow.mdc`
+- See docs/agent-pr.md for the review and deployment boundaries.
+
 - **GitOps interval**: GitRepository polls every 10s, Kustomization reconciles every 1m
-- **infrastructure/ has 11 active components** (2 core: Tailscale + Reloader, 7 security, 1 monitoring: loki-stack, 1 app). Others (dashboard, traefik, prometheus, etc.) are commented out in `kubernetes/infrastructure/overlays/dev/kustomization.yaml`
-- **2 apps active** in `apps/`: Homepage + **Dex** (the OIDC IdP for Grafana/Headlamp/Policy Reporter, served via the Envoy Gateway at `dex.${DOMAIN}`). Others (pocket-id, authentik, adguard, gitea, nextcloud, seafile) commented out in `kubernetes/apps/overlays/dev/kustomization.yaml` — pocket-id/authentik superseded by Dex
-- **All 7 security tools active** in infrastructure dev overlay
-- **Only 1 of 16 Kyverno policies enabled** (`require-labels`). Rest available but commented out in `kubernetes/infrastructure/kyverno/base/policies/kustomization.yaml`
+- Read kubernetes/AGENTS.md for desired state. Confirm live state separately when available.
+- For multi-agent changes, assign one writer. Reviewers examine the same diff read-only and report evidence, impact and outstanding checks. Repeat affected checks after fixes.
+
 - **`clusters/production/`** is scaffolded but INACTIVE — future production cluster placeholder
 - **`kubeconfig` make target** referenced in README but missing from Makefile
 - **Ansible collections required**: `community.general`, `community.proxmox`, `kubernetes.core` (see `requirements.yaml`)

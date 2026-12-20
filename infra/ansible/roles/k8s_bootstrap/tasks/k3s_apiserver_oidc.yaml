@@ -180,4 +180,3 @@
         kubeconfig: '{{ bootstrap_kubeconfig_path }}'
       vars:
         ansible_python_interpreter: /opt/pyenv/bin/python3
-

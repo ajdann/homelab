@@ -14,7 +14,7 @@
       ansible.builtin.set_fact:
         env_vars: {}
 
-    - name: Read .env file  
+    - name: Read .env file
       ansible.builtin.set_fact:
         env_file_raw: "{{ lookup('file', local_env_file_path) }}"
       no_log: true

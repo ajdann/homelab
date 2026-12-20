@@ -4,12 +4,12 @@ kind: Kustomization
 resources:
 # --- Core Infrastructure ---
 # Homelab low-resource: comment out headlamp if you use kubectl/Grafana only.
-- ../../reloader/overlays/dev
-- ../../headlamp/overlays/dev
-- ../../kured/overlays/dev
+  - ../../reloader/overlays/dev
+  - ../../headlamp/overlays/dev
+  - ../../kured/overlays/dev
 # - ../../netdata/overlays/dev
 # - ../../nginx-ingress/overlays/dev
-- ../../prometheus/overlays/dev
+  - ../../prometheus/overlays/dev
 # - ../../traefik/overlays/dev
 # - ../../keda/overlays/dev
 
@@ -23,45 +23,45 @@ resources:
 # Runtime detection is Falco's job. Kept as an on-demand CLI tool instead. Re-enable to restore the
 # operator (see kubernetes/infrastructure/kubescape/).
 # - ../../kubescape/overlays/dev
-- ../../falco/overlays/dev
-- ../../falcosidekick/overlays/dev
-- ../../trivy-operator/overlays/dev
+  - ../../falco/overlays/dev
+  - ../../falcosidekick/overlays/dev
+  - ../../trivy-operator/overlays/dev
 # Kyverno operator + policies: separate Flux Kustomizations (flux-system/kyverno-*.yaml)
-- ../../policy-reporter/overlays/dev
+  - ../../policy-reporter/overlays/dev
 # Security posture collector: renders live NetworkPolicy/HostFW/PSA "rules in place" -> Loki -> Grafana.
-- ../../security-posture/overlays/dev
+  - ../../security-posture/overlays/dev
 
 # --- Monitoring ---
-- ../../loki-stack/overlays/dev
+  - ../../loki-stack/overlays/dev
 # Synthetic end-to-end HTTP latency probes of Tailscale ingress hosts (probe_* metrics in Prometheus).
-- ../../blackbox-exporter/overlays/dev
+  - ../../blackbox-exporter/overlays/dev
 # Hubble UI was operator-Ingress only — RETIRED. Now served via Envoy Gateway
 # (kubernetes/infrastructure/gateway/routes/hubble.yaml). Tailscale = kube-API only.
 # - ../../hubble/overlays/dev
 # Distributed tracing: Tempo (trace store) — ENABLED as the sink for Envoy Gateway OTel tracing (ingress
 # request traces). OTLP gRPC :4317 / HTTP :4318; Grafana Tempo datasource (uid: tempo) queries :3200.
-- ../../tempo/overlays/dev
+  - ../../tempo/overlays/dev
 # Beyla (eBPF auto-instrumentation) PAUSED again — the socketLB.hostNamespaceOnly=true experiment did NOT
 # unblock it (still 0 spans; Beyla v3.20 also showed no instrumentation activity → a separate Beyla-side
 # issue). See docs/research/cilium-gateway-api-findings.md "Beyla + socketLB experiment".
 # - ../../beyla/overlays/dev
 
 # --- TLS: cert-manager (local CA for *.home.lab wildcard cert used by the Gateway HTTPS listener) ---
-- ../../cert-manager/overlays/dev
+  - ../../cert-manager/overlays/dev
 # Local-CA issuers + *.home.lab wildcard cert (needs cert-manager CRDs to exist first).
-- ../../cert-manager/issuers/overlays/dev
+  - ../../cert-manager/issuers/overlays/dev
 # trust-manager: distributes the home.lab CA bundle (public CAs + local CA) into namespaces labelled
 # homelab.io/trust-ca=true. Pods consume it via the Kyverno inject-homelab-ca mutate policy.
-- ../../trust-manager/overlays/dev
+  - ../../trust-manager/overlays/dev
 
 # --- Ingress: Envoy Gateway (pod-based Gateway API) behind node kernel tailscale serve ---
 # PRIMARY ingress. Cilium Gateway had a co-located envoy->backend bug (docs/research/cilium-gateway-api-findings.md).
-- ../../envoy-gateway/overlays/dev
-- ../../gateway/overlays/dev
+  - ../../envoy-gateway/overlays/dev
+  - ../../gateway/overlays/dev
 # EXPERIMENT: Cilium Gateway (gatewayClassName: cilium) alongside Envoy Gateway, on a separate host port
 # (:8443), to re-test the co-located bug. Non-production; delete this line to remove. Requires
 # gatewayAPI.enabled on the cilium HelmRelease.
-- ../../cilium-gateway-experiment/overlays/dev
+  - ../../cilium-gateway-experiment/overlays/dev
 
 # --- Network policies (Cilium) ---
 # Co-located with each component (`<component>/base/<ns>-ingress.yaml` + `-egress.yaml`); the
@@ -73,4 +73,4 @@ resources:
 # Re-enable if you adopt Otterize Cloud or just want CLI `otterize network-mapper visualize`.
 # - ../../otterize/overlays/dev
 # Cilium/Hubble metrics scraping (PodMonitors + ServiceMonitor) for Prometheus/Grafana.
-- ../../cilium-metrics/overlays/dev
+  - ../../cilium-metrics/overlays/dev

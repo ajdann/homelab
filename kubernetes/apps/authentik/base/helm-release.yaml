@@ -27,21 +27,21 @@ spec:
     blueprints:
       # Providers (secrets) before applications (configMaps) so !Find resolves on first apply.
       secrets:
-      - gitea-provider
-      - nextcloud-provider
-      - headlamp-provider
-      - grafana-provider
-      - policy-reporter-provider
+        - gitea-provider
+        - nextcloud-provider
+        - headlamp-provider
+        - grafana-provider
+        - policy-reporter-provider
       configMaps:
-      - gitea-property-mappings
-      - gitea-groups
-      - nextcloud-property-mappings
-      - gitea-app
-      - nextcloud-app
-      - headlamp-property-mappings
-      - headlamp-app
-      - grafana-app
-      - policy-reporter-app
+        - gitea-property-mappings
+        - gitea-groups
+        - nextcloud-property-mappings
+        - gitea-app
+        - nextcloud-app
+        - headlamp-property-mappings
+        - headlamp-app
+        - grafana-app
+        - policy-reporter-app
     authentik:
       secret_key: 'PleaseGenerateASecureKey'
       postgresql:
@@ -95,10 +95,10 @@ spec:
         enabled: true
         https: true
         tls:
-        - hosts:
-          - authentik
+          - hosts:
+              - authentik
         hosts:
-        - authentik
+          - authentik
     worker:
       securityContext:
         runAsNonRoot: true

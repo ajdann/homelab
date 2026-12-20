@@ -5,7 +5,6 @@ on:
     paths: ['kubernetes/**']
   pull_request:
     branches: [main, master, dev]
-    paths: ['kubernetes/**']
 
 jobs:
   validate:
@@ -16,23 +15,15 @@ jobs:
 
       - name: Validate Kustomize configurations
         run: |
-          echo "Validating infrastructure prod overlay..."
-          kustomize build kubernetes/infrastructure/overlays/prod --dry-run
-
-          echo "Validating infrastructure dev overlay..."
-          kustomize build kubernetes/infrastructure/overlays/dev --dry-run
-
-          echo "Validating apps prod overlay..."
-          kustomize build kubernetes/apps/overlays/prod --dry-run
-
-          echo "Validating apps dev overlay..."
-          kustomize build kubernetes/apps/overlays/dev --dry-run
-
-          echo "✅ All Kustomize configurations are valid!"
-
-      - name: Check for unused resources
-        run: |
-          echo "Checking for unused resources..."
-          # This would require additional tooling like kustomize-unused
-          # For now, just validate the builds work
-          echo "✅ Resource validation complete!"
+          set -euo pipefail
+          for component in infrastructure apps; do
+            for env in dev prod; do
+              path="kubernetes/$component/overlays/$env"
+              if [[ "$env" == prod && ! -f "$path/kustomization.yaml" && ! -f "$path/kustomization.yml" && ! -f "$path/Kustomization" ]]; then
+                echo "No production overlay defined for $component"
+                continue
+              fi
+              echo "Validating $path"
+              kustomize build "$path" > /dev/null
+            done
+          done

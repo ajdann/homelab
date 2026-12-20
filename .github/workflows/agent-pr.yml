@@ -1,0 +1,15 @@
+name: Agent delivery
+on:
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  workflow-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test branch and draft PR handling offline
+        run: python3 -m unittest discover -s tests -p test_agent_pr.py

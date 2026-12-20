@@ -1,16 +1,8 @@
 name: Claude
 
-# AI build assistant (Phase 0 MVP — see docs/research/agentic-workflow-findings.md).
-#
-# Workflow: discuss in Cursor/Claude -> open a GitHub issue with the plan ->
-# comment "@claude implement this" -> Claude opens a PR -> the existing 6 CI
-# workflows run as a signal (+ optional "@claude review") -> merge to dev
-# (click-merge or branch auto-merge; no pre-deploy gate by design) -> Flux
-# deploys on dev. Periodically PR dev -> main (default/stable, not deployed).
-#
-# Branching model: Flux permanently tracks dev (deploy-on-push); PRs go to
-# main. The action is PR-based (it cannot merge itself) — to approximate
-# "AI pushes to dev", click-merge its PR or enable branch auto-merge on dev.
+# Optional mention-driven assistant. Use feature PRs to dev and human merge.
+# The local Codex workflow is documented in docs/agent-pr.md.
+
 # Requires repo secret ANTHROPIC_API_KEY and the Claude GitHub App installed.
 # NOTE: issue/issue_comment events use the workflow file from the repo's
 # DEFAULT branch (main), so this file MUST exist on main to react to
