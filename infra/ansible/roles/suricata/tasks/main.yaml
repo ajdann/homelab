@@ -9,6 +9,14 @@
         name: suricata
         state: present
         update_cache: true
+        policy_rc_d: 101
+
+    - name: Select Suricata capture interface in the packaged AF_PACKET configuration
+      ansible.builtin.replace:
+        path: "{{ suricata_config }}"
+        regexp: '(?m)^(af-packet:[ \t]*\n(?:[ \t]*(?:#[^\n]*)?\n)*[ \t]+-[ \t]+interface:[ \t]*)[^\n]+$'
+        replace: '\g<1>{{ suricata_iface | to_json }}'
+      notify: Restart suricata
 
     - name: Set HOME_NET (include this host's public IP so inbound attacks match EXTERNAL->HOME)
       ansible.builtin.replace:
