@@ -78,7 +78,7 @@ spec:
         privileged: false
         capabilities:
           drop:
-          - ALL
+            - ALL
         readOnlyRootFilesystem: true
 
       # Resource limits (homelab low-resource)
@@ -125,6 +125,14 @@ spec:
                   labels:
                     job: crowdsec-firewall-bouncer
                     __path__: /var/log/host/crowdsec-firewall-bouncer.log
+            # Suricata IDS EVE JSON (one JSON object per line). Parse at query time with `| json`.
+            # Deployed by the host `suricata` Ansible role (IDS-mode on the public NIC).
+            - job_name: suricata
+              static_configs:
+                - targets: [localhost]
+                  labels:
+                    job: suricata
+                    __path__: /var/log/host/suricata/eve.json
       # Mount host /var/log (read-only) so promtail can read the audit + CrowdSec logs referenced above.
       extraVolumes:
         - name: varloghost
@@ -148,7 +156,7 @@ spec:
         privileged: false
         capabilities:
           drop:
-          - ALL
+            - ALL
         readOnlyRootFilesystem: true
 
       # Resource limits (homelab low-resource). CPU 100m -> 200m: promtail was ~43% throttled.
@@ -187,7 +195,7 @@ spec:
         privileged: false
         capabilities:
           drop:
-          - ALL
+            - ALL
         readOnlyRootFilesystem: false # Grafana needs write access for plugins
 
       # Resource limits (homelab low-resource). CPU 300m -> 500m: Grafana is user-facing and
@@ -423,10 +431,12 @@ spec:
           empty_scopes: false
           use_pkce: true
           use_refresh_token: true
-          # Browser uses MagicDNS; token + userinfo run inside the pod (ClusterIP, HTTP).
+          # All three endpoints use the verified public URL. The Grafana pod trusts the home.lab CA via the
+          # Kyverno inject-homelab-ca bundle (namespace monitoring is labelled homelab.io/trust-ca=true),
+          # so backend token/userinfo calls to dex.${DOMAIN} verify TLS instead of using internal HTTP.
           auth_url: https://dex.${DOMAIN}/auth
-          token_url: http://dex.dex.svc.cluster.local:5556/token
-          api_url: http://dex.dex.svc.cluster.local:5556/userinfo
+          token_url: https://dex.${DOMAIN}/token
+          api_url: https://dex.${DOMAIN}/userinfo
           email_attribute_path: email
           login_attribute_path: email
           name_attribute_path: name

@@ -5,3 +5,5 @@ metadata:
   name: monitoring
   labels:
     name: monitoring
+    # Opt into the central home.lab CA trust bundle (trust-manager Bundle + Kyverno inject-homelab-ca).
+    homelab.io/trust-ca: 'true'

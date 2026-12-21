@@ -124,17 +124,26 @@ spec:
         - --collector.pressure
         - --collector.processes
         - --collector.tcpstat
-      # CPU 50m -> 100m: node-exporter was ~72% throttled (scrape latency/gaps).
+      # CPU 100m -> 250m: with processes/tcpstat/pressure collectors enabled the /metrics
+      # payload is ~3k series and, under the old 100m limit, node-exporter was CPU-throttled
+      # hard enough that generating the response took >10s. Prometheus hit its scrape_timeout
+      # and hung up mid-write (node-exporter logs: "write: broken pipe"), so the target flapped
+      # to down ("context deadline exceeded") and NO node metrics were stored — every CPU/mem
+      # panel showed "No data". More CPU lets the scrape finish well inside the window.
       resources:
         requests:
           memory: 64Mi
           cpu: 25m
         limits:
           memory: 128Mi
-          cpu: 100m
+          cpu: 250m
       prometheus:
         monitor:
           interval: 120s
+          # Default scrapeTimeout is the 10s global; the heavy-collector payload can take longer
+          # than that to render, which is what was timing the scrape out. 60s is comfortably above
+          # the observed render time and well under the 120s interval.
+          scrapeTimeout: 60s
           relabelings:
             # Align nodename with Kubernetes node name for dashboard variables (job → nodename → instance).
             - sourceLabels: [__meta_kubernetes_pod_node_name]

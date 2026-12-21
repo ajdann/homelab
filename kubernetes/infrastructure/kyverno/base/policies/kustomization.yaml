@@ -20,6 +20,9 @@ resources:
   # Network segmentation audit (non-blocking): flags namespaces without a (Cilium)NetworkPolicy.
   - require-network-policy.yaml
   - kyverno-netpol-rbac.yaml
+  # Mutating (intentional): injects the home.lab CA trust bundle into pods in namespaces labelled
+  # homelab.io/trust-ca=true. This is the homelab standard for trusting *.home.lab TLS.
+  - inject-homelab-ca.yaml
   # Disabled — mutates workloads (not audit-only)
   # - auto-add-security-context.yaml
   # Disabled — sample policies with hardcoded nginx/redis exemptions

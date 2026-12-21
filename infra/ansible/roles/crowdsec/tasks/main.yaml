@@ -55,6 +55,16 @@
       loop: "{{ crowdsec_collections }}"
       notify: Restart crowdsec
 
+    - name: Deploy Suricata fast.log acquisition (feeds crowdsecurity/suricata)
+      ansible.builtin.template:
+        src: acquis-suricata.yaml.j2
+        dest: /etc/crowdsec/acquis.d/suricata.yaml
+        owner: root
+        group: root
+        mode: '0644'
+      when: crowdsec_suricata_acquisition | default(true) | bool
+      notify: Restart crowdsec
+
     - name: Enroll CrowdSec Console (optional, SaaS)
       ansible.builtin.command:
         cmd: "cscli console enroll {{ crowdsec_console_enroll_key }}"

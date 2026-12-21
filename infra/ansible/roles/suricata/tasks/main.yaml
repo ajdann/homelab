@@ -1,0 +1,68 @@
+---
+- name: Deploy Suricata IDS (Debian family)
+  when:
+    - suricata_enable | bool
+    - ansible_facts.os_family == 'Debian'
+  block:
+    - name: Install suricata
+      ansible.builtin.apt:
+        name: suricata
+        state: present
+        update_cache: true
+        policy_rc_d: 101
+
+    - name: Select Suricata capture interface in the packaged AF_PACKET configuration
+      ansible.builtin.replace:
+        path: "{{ suricata_config }}"
+        regexp: '(?m)^(af-packet:[ \t]*\n(?:[ \t]*(?:#[^\n]*)?\n)*[ \t]+-[ \t]+interface:[ \t]*)[^\n]+$'
+        replace: '\g<1>{{ suricata_iface | to_json }}'
+      notify: Restart suricata
+
+    - name: Set HOME_NET (include this host's public IP so inbound attacks match EXTERNAL->HOME)
+      ansible.builtin.replace:
+        path: "{{ suricata_config }}"
+        regexp: '^(\s*)HOME_NET:\s*.*$'
+        replace: '\1HOME_NET: "{{ suricata_home_net }}"'
+      notify: Restart suricata
+
+    - name: Enable community-id in eve-log (correlate flows across Suricata/Hubble/CrowdSec)
+      ansible.builtin.replace:
+        path: "{{ suricata_config }}"
+        regexp: '^(\s*)community-id:\s*false\s*$'
+        replace: '\1community-id: true'
+      notify: Restart suricata
+
+    - name: Update ruleset (ET Open) via suricata-update
+      ansible.builtin.command: "suricata-update --no-test --suricata-conf {{ suricata_config }}"
+      register: suricata_update_result
+      changed_when: "'Writing rules' in suricata_update_result.stdout"
+      when: suricata_update_on_deploy | bool
+      notify: Restart suricata
+
+    - name: Validate Suricata configuration (fails loudly before we rely on it)
+      ansible.builtin.command: "suricata -T -c {{ suricata_config }} -v"
+      changed_when: false
+
+    - name: Ensure suricata systemd override dir
+      ansible.builtin.file:
+        path: /etc/systemd/system/suricata.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Deploy systemd MemoryMax override
+      ansible.builtin.template:
+        src: memorymax-override.conf.j2
+        dest: /etc/systemd/system/suricata.service.d/override.conf
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart suricata
+
+    - name: Enable and start suricata
+      ansible.builtin.systemd:
+        name: suricata
+        enabled: true
+        state: started
+        daemon_reload: true

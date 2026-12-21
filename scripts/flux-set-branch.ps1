@@ -13,9 +13,19 @@ if (-not (Test-Path $Kubeconfig)) {
     Write-Error "Kubeconfig not found: $Kubeconfig. Run: make kubeconfig-tailscale"
 }
 
-# ConvertTo-Json breaks kubectl patch on Windows (unquoted keys). Use literal JSON.
-$patch = '{"spec":{"ref":{"branch":"' + ($Branch -replace '\\', '\\\\' -replace '"', '\"') + '"}}}'
-& kubectl --kubeconfig $Kubeconfig patch gitrepository homelab-repo -n flux-system --type merge -p $patch
+# Passing inline JSON to `kubectl patch -p` breaks on Windows PowerShell (the shell mangles the quotes, giving
+# "invalid character 's' looking for beginning of object key string"). Write the patch to a temp file and use
+# --patch-file so the JSON reaches kubectl intact on every platform.
+$branchJson = ($Branch -replace '\\', '\\\\' -replace '"', '\"')
+$patch = '{"spec":{"ref":{"branch":"' + $branchJson + '"}}}'
+$patchFile = Join-Path ([System.IO.Path]::GetTempPath()) ("flux-set-branch-{0}.json" -f ([System.Guid]::NewGuid().ToString('N')))
+try {
+    [System.IO.File]::WriteAllText($patchFile, $patch)
+    & kubectl --kubeconfig $Kubeconfig patch gitrepository homelab-repo -n flux-system --type merge --patch-file $patchFile
+}
+finally {
+    Remove-Item -LiteralPath $patchFile -ErrorAction SilentlyContinue
+}
 $ts = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
 & kubectl --kubeconfig $Kubeconfig annotate gitrepository homelab-repo -n flux-system `
     "reconcile.fluxcd.io/requestedAt=$ts" --overwrite

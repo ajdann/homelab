@@ -2,12 +2,12 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: monitoring
 resources:
-- namespace.yaml
-- helm-repository.yaml
-- helm-release.yaml
+  - namespace.yaml
+  - helm-repository.yaml
+  - helm-release.yaml
 # Network policies (co-located with the component; namespace = monitoring).
-- monitoring-ingress.yaml
-- monitoring-egress.yaml
+  - monitoring-ingress.yaml
+  - monitoring-egress.yaml
 # RETIRED: Grafana is served via Envoy Gateway (grafana.${DOMAIN}) behind the node. Tailscale operator
 # ingress disabled (Tailscale is now only the kube-API proxy). Reversible: uncomment.
 # - ingress.yaml
@@ -36,6 +36,9 @@ configMapGenerator:
       - homelab-trivy-operator.json=dashboards/trivy-operator.json
       - homelab-crowdsec.json=dashboards/crowdsec.json
       - homelab-envoy-access.json=dashboards/envoy-access-logs.json
+      # Suricata network IDS (ET Open) alerts, categories, top signatures + attacker IPs.
+      - suricata.json=dashboards/suricata.json
+      - suricata-netintel.json=dashboards/suricata-netintel.json
     options:
       disableNameSuffixHash: true
   - name: loki-stack-grafana-node-exporter-dashboard

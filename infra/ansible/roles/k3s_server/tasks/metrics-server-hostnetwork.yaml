@@ -26,8 +26,8 @@
     regexp: '{{ item.re }}'
     replace: '{{ item.rep }}'
   loop:
-    - { re: '--secure-port=10250', rep: '--secure-port=10251' }
-    - { re: 'containerPort: 10250', rep: 'containerPort: 10251' }
+    - {re: '--secure-port=10250', rep: '--secure-port=10251'}
+    - {re: 'containerPort: 10250', rep: 'containerPort: 10251'}
   become: true
 
 - name: Enable hostNetwork + host DNS on metrics-server

@@ -1,0 +1,6 @@
+---
+- name: Restart suricata
+  ansible.builtin.systemd:
+    name: suricata
+    state: restarted
+    daemon_reload: true

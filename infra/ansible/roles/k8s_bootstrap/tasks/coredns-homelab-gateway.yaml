@@ -49,12 +49,26 @@
         ansible_python_interpreter: /opt/pyenv/bin/python3
       become: true
 
-    # YAML block scalar keeps the regex backslashes literal (no escaping needed). CoreDNS restores the
-    # original queried name in the answer, so clients see dex.home.lab -> the gateway ClusterIP.
-    - name: Build home.lab rewrite override
+    # Use the `template` plugin (not `rewrite name regex`): a bare regex rewrite returns the answer under
+    # the gateway's own name with no CNAME back to the query, which musl accepts but glibc resolvers
+    # (Nextcloud/Immich/Seafile and most app images) REJECT -> "could not resolve host". The template emits
+    # a proper CNAME chain (dex.{{ app_domain }} -> gateway Service) and `upstream` resolves the A, so every
+    # resolver accepts it. `{{ '{{ .Name }}' }}` is a CoreDNS Go template (kept literal past Jinja).
+    - name: Build home.lab template override
       ansible.builtin.set_fact:
         home_lab_override: |-
-          rewrite name regex (.*)\.{{ app_domain }} {{ eg_svc_fqdn }}
+          template IN A {{ app_domain }} {
+              match .*\.{{ app_domain | replace('.', '\\.') }}\.$
+              answer "{{ '{{ .Name }}' }} 60 IN CNAME {{ eg_svc_fqdn }}"
+              upstream
+              fallthrough
+          }
+          template IN AAAA {{ app_domain }} {
+              match .*\.{{ app_domain | replace('.', '\\.') }}\.$
+              answer "{{ '{{ .Name }}' }} 60 IN CNAME {{ eg_svc_fqdn }}"
+              upstream
+              fallthrough
+          }
 
     - name: Merge home.lab override into coredns-custom data
       ansible.builtin.set_fact:

@@ -1,0 +1,25 @@
+---
+# The homelab trust bundle = public CAs (so pods keep trusting the internet) + our local home.lab CA
+# (so pods trust *.home.lab, e.g. dex.home.lab / gitea.home.lab served by the Envoy Gateway).
+# trust-manager renders it into a ConfigMap named `homelab-ca-bundle` (key ca-certificates.crt) inside
+# every namespace labelled `homelab.io/trust-ca=true`, and keeps it renewed. The Kyverno inject-homelab-ca
+# policy mounts that file and points SSL_CERT_FILE at it, so any Go app in those namespaces trusts the CA
+# without per-pod config.
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: homelab-ca-bundle
+spec:
+  sources:
+    # Public CA set baked into the trust-package image (keeps external HTTPS working when SSL_CERT_FILE is set).
+    - useDefaultCAs: true
+    # Local home.lab CA — the CA Certificate secret issued in cert-manager (tls.crt is the CA cert).
+    - secret:
+        name: home-lab-ca
+        key: tls.crt
+  target:
+    configMap:
+      key: ca-certificates.crt
+    namespaceSelector:
+      matchLabels:
+        homelab.io/trust-ca: 'true'

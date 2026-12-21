@@ -49,6 +49,12 @@ spec:
             - tempo
             - kured
             - prometheus
+            # Drive/photo apps: upstream images (Nextcloud apache, Seafile, Immich, and the
+            # Postgres/MariaDB entrypoints) need a root start and cannot satisfy require-security-context.
+            # Blast radius contained by dedicated namespaces + default-deny CiliumNetworkPolicies.
+            - nextcloud
+            - seafile
+            - immich
       # Permanent exception: the official nousresearch/hermes-agent image boots
       # s6-overlay's /init as root (to chown the /opt/data volume) and then drops
       # to the unprivileged 'hermes' user (UID 10000) via s6-setuidgid. It cannot

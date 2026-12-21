@@ -6,3 +6,6 @@ whitelist:
 {% for c in crowdsec_whitelist_cidrs %}
     - "{{ c }}"
 {% endfor %}
+{% if crowdsec_whitelist_self_public_ip | default(true) and ansible_default_ipv4.address is defined %}
+    - "{{ ansible_default_ipv4.address }}/32"
+{% endif %}
