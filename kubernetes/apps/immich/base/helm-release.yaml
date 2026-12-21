@@ -45,17 +45,21 @@ spec:
       persistence:
         library:
           existingClaim: immich-library
-    # Bundled Redis (valkey) — Service name immich-valkey matches the default REDIS_HOSTNAME.
+    # Bundled Redis (valkey) â€” Service name immich-valkey matches the default REDIS_HOSTNAME.
     valkey:
       enabled: true
     server:
-      resources:
-        requests:
-          cpu: 100m
-          memory: 512Mi
-        limits:
-          cpu: '2'
-          memory: 2Gi
+      controllers:
+        main:
+          containers:
+            main:
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 512Mi
+                limits:
+                  cpu: '2'
+                  memory: 2Gi
       # Mount the home.lab CA (cert-manager Certificate immich-ca-trust) for NODE_EXTRA_CA_CERTS above.
       persistence:
         ca-certs:
@@ -69,10 +73,14 @@ spec:
                   subPath: ca.crt
                   readOnly: true
     machine-learning:
-      resources:
-        requests:
-          cpu: 100m
-          memory: 512Mi
-        limits:
-          cpu: '2'
-          memory: 4Gi
+      controllers:
+        main:
+          containers:
+            main:
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 512Mi
+                limits:
+                  cpu: '2'
+                  memory: 4Gi
