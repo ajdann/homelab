@@ -30,7 +30,9 @@ class PublicationTests(unittest.TestCase):
                             return "[]"
                         stale = mode == "stale" or (mode == "delayed" and not sleep.called)
                         sha = ("b" if stale else "a") * 40
-                        return '[{"headRefOid":"' + sha + '","isCrossRepository":false,"url":"example"}]'
+                        return '[{"headRefOid":"' + sha + '","isCrossRepository":false,"url":"https://github.com/ajdann/homelab/pull/12"}]'
+                    if args[1:3] == ("pr", "create"):
+                        return "https://github.com/ajdann/homelab/pull/12"
                     return ""
 
                 run.side_effect = simulate
@@ -48,3 +50,35 @@ class PublicationTests(unittest.TestCase):
                 for cmd in creations:
                     self.assertIn("--draft", cmd)
                     self.assertEqual(cmd[cmd.index("--base") + 1], "dev")
+
+    @patch.object(agent_pr, "api")
+    def test_issue_metadata(self, api):
+        issue = {"state": "open", "milestone": {"state": "open", "number": 3},
+                 "labels": [{"name": "bug"}, {"name": "help wanted"}]}
+        api.return_value = issue
+        self.assertEqual(agent_pr.issue_metadata(46), (3, ["bug", "codex"]))
+        for override in ({"state": "closed"}, {"milestone": None}, {"labels": []},
+                         {"pull_request": {}}):
+            api.return_value = dict(issue, **override)
+            with self.subTest(override=override), self.assertRaises(SystemExit):
+                agent_pr.issue_metadata(46)
+
+    @patch.object(agent_pr, "attach_project")
+    @patch.object(agent_pr, "api")
+    def test_metadata_preserves_pr_body_and_links_project(self, api, project):
+        def call(path, *args):
+            if not args:
+                return {"body": "## Change\nExisting description", "node_id": "PR1"}
+            if path == "issues/12":
+                import json
+                data = json.loads(Path(args[-1]).read_text(encoding="utf8"))
+                self.assertEqual(data["body"], "## Change\nExisting description\n\n"
+                                               "Tracks #46 <!-- agent-pr:issue -->\n")
+                self.assertEqual(data["milestone"], 3)
+            if path.endswith("/assignees"):
+                return {"assignees": [{"login": "ajdann"}]}
+            return {}
+
+        api.side_effect = call
+        agent_pr.apply_metadata(12, 46, 3, ["bug", "codex"], "ajdann", 2)
+        project.assert_called_once_with(2, "PR1")
