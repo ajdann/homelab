@@ -1,0 +1,35 @@
+name: Propose a change
+description: Describe a homelab improvement and how to verify it.
+title: "[Change] "
+body:
+  - type: markdown
+    attributes:
+      value: Share only redacted details. Omit credentials, private hostnames and personal data.
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What problem should this solve, and for whom?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Proposed change
+      description: Describe the intended behaviour and affected components.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable outcomes or checks that would demonstrate success.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact and dependencies
+      description: Mention rollout considerations or dependencies, if known.
+    validations:
+      required: false
