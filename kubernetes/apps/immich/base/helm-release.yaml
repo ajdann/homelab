@@ -45,7 +45,7 @@ spec:
       persistence:
         library:
           existingClaim: immich-library
-    # Bundled Redis (valkey) â€” Service name immich-valkey matches the default REDIS_HOSTNAME.
+    # Bundled Redis (valkey) — Service name immich-valkey matches the default REDIS_HOSTNAME.
     valkey:
       enabled: true
     server:
