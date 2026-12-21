@@ -1,0 +1,35 @@
+name: Report a bug
+description: Report unexpected behaviour and explain how to reproduce it.
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: Share only redacted details. Omit credentials, private hostnames and personal data.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and component
+      description: Which service, environment and version or commit did you test?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the smallest sequence that reproduces the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+      description: What should happen?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Observed behaviour
+      description: What happened instead? Include a short redacted error if useful.
+    validations:
+      required: true
