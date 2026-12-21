@@ -93,9 +93,24 @@ spec:
         - -c
         - |
           update-ca-certificates 2>/dev/null || true
-          nohup /bin/sh -c '
-            for _ in $$(seq 1 120); do
-              su -p -s /bin/sh www-data -c "php occ status" >/dev/null 2>&1 && break
+          nohup /bin/sh -s >/tmp/oidc-setup.log 2>&1 <<'OIDC_SETUP' &
+            nextcloud_ready() {
+              status=$$(su -p -s /bin/sh www-data -c "php occ status --output=json" 2>/dev/null) || return 1
+              printf '%s' "$$status" | php -r '
+                $$status = json_decode(stream_get_contents(STDIN), true);
+                exit(($$status["installed"] ?? false) === true
+                  && ($$status["maintenance"] ?? true) === false
+                  && ($$status["needsDbUpgrade"] ?? true) === false ? 0 : 1);
+              '
+            }
+
+            attempts=0
+            until nextcloud_ready; do
+              attempts=$$((attempts + 1))
+              if [ "$$attempts" -ge 120 ]; then
+                echo "Nextcloud did not become ready. Skipping OIDC setup." >&2
+                exit 1
+              fi
               sleep 10
             done
             su -p -s /bin/sh www-data -c "php occ app:install user_oidc" >/dev/null 2>&1 || true
@@ -107,5 +122,5 @@ spec:
               --discoveryuri=\"https://dex.${DOMAIN}/.well-known/openid-configuration\" \
               --scope=\"openid email profile\" \
               --mapping-uid=sub --mapping-email=email --mapping-display-name=name --unique-uid=0" >/dev/null 2>&1 || true
-          ' >/tmp/oidc-setup.log 2>&1 &
+          OIDC_SETUP
           exit 0
