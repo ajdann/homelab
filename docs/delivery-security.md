@@ -1,0 +1,14 @@
+# Delivery security
+
+The Python SAST job runs Bandit on tracked Python files on pull requests and pushes to dev and main. A high-severity, high-confidence finding fails the job. Tool failures and reported file parsing errors also fail it. The Actions log identifies the file, line and rule. Review the code at that revision, fix the cause and rerun the check. Explain any narrowly scoped suppression at its call site and in the PR. A successful scan covers only Bandit's enabled rules at this threshold.
+
+## Maintaining the evidence
+
+| When the change affects | Where to record it | What the reader needs |
+| --- | --- | --- |
+| A trust boundary, persistent storage or a significant architecture trade-off | A dated ADR under docs/decisions | Context, options considered, decision, consequences and an issue or PR link. Mark superseded decisions. |
+| A security control | The relevant security or platform document | Threat, scope, enforcement mode, exception owner and expiry, validation and revision. |
+| Alert handling or recovery | A runbook under docs/runbooks | Trigger, expected signal, triage, mitigation, rollback and a recovery check. Record the date of the last exercise. |
+| Reliability of a demonstrated service | docs/observability.md and the service runbook | User-visible indicator, measurement window, target, alert action and observed result. Record recovery time and data loss after a restore drill. |
+
+Use the issue and project board for ownership and status. Link the implementation PR to sanitized CI evidence. Record a runtime result after a real exercise and identify the deployed revision. Use Obsidian for planning and private operational context.

@@ -3,6 +3,8 @@
 Topic-per-file docs describing what is deployed and what it provides. Start with **setup**, then read the
 platform topics as needed.
 
+[Delivery security and documentation practices](delivery-security.md)
+
 ## Getting started
 
 | Doc | Contents |
