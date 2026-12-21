@@ -44,6 +44,10 @@ data:
         style: row
         columns: 2
         icon: mdi-shield-account
+      # Development:
+        # style: row
+        # columns: 2
+        # icon: mdi-git
       Monitoring:
         style: row
         columns: 2
@@ -92,6 +96,11 @@ data:
             icon: mdi-account-key
             href: https://dex.${DOMAIN}
             description: OIDC identity provider
+    # - Development:
+        # - Gitea:
+            # icon: gitea
+            # href: https://gitea.${DOMAIN}
+            # description: Self-hosted Git (Dex SSO)
     - Monitoring:
         - Grafana:
             icon: grafana
@@ -107,6 +116,14 @@ data:
             href: https://policy-reporter.${DOMAIN}
             description: Policy compliance
     - Files & Media:
+        # - Nextcloud:
+            # icon: nextcloud
+            # href: https://nextcloud.${DOMAIN}
+            # description: Files, calendar & contacts
+        # - Seafile:
+            # icon: seafile
+            # href: https://seafile.${DOMAIN}
+            # description: File sync & share
         - Immich:
             icon: immich
             href: https://immich.${DOMAIN}
