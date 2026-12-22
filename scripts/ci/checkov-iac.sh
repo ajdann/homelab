@@ -7,11 +7,12 @@ scan() {
   local path=$1 framework=$2
   shift 2
   echo "Scanning $framework in $path"
-  checkov -d "$path" --framework "$framework" --output json --soft-fail --skip-path '(^|/)[.]terraform(/|$)' "$@" > "$tmp/result.json"
-  jq -c 'if type == "array" then map(.summary) else .summary end' "$tmp/result.json"
-  # Some frameworks return an empty array when no policy applies.
-  jq -e 'if type == "array" then . else [.] end |
-    all(.[]; (.summary | type == "object") and .summary.parsing_errors == 0)' "$tmp/result.json" >/dev/null
+  checkov -d "$path" --framework "$framework" --output json --soft-fail "$@" > "$tmp/result.json"
+  # With no applicable policies Checkov emits the summary itself.
+  jq -e 'if type == "object" and has("passed") then {summary: ., results: {}}
+    else . end | select(.summary.parsing_errors == 0 and
+    (.summary.passed | type == "number") and (.summary.failed | type == "number"))'     "$tmp/result.json" > "$tmp/normalized.json"
+  mv "$tmp/normalized.json" "$tmp/result.json"
 }
 
 summary() {
