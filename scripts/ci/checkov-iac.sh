@@ -6,7 +6,9 @@ trap 'rm -rf "$tmp"' EXIT
 scan() {
   local path=$1 framework=$2
   shift 2
-  checkov -d "$path" --framework "$framework" --output json --soft-fail --skip-path '.terraform/' "$@" > "$tmp/result.json"
+  echo "Scanning $framework in $path"
+  checkov -d "$path" --framework "$framework" --output json --soft-fail --skip-path '(^|/)[.]terraform(/|$)' "$@" > "$tmp/result.json"
+  jq -c 'if type == "array" then map(.summary) else .summary end' "$tmp/result.json"
   # Some frameworks return an empty array when no policy applies.
   jq -e 'if type == "array" then . else [.] end |
     all(.[]; (.summary | type == "object") and .summary.parsing_errors == 0)' "$tmp/result.json" >/dev/null
@@ -32,6 +34,7 @@ for value in true false; do
         validate_certs: $value
 YAML
   scan "$tmp/fixture" ansible --check CKV_ANSIBLE_2
+  echo "Verify CKV_ANSIBLE_2 with validate_certs=$value"
   field=failed_checks
   if [[ $value == true ]]; then field=passed_checks; fi
   jq -e --arg field "$field" 'any(.results[$field][]?; .check_id == "CKV_ANSIBLE_2")' "$tmp/result.json" >/dev/null

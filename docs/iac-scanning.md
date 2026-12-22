@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | Ansible | Checkov reads infra/ansible. A synthetic playbook checks both outcomes of CKV_ANSIBLE_2. | A get_url task that disables TLS verification fails CI when detected. Other findings are advisory. |
 | Terraform | Checkov and Trivy read infra/terraform and exclude downloaded providers. | Check the evaluation counts. General cloud rules have limited applicability to Telmate Proxmox. Review provider TLS configuration explicitly. |
-| Kubernetes | Checkov reads source manifests. Trivy scans the Kustomize render of clusters/homelab and tests its privileged-container rule with two Pods. | Review findings in context, including namespace exceptions. HelmRelease objects describe chart inputs. The render does not expand externally hosted charts. |
+| Kubernetes | Checkov reads source manifests. Trivy scans the Kustomize render of clusters/homelab and tests its privileged-container rule with two Pods. | Review findings in context, including namespace exceptions. HelmRelease objects describe chart inputs. The render does not expand externally hosted charts. Separately reconciled components and inactive overlays receive the Checkov source scan only. |
 
 Checkov reports passed, failed and skipped policies. Trivy reports evaluations and failures. Rule IDs and file locations appear in job logs. An empty Terraform scan indicates a coverage gap. A tool error or broken control fixture fails the job. The Trivy workflow uses bundled policies and the pinned release checksum. Update the version and checksum together and verify both fixtures.
 
