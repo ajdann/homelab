@@ -11,68 +11,13 @@ permissions:
 
 jobs:
   checkov:
-    runs-on: ubuntu-24.04
-    outputs:
-      summary: ${{ steps.scan.outputs.summary }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
-        with:
-          persist-credentials: false
-      - name: Install Checkov
-        run: |
-          python3 -m venv "$RUNNER_TEMP/checkov-env"
-          "$RUNNER_TEMP/checkov-env/bin/pip" install 'checkov==3.4.15'
-          echo "$RUNNER_TEMP/checkov-env/bin" >> "$GITHUB_PATH"
-      - name: Check IaC and verify Ansible policy coverage
-        id: scan
-        run: bash scripts/ci/capture-check-report.sh bash scripts/ci/checkov-iac.sh
+    uses: ./.github/workflows/checkov.yml
 
   scan:
-    name: Scan
-    runs-on: ubuntu-24.04
-    outputs:
-      summary: ${{ steps.scan.outputs.summary }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
-        with:
-          persist-credentials: false
-      - name: Install verified Trivy binary
-        working-directory: ${{ runner.temp }}
-        run: |
-          curl --fail --silent --show-error --location --retry 3 \
-            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o trivy.tar.gz
-          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum -c -
-          mkdir trivy-bin
-          tar -xzf trivy.tar.gz -C trivy-bin trivy
-          echo "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
-      - name: Check IaC and verify Kubernetes policy coverage
-        id: scan
-        run: bash scripts/ci/capture-check-report.sh bash scripts/ci/trivy-iac.sh
+    uses: ./.github/workflows/trivy.yml
 
   ansible-sca:
-    runs-on: ubuntu-24.04
-    outputs:
-      summary: ${{ steps.scan.outputs.summary }}
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548  # v6.1.0
-        with:
-          python-version: '3.10'
-      - name: Verify provisioner lock installs on Linux and Python 3.10
-        run: |
-          python -m venv "$RUNNER_TEMP/ansible-env"
-          "$RUNNER_TEMP/ansible-env/bin/python" -m pip install --require-hashes -r infra/ansible/requirements.txt
-          "$RUNNER_TEMP/ansible-env/bin/python" -m pip check
-          "$RUNNER_TEMP/ansible-env/bin/ansible-playbook" --version
-          "$RUNNER_TEMP/ansible-env/bin/python" -c 'import kubernetes, proxmoxer, requests'
-      - name: Audit pinned dependency versions
-        id: scan
-        run: |
-          python -m venv "$RUNNER_TEMP/audit-env"
-          "$RUNNER_TEMP/audit-env/bin/python" -m pip install 'pip-audit==2.10.1'
-          bash scripts/ci/capture-check-report.sh bash scripts/ci/audit-ansible-deps.sh "$RUNNER_TEMP/audit-env/bin/pip-audit"
+    uses: ./.github/workflows/ansible-sca.yml
 
   report:
     name: Security results comment

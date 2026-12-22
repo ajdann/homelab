@@ -12,4 +12,4 @@ Reproduce on Linux with the workflow tool versions, jq and kustomize. Set GITHUB
 
 ## PR report
 
-On PRs from this repository, the Security checks workflow updates one comment for Checkov, Trivy and Ansible SCA. Each row shows the job result, a short findings preview when available and the report links to the full Actions run. The three scan jobs run with read-only permissions. A separate job can write the comment and does not check out the branch. Fork PRs retain the job summaries in Actions.
+On PRs from this repository, the Security checks workflow calls three independently configured workflows (checkov.yml, trivy.yml and ansible-sca.yml). It updates one comment after the three jobs finish. Each row shows the job result, a short findings preview when available and the report links to the full Actions run. The three scan jobs run with read-only permissions. A separate job can write the comment and does not check out the branch. Fork PRs retain the job summaries in Actions.
