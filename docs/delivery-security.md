@@ -2,6 +2,8 @@
 
 The Python SAST job runs Bandit on tracked Python files on pull requests and pushes to dev and main. A high-severity, high-confidence finding fails the job. Tool failures and reported file parsing errors also fail it. The Actions log identifies the file, line and rule. Review the code at that revision, fix the cause and rerun the check. Explain any narrowly scoped suppression at its call site and in the PR. A successful scan covers only Bandit's enabled rules at this threshold.
 
+[IaC checks and coverage](iac-scanning.md)
+
 ## Maintaining the evidence
 
 | When the change affects | Where to record it | What the reader needs |
