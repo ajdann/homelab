@@ -31,15 +31,17 @@ YAML
 done
 
 kustomize build kubernetes/clusters/homelab > "$tmp/render/homelab.yaml"
-echo 'Trivy checks by scope (reported evaluations / advisory failures). Zero evaluations means no verified coverage.' >> "$GITHUB_STEP_SUMMARY"
+echo 'Trivy coverage by scope. Zero evaluations means no verified coverage.' >> "$GITHUB_STEP_SUMMARY"
 for dir in infra/terraform "$tmp/render"; do
   scan "$dir"
   scope=terraform
   if [[ $dir == "$tmp/render" ]]; then scope=kubernetes; fi
   jq -r --arg scope "$scope" '[.Results[]?.Misconfigurations[]?] |
-    [$scope,length,(map(select(.Status=="FAIL"))|length)] | @tsv' "$tmp/result.json" | tee -a "$GITHUB_STEP_SUMMARY"
+    [$scope,length,(map(select(.Status=="FAIL"))|length)] |
+    "\(.[0]) — \(.[1]) evaluations, \(.[2]) advisory findings"' "$tmp/result.json" | tee -a "$GITHUB_STEP_SUMMARY"
   jq -r '.Results[]? | .Target as $target | .Misconfigurations[]? | select(.Status=="FAIL") |
-    [.ID,.Severity,$target,(.CauseMetadata.StartLine|tostring)] | @tsv' "$tmp/result.json"
+    [.ID,.Severity,$target,(.CauseMetadata.StartLine|tostring)] | @tsv' "$tmp/result.json" | tee "$tmp/findings"
+  head -n 3 "$tmp/findings" >> "$GITHUB_STEP_SUMMARY"
   if [[ $scope == kubernetes ]]; then
     jq -e 'any(.Results[]?.Misconfigurations[]?; .Type=="Kubernetes" or (.ID|startswith("KSV")))' "$tmp/result.json" >/dev/null
   fi

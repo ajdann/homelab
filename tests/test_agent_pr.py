@@ -8,8 +8,13 @@ from scripts import agent_pr
 
 class PublicationTests(unittest.TestCase):
     def test_protected_and_invalid_branches(self):
-        for branch in ("main", "dev", "", "agent/../dev", "agent/evil:dev"):
+        for branch in ("main", "dev", "", "agent/example", "ci/../dev", "fix:example", "fix/evil:dev", "ci/two--hyphens"):
             with self.subTest(branch=branch), self.assertRaises(SystemExit):
+                agent_pr.validate_branch(branch)
+
+    def test_typed_branch_names(self):
+        for branch in ("ci/pr-check-reports", "fix/k3s-config", "docs/health-checks"):
+            with self.subTest(branch=branch):
                 agent_pr.validate_branch(branch)
 
     @patch("scripts.agent_pr.time.sleep")
@@ -38,13 +43,13 @@ class PublicationTests(unittest.TestCase):
                 run.side_effect = simulate
                 if mode in ("dirty", "stale"):
                     with self.assertRaises(SystemExit):
-                        agent_pr.publish("agent/example", Path(__file__))
+                        agent_pr.publish("ci/example", Path(__file__))
                 else:
-                    agent_pr.publish("agent/example", Path(__file__))
+                    agent_pr.publish("ci/example", Path(__file__))
                 calls = [call.args for call in run.call_args_list]
                 pushes = [cmd for cmd in calls if cmd[1] == "push"]
                 self.assertEqual(pushes, [] if mode == "dirty" else [
-                    ("git", "push", "origin", "a" * 40 + ":refs/heads/agent/example")])
+                    ("git", "push", "origin", "a" * 40 + ":refs/heads/ci/example")])
                 creations = [cmd for cmd in calls if cmd[1:3] == ("pr", "create")]
                 self.assertEqual(len(creations), int(mode == "new"))
                 for cmd in creations:

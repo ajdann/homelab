@@ -126,7 +126,7 @@ cd infra/terraform && terraform apply
 
 ## GIT / FLUX WORKFLOW
 
-For code delivery use $agent-pr (see docs/agent-pr.md). Create agent/<slug> from origin/dev before editing. Preserve unrelated work. Publish through the submit helper only for authorized PR tasks. Delegate independent read-only $security-review for the exact PR revision and recheck after changes. Leave merge to the owner.
+For code delivery use $agent-pr (see docs/agent-pr.md). Create a branch such as ci/pr-check-reports or fix/k3s-config from origin/dev before editing. Preserve unrelated work. Publish through the submit helper only for authorized PR tasks. Delegate independent read-only $security-review for the exact PR revision and recheck after changes. Leave merge to the owner.
 
 Flux always tracks dev. Merging a feature PR into dev triggers reconciliation. Never push directly to dev or repoint Flux. Promote reviewed snapshots through dev to main separately.
 

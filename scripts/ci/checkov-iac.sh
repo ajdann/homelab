@@ -18,9 +18,15 @@ scan() {
 summary() {
   jq -r --arg scope "$1" 'if type == "array" then . else [.] end |
     [$scope, (map(.summary.passed) | add // 0), (map(.summary.failed) | add // 0),
-    (map(.summary.skipped) | add // 0)] | @tsv' "$tmp/result.json" | tee -a "$GITHUB_STEP_SUMMARY"
+    (map(.summary.skipped) | add // 0)] |
+    "\(.[0]) — \(.[1]) passed, \(.[2]) findings, \(.[3]) skipped"' "$tmp/result.json" | tee -a "$GITHUB_STEP_SUMMARY"
   jq -r 'if type == "array" then .[] else . end | .results.failed_checks[]? |
-    [.check_id,.file_path,(.file_line_range[0] | tostring)] | @tsv' "$tmp/result.json"
+    [.check_id,.file_path,(.file_line_range[0] | tostring)] | @tsv' "$tmp/result.json" | tee "$tmp/findings"
+  head -n 2 "$tmp/findings" >> "$GITHUB_STEP_SUMMARY"
+  # Include any blocking Ansible finding in the preview even if it is not first.
+  if [[ $1 == ansible ]]; then
+    awk '$1 == "CKV_ANSIBLE_2" && NR > 2 && ++matches <= 2 { print }' "$tmp/findings" >> "$GITHUB_STEP_SUMMARY"
+  fi
 }
 
 mkdir "$tmp/fixture"
@@ -41,7 +47,7 @@ YAML
   jq -e --arg field "$field" 'any(.results[$field][]?; .check_id == "CKV_ANSIBLE_2")' "$tmp/result.json" >/dev/null
 done
 
-echo 'Checkov checks by scope (passed / advisory findings / skipped). Zero evaluated checks means no verified coverage.' >> "$GITHUB_STEP_SUMMARY"
+echo 'Checkov coverage by scope. Zero evaluations means no verified coverage.' >> "$GITHUB_STEP_SUMMARY"
 for framework in terraform kubernetes ansible; do
   case "$framework" in
     terraform) dir=infra/terraform ;;

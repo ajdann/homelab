@@ -4,7 +4,7 @@ Ask Codex to “Use $agent-pr to implement <change>, open a draft PR and delegat
 
 ```mermaid
 flowchart LR
-    A[origin/dev] --> B[agent/topic]
+    A[origin/dev] --> B[ci/topic]
     B --> C[Draft PR to dev]
     C --> D[GitHub checks]
     D --> E[Read-only review]
@@ -16,10 +16,12 @@ flowchart LR
 Python 3.9+, Git and authenticated GitHub CLI are required. Run these commands from the checkout with the workflow installed.
 
 ```sh
-python scripts/agent_pr.py start health-docs
+python scripts/agent_pr.py start docs/health-checks
 # Make the change, test, review and commit selected paths.
 python scripts/agent_pr.py submit /path/to/pr-body.md --issue "$ISSUE_NUMBER" --project "$PROJECT_NUMBER"
 ```
+
+Use a Conventional Commit type for the branch prefix, followed by a lowercase slug. For example, use `ci/pr-check-reports` for the branch and `ci: report security checks on PRs` for the commit.
 
 The helper publishes committed changes and creates or reuses a draft targeting dev. Codex coordinates review in the active session. A plain git push does not run a model. GitHub Actions provide CI evidence. The local agent has no authority to approve a PR. For an updated PR repeat submit and review against the new head.
 

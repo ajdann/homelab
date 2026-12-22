@@ -1,9 +1,10 @@
-name: Checkov Security Scan
+name: Checkov
 on:
-  push:
-    branches: [main, master, dev]
-  pull_request:
-    branches: [main, master, dev]
+  workflow_call:
+    outputs:
+      summary:
+        description: Short report for the PR comment
+        value: ${{ jobs.checkov.outputs.summary }}
 
 permissions:
   contents: read
@@ -11,6 +12,8 @@ permissions:
 jobs:
   checkov:
     runs-on: ubuntu-24.04
+    outputs:
+      summary: ${{ steps.scan.outputs.summary }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
@@ -21,4 +24,5 @@ jobs:
           "$RUNNER_TEMP/checkov-env/bin/pip" install 'checkov==3.4.15'
           echo "$RUNNER_TEMP/checkov-env/bin" >> "$GITHUB_PATH"
       - name: Check IaC and verify Ansible policy coverage
-        run: bash scripts/ci/checkov-iac.sh
+        id: scan
+        run: bash scripts/ci/capture-check-report.sh bash scripts/ci/checkov-iac.sh
