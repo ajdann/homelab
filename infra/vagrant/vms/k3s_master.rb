@@ -50,13 +50,19 @@ def configure_k3s_master(config)
       end
 
       # configure_netplan(master, ip)
-      master.vm.provision "shell", inline: <<-SHELL
+      master.vm.provision "ansible-dependencies", type: "shell", inline: <<-SHELL
+        set -eu
+        if ! python3 -m pip --version >/dev/null 2>&1; then
+          apt-get update
+          apt-get install -y python3-pip
+        fi
+        python3 -m pip install --no-input --require-hashes \
+          -r /vagrant/infra/ansible/requirements.txt
       SHELL
 
       master.vm.provision "ansible_local" do |ansible|
         ansible.playbook = "/vagrant/infra/ansible/playbooks/k8s-server.yaml"
-        ansible.install_mode = "pip"
-        ansible.pip_args = "-r /vagrant/infra/ansible/requirements.txt"
+        ansible.install = false
         ansible.groups = {
           "k3s_masters" => ["k3s-master-#{i+1}"]
         }
@@ -72,9 +78,8 @@ def configure_k3s_master(config)
       master.vm.provision "ansible_local" do |ansible|
         ansible.playbook = "/vagrant/infra/ansible/playbooks/k8s-bootstrap.yaml"
         ansible.verbose = false
-        ansible.install_mode = "pip"
+        ansible.install = false
         ansible.galaxy_role_file = "/vagrant/infra/ansible/requirements.yaml"
-        ansible.pip_args = "-r /vagrant/infra/ansible/requirements.txt"
         ansible.groups = {
           "k3s_masters" => ["k3s-master-#{i+1}"]
         }
@@ -92,8 +97,7 @@ def configure_k3s_master(config)
         master.vm.provision "ansible_local" do |ansible|
           ansible.playbook = "/vagrant/infra/ansible/playbooks/wazuh-agent.yaml"
           ansible.verbose = false
-          ansible.install_mode = "pip"
-          ansible.pip_args = "-r /vagrant/infra/ansible/requirements.txt"
+          ansible.install = false
           ansible.groups = {
             "k3s_masters" => ["k3s-master-#{i+1}"]
           }
