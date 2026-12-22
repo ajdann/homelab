@@ -1,0 +1,149 @@
+name: Security checks
+on:
+  push:
+    branches: [main, master, dev]
+  pull_request:
+    branches: [main, master, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    runs-on: ubuntu-24.04
+    outputs:
+      summary: ${{ steps.scan.outputs.summary }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Checkov
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checkov-env"
+          "$RUNNER_TEMP/checkov-env/bin/pip" install 'checkov==3.4.15'
+          echo "$RUNNER_TEMP/checkov-env/bin" >> "$GITHUB_PATH"
+      - name: Check IaC and verify Ansible policy coverage
+        id: scan
+        run: bash scripts/ci/capture-check-report.sh bash scripts/ci/checkov-iac.sh
+
+  scan:
+    name: Scan
+    runs-on: ubuntu-24.04
+    outputs:
+      summary: ${{ steps.scan.outputs.summary }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install verified Trivy binary
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl --fail --silent --show-error --location --retry 3 \
+            https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz -o trivy.tar.gz
+          echo 'c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  trivy.tar.gz' | sha256sum -c -
+          mkdir trivy-bin
+          tar -xzf trivy.tar.gz -C trivy-bin trivy
+          echo "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
+      - name: Check IaC and verify Kubernetes policy coverage
+        id: scan
+        run: bash scripts/ci/capture-check-report.sh bash scripts/ci/trivy-iac.sh
+
+  ansible-sca:
+    runs-on: ubuntu-24.04
+    outputs:
+      summary: ${{ steps.scan.outputs.summary }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@83679a892e2d95755f2dac6acb0bfd1e9ac5d548  # v6.1.0
+        with:
+          python-version: '3.10'
+      - name: Verify provisioner lock installs on Linux and Python 3.10
+        run: |
+          python -m venv "$RUNNER_TEMP/ansible-env"
+          "$RUNNER_TEMP/ansible-env/bin/python" -m pip install --require-hashes -r infra/ansible/requirements.txt
+          "$RUNNER_TEMP/ansible-env/bin/python" -m pip check
+          "$RUNNER_TEMP/ansible-env/bin/ansible-playbook" --version
+          "$RUNNER_TEMP/ansible-env/bin/python" -c 'import kubernetes, proxmoxer, requests'
+      - name: Audit pinned dependency versions
+        id: scan
+        run: |
+          python -m venv "$RUNNER_TEMP/audit-env"
+          "$RUNNER_TEMP/audit-env/bin/python" -m pip install 'pip-audit==2.10.1'
+          bash scripts/ci/capture-check-report.sh bash scripts/ci/audit-ansible-deps.sh "$RUNNER_TEMP/audit-env/bin/pip-audit"
+
+  report:
+    name: Security results comment
+    needs: [checkov, scan, ansible-sca]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-24.04
+    permissions:
+      pull-requests: write
+    concurrency:
+      group: security-results-pr-${{ github.event.pull_request.number }}
+    steps:
+      - name: Create or update the PR results table
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd  # v8.0.0
+        env:
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          CHECKOV_STATUS: ${{ needs.checkov.result }}
+          CHECKOV_SUMMARY: ${{ needs.checkov.outputs.summary }}
+          TRIVY_STATUS: ${{ needs.scan.result }}
+          TRIVY_SUMMARY: ${{ needs.scan.outputs.summary }}
+          SCA_STATUS: ${{ needs.ansible-sca.result }}
+          SCA_SUMMARY: ${{ needs.ansible-sca.outputs.summary }}
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const target = { ...context.repo, issue_number: pr.number };
+            const current = await github.rest.pulls.get({ ...context.repo, pull_number: pr.number });
+            if (current.data.state !== 'open' || current.data.head.sha !== pr.head.sha ||
+                current.data.head.repo?.full_name !== pr.base.repo.full_name) {
+              core.info('The pull request changed before reporting.');
+              return;
+            }
+
+            const marker = '<!-- homelab-security-checks -->';
+            const identity = `<!-- run:${context.runNumber}/${process.env.RUN_ATTEMPT} -->`;
+            const runUrl = `${process.env.GITHUB_SERVER_URL}/${pr.base.repo.full_name}/actions/runs/${context.runId}`;
+            const descriptions = {
+              success: 'Passed', failure: 'Failed', skipped: 'Skipped', cancelled: 'Cancelled',
+            };
+            function cell(raw) {
+              return raw.replace(/[\u0000-\u001f\u007f]/g, ' ')
+                .replace(/[&<>|`@\\\[\]*_~]/g, ch => `&#${ch.charCodeAt(0)};`);
+            }
+            const rows = [
+              ['Checkov', process.env.CHECKOV_STATUS, process.env.CHECKOV_SUMMARY],
+              ['Trivy', process.env.TRIVY_STATUS, process.env.TRIVY_SUMMARY],
+              ['Ansible SCA', process.env.SCA_STATUS, process.env.SCA_SUMMARY],
+            ].map(([label, status, encoded]) => {
+              const lines = Buffer.from(encoded || '', 'base64').toString('utf8')
+                .split(/\r?\n/).filter(line => line.trim() && !line.startsWith('## '));
+              const details = lines.slice(0, 14).map(line => cell(line.slice(0, 420)));
+              if (lines.length > details.length) details.push('More results in the job log.');
+              return `| ${label} | ${descriptions[status] || 'Unknown'} | ${details.join('<br>') || 'No scan summary. See the job log.'} |`;
+            });
+
+            const body = [
+              marker, identity, '### Security checks', '',
+              `Commit: \`${pr.head.sha.slice(0, 12)}\` · [GitHub Actions run](${runUrl})`, '',
+              '| Check | Status | Results |', '| --- | --- | --- |', ...rows,
+            ].join('\n');
+            const comments = await github.paginate(github.rest.issues.listComments, { ...target, per_page: 100 });
+            const previous = comments.find(comment => comment.user?.login === 'github-actions[bot]' &&
+              comment.body?.startsWith(marker + '\n'));
+            if (previous) {
+              const seen = previous.body.match(/^<!-- run:(\d+)\/(\d+) -->$/m);
+              if (seen && (Number(seen[1]) > context.runNumber ||
+                (Number(seen[1]) === context.runNumber && Number(seen[2]) > Number(process.env.RUN_ATTEMPT)))) {
+                return;
+              }
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: previous.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...target, body });
+            }

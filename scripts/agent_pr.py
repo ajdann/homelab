@@ -17,8 +17,8 @@ def run(*args):
 
 
 def validate_branch(branch):
-    if not re.fullmatch(r"agent/[a-z0-9][a-z0-9-]*", branch):
-        raise SystemExit("Use agent/<lowercase-slug>.")
+    if not re.fullmatch(r"(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)/[a-z0-9]+(?:-[a-z0-9]+)*", branch):
+        raise SystemExit("Use a Conventional Commit type and a lowercase slug, such as ci/pr-check-reports.")
 
 
 def publish(branch, body):
@@ -120,15 +120,14 @@ def apply_metadata(number, issue_number, milestone, labels, assignee, project):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="action", required=True)
-    commands.add_parser("start").add_argument("slug")
+    commands.add_parser("start").add_argument("branch")
     submit = commands.add_parser("submit")
     submit.add_argument("body", type=Path)
     submit.add_argument("--issue", type=int, required=True)
     submit.add_argument("--assignee", default="ajdann")
     submit.add_argument("--project", type=int, help="GitHub Project number (repository owner)")
     args = parser.parse_args()
-    branch = ("agent/" + args.slug if args.action == "start"
-              else run("git", "branch", "--show-current"))
+    branch = args.branch if args.action == "start" else run("git", "branch", "--show-current")
     validate_branch(branch)
     for flag in ([], ["--push"]):
         url = run("git", "remote", "get-url", *flag, "--all", "origin").removesuffix(".git")
