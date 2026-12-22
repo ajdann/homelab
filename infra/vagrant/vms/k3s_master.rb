@@ -1,3 +1,11 @@
+def configure_k3s_ansible_controller(ansible)
+  controller = "/opt/homelab-ansible/venv/bin"
+  ansible.install = false
+  ansible.compatibility_mode = "2.0"
+  ansible.playbook_command = "#{controller}/ansible-playbook"
+  ansible.galaxy_command = "#{controller}/ansible-galaxy install --role-file=%{role_file} --roles-path=%{roles_path} --force"
+end
+
 def configure_k3s_master(config)
   return unless VM_RESOURCES["k3s-master"][:enabled]
 
@@ -52,17 +60,16 @@ def configure_k3s_master(config)
       # configure_netplan(master, ip)
       master.vm.provision "ansible-dependencies", type: "shell", inline: <<-SHELL
         set -eu
-        if ! python3 -m pip --version >/dev/null 2>&1; then
+        if ! command -v curl >/dev/null; then
           apt-get update
-          apt-get install -y python3-pip
+          apt-get install -y curl ca-certificates
         fi
-        python3 -m pip install --no-input --require-hashes \
-          -r /vagrant/infra/ansible/requirements.txt
+        bash /vagrant/infra/ansible/install-controller.sh /opt/homelab-ansible
       SHELL
 
       master.vm.provision "ansible_local" do |ansible|
         ansible.playbook = "/vagrant/infra/ansible/playbooks/k8s-server.yaml"
-        ansible.install = false
+        configure_k3s_ansible_controller(ansible)
         ansible.groups = {
           "k3s_masters" => ["k3s-master-#{i+1}"]
         }
@@ -78,7 +85,7 @@ def configure_k3s_master(config)
       master.vm.provision "ansible_local" do |ansible|
         ansible.playbook = "/vagrant/infra/ansible/playbooks/k8s-bootstrap.yaml"
         ansible.verbose = false
-        ansible.install = false
+        configure_k3s_ansible_controller(ansible)
         ansible.galaxy_role_file = "/vagrant/infra/ansible/requirements.yaml"
         ansible.groups = {
           "k3s_masters" => ["k3s-master-#{i+1}"]
@@ -97,7 +104,7 @@ def configure_k3s_master(config)
         master.vm.provision "ansible_local" do |ansible|
           ansible.playbook = "/vagrant/infra/ansible/playbooks/wazuh-agent.yaml"
           ansible.verbose = false
-          ansible.install = false
+          configure_k3s_ansible_controller(ansible)
           ansible.groups = {
             "k3s_masters" => ["k3s-master-#{i+1}"]
           }
