@@ -1,11 +1,7 @@
 ---
 name: YAML Lint
 on:
-  push:
-    branches: [main, master, dev]
-    paths: ['kubernetes/**']
-  pull_request:
-    branches: [main, master, dev]
+  workflow_call:
 
 jobs:
   yamllint:
