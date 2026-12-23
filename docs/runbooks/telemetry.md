@@ -10,3 +10,9 @@
 On missing data, verify the CronJob is enabled, check its last successful run and look for the matching END POSTURE line in Loki. Check collector errors and ingestion lag before changing policy. Record the time, dashboard UID and deployed revision. Mark deliberately suspended sources in the deployment record.
 
 Offline examples at 12:00 UTC — last success at 11:45 gives 900 s, 11:25 gives 2100 s (stale), absent series gives Unknown. During #68 confirm the metric is exposed, temporarily use a historical range to inspect a gap and restore the time picker.
+
+### Synthetic snapshot · 2026-12-23
+
+At 12:00 UTC a suspended CronJob reads Suspended even if its last successful run was fresh. Confirm suspension was intentional against the approved revision. Unknown means no usable timestamp. Check the collector and kube-state-metrics before interpreting it. Change the 2100-second panel threshold and corresponding test together when the schedule changes.
+
+Run `python tests/cockpit.py --promql` with promtool installed. The test evaluates the dashboard query over four synthetic time series scenarios. Revert the dashboard change through Git if the panel or links regress.
