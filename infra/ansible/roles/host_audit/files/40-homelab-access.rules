@@ -1,0 +1,8 @@
+# Record writes and attribute changes. Leave the host's other audit rules in place.
+-w /etc/ssh/ -p wa -k homelab_ssh_config
+-w /etc/sudoers -p wa -k homelab_sudo_config
+-w /etc/sudoers.d/ -p wa -k homelab_sudo_config
+-w /etc/passwd -p wa -k homelab_local_identity
+-w /etc/group -p wa -k homelab_local_identity
+-w /etc/shadow -p wa -k homelab_local_identity
+-w /etc/gshadow -p wa -k homelab_local_identity
