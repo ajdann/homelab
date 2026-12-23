@@ -1,0 +1,20 @@
+---
+name: Host baseline
+on:
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  host-baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Host baseline
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y python3-yaml
+          bash -n scripts/host-baseline.sh
+          /usr/bin/python3 tests/host_baseline.py
