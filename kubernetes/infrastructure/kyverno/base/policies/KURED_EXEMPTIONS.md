@@ -1,6 +1,6 @@
 # Kured admission scope
 
-The baseline and privileged rules skip Pods in the entire kured namespace. A skip does not produce a failed rule. The security context rule still matches. See [offline tests](../../../../../tests/admission/README.md) for scope and evidence.
+The baseline and privileged rules skip Pods in the entire kured namespace. A skip does not produce a failed rule. The separate host-security-workloads PolicyException also covers all three rules, including security context. This is namespace-wide and has no automatic expiry. See [offline tests](../../../../../tests/admission/README.md) for scope and evidence.
 
 ## Host OS (Ansible)
 
