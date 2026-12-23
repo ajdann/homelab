@@ -99,50 +99,7 @@ spec:
     promtail:
       enabled: true
 
-      # Extra host-log scrapes -> Loki. IMPORTANT: the loki-stack promtail only hostPath-mounts /var/log/pods
-      # (+ docker containers) by default, NOT all of /var/log — so we mount host /var/log at /var/log/host
-      # (extraVolumes below) and read the audit + CrowdSec files from there. Phase 3:
-      #   - kubernetes-audit: k3s API audit log (CIS). Query: {job="kubernetes-audit"} | json
-      #   - crowdsec / crowdsec-firewall-bouncer: host IDS/IPS decisions (who/where/why banned).
-      config:
-        snippets:
-          extraScrapeConfigs: |
-            - job_name: kubernetes-audit
-              static_configs:
-                - targets: [localhost]
-                  labels:
-                    job: kubernetes-audit
-                    __path__: /var/log/host/kubernetes/audit.log
-            - job_name: crowdsec
-              static_configs:
-                - targets: [localhost]
-                  labels:
-                    job: crowdsec
-                    __path__: /var/log/host/crowdsec.log
-            - job_name: crowdsec-firewall-bouncer
-              static_configs:
-                - targets: [localhost]
-                  labels:
-                    job: crowdsec-firewall-bouncer
-                    __path__: /var/log/host/crowdsec-firewall-bouncer.log
-            # Suricata IDS EVE JSON (one JSON object per line). Parse at query time with `| json`.
-            # Deployed by the host `suricata` Ansible role (IDS-mode on the public NIC).
-            - job_name: suricata
-              static_configs:
-                - targets: [localhost]
-                  labels:
-                    job: suricata
-                    __path__: /var/log/host/suricata/eve.json
-      # Mount host /var/log (read-only) so promtail can read the audit + CrowdSec logs referenced above.
-      extraVolumes:
-        - name: varloghost
-          hostPath:
-            path: /var/log
-      extraVolumeMounts:
-        - name: varloghost
-          mountPath: /var/log/host
-          readOnly: true
-
+      # Alloy collects host logs. Promtail still collects pod logs.
       # Security context
       podSecurityContext:
         runAsNonRoot: false # Promtail needs to read host logs

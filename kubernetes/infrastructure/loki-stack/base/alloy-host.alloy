@@ -1,0 +1,16 @@
+loki.source.file "host_security" {
+  targets = [
+    { job = "kubernetes-audit", __path__ = "/var/log/host/kubernetes/audit.log" },
+    { job = "crowdsec", __path__ = "/var/log/host/crowdsec.log" },
+    { job = "crowdsec-firewall-bouncer", __path__ = "/var/log/host/crowdsec-firewall-bouncer.log" },
+    { job = "suricata", __path__ = "/var/log/host/suricata/eve.json" },
+  ]
+  forward_to    = [loki.write.homelab.receiver]
+  tail_from_end = true
+}
+
+loki.write "homelab" {
+  endpoint {
+    url = "http://loki-stack.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+  }
+}

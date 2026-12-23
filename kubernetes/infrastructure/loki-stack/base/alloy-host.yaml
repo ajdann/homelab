@@ -1,0 +1,66 @@
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: alloy-host
+  labels:
+    app.kubernetes.io/name: alloy-host
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: alloy-host
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: alloy-host
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/os: linux
+      securityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: alloy
+          image: docker.io/grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+          args:
+            - run
+            - --server.http.listen-addr=127.0.0.1:12345
+            - --storage.path=/var/lib/alloy
+            - /etc/alloy/config.alloy
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+              readOnly: true
+            - name: host-logs
+              mountPath: /var/log/host
+              readOnly: true
+            - name: positions
+              mountPath: /var/lib/alloy
+      volumes:
+        - name: config
+          configMap:
+            name: alloy-host-config
+        - name: host-logs
+          hostPath:
+            path: /var/log
+            type: Directory
+        - name: positions
+          hostPath:
+            path: /var/lib/homelab/alloy-host
+            type: DirectoryOrCreate
