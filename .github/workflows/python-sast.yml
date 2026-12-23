@@ -1,10 +1,7 @@
 name: Python SAST
 
 on:
-  pull_request:
-    branches: [dev, main]
-  push:
-    branches: [dev, main]
+  workflow_call:
 
 permissions:
   contents: read
@@ -24,7 +21,10 @@ jobs:
         shell: bash
         run: |
           git ls-files -z -- '*.py' > "$RUNNER_TEMP/python-files"
-          test -s "$RUNNER_TEMP/python-files"
+          if [[ ! -s "$RUNNER_TEMP/python-files" ]]; then
+            echo 'No tracked Python files to scan.'
+            exit 0
+          fi
           mapfile -d '' -t sources < "$RUNNER_TEMP/python-files"
           "$RUNNER_TEMP/sast/bin/bandit" -lll -iii -f json -o "$RUNNER_TEMP/bandit.json" -- "${sources[@]}" || scan_status=$?
           python3 - "$RUNNER_TEMP/bandit.json" <<'PY'

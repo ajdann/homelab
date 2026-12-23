@@ -19,6 +19,8 @@
   "uid": "homelab-security-cockpit",
   "version": 1,
   "panels": [
+    {"type":"stat","id":200,"title":"Posture collector · last successful job","description":"15 min schedule. Missing samples mean unknown. Check kube-state-metrics and the security-posture namespace. See docs/runbooks/telemetry.md.","datasource":{"type":"prometheus","uid":"prometheus"},"gridPos":{"h":4,"w":8,"x":0,"y":48},"targets":[{"refId":"A","instant":true,"range":false,"expr":"((max(kube_cronjob_spec_suspend{namespace=\"security-posture\",cronjob=\"posture-collector\"}) == 1) * -1) or (time() - max(kube_cronjob_status_last_successful_time{namespace=\"security-posture\",cronjob=\"posture-collector\"} > 0)) or vector(-2)"}],"fieldConfig":{"defaults":{"unit":"s","noValue":"Unknown","thresholds":{"mode":"absolute","steps":[{"color":"green","value":null},{"color":"red","value":2100}]},"mappings":[{"type":"value","options":{"-1":{"text":"Suspended","color":"blue"},"-2":{"text":"Unknown","color":"gray"}}}]},"overrides":[]},"options":{"colorMode":"background","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}},
+    {"type":"text","id":201,"title":"Reading the signals","gridPos":{"h":4,"w":16,"x":8,"y":48},"options":{"mode":"markdown","content":"[Security Posture](/d/homelab-security-posture) · [Security Flow Map](/d/homelab-security-flow-map)\n\nA green job confirms collector completion. Check the latest snapshot in Loki separately. Quiet Falco and audit panels need an independent ingestion check. Missing data is unknown."}},
     { "type": "row", "id": 100, "title": "Posture at a glance", "collapsed": false, "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
 
     {
