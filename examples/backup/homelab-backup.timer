@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly encrypted backup after a consistent export
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 UTC
+Persistent=true
+Unit=homelab-backup.service
+
+[Install]
+WantedBy=timers.target

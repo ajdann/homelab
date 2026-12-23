@@ -1,0 +1,20 @@
+---
+name: Restore drill
+on:
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  restore-drill:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Restore drill
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y restic
+          bash scripts/restore-drill.sh

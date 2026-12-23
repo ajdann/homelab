@@ -1,0 +1,21 @@
+[Unit]
+Description=Back up a consistent homelab export to a preconfigured remote restic repository
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=homelab-backup
+UMask=0077
+EnvironmentFile=/etc/homelab-backup/remote.env
+Environment=RESTIC_PASSWORD_FILE=/etc/homelab-backup/password
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/srv/homelab-export
+StateDirectory=homelab-backup
+ExecStartPre=/usr/bin/test -s /srv/homelab-export/manifest.json
+ExecStartPre=/bin/sh -ec 'test -n "$(find /srv/homelab-export/manifest.json -mmin -60 -print -quit)"'
+ExecStart=/usr/bin/restic --no-cache backup --tag homelab /srv/homelab-export
+ExecStartPost=/bin/sh -ec 'echo "homelab_backup_last_success_seconds $(date +%%s)" > /var/lib/homelab-backup/backup.tmp && mv /var/lib/homelab-backup/backup.tmp /var/lib/homelab-backup/backup.prom'
