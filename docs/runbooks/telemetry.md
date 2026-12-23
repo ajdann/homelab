@@ -16,3 +16,7 @@ Offline examples at 12:00 UTC — last success at 11:45 gives 900 s, 11:25 gives
 At 12:00 UTC a suspended CronJob reads Suspended even if its last successful run was fresh. Confirm suspension was intentional against the approved revision. Unknown means no usable timestamp. Check the collector and kube-state-metrics before interpreting it. Change the 2100-second panel threshold and corresponding test together when the schedule changes.
 
 Run `python tests/cockpit.py --promql` with promtool installed. The test evaluates the dashboard query over four synthetic time series scenarios. Revert the dashboard change through Git if the panel or links regress.
+
+## Alertmanager
+
+The internal Alertmanager shows SecurityPostureCollectorStale after the last success has been older than 35 minutes for another five minutes. It shows SecurityPostureCollectorUnknown after 35 minutes without a usable success timestamp. A reported suspension suppresses both. After recovery verify a new success timestamp and a new Loki snapshot. Alert delivery uses the existing internal view and receiver configuration.
