@@ -20,4 +20,5 @@ jobs:
           curl -fsSL https://github.com/grafana/alloy/releases/download/v1.23.0/alloy-linux-amd64.zip -o "$RUNNER_TEMP/alloy.zip"
           echo "4f29754be839b01d336fc5cc1432a78f8e8c1dc6b827cc92d9f5adfcea5a7863  $RUNNER_TEMP/alloy.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/alloy.zip" alloy-linux-amd64 -d "$RUNNER_TEMP"
+          chmod u+x "$RUNNER_TEMP/alloy-linux-amd64"
           LOKI_PUSH_URL=http://127.0.0.1:3100/loki/api/v1/push "$RUNNER_TEMP/alloy-linux-amd64" validate examples/logging/host.alloy
