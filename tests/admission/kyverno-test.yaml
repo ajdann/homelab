@@ -1,0 +1,102 @@
+---
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: pod-admission
+policies:
+  - ../../kubernetes/infrastructure/kyverno/base/policies/prevent-privileged-containers.yaml
+  - ../../kubernetes/infrastructure/kyverno/base/policies/pod-security-baseline-standards.yaml
+  - ../../kubernetes/infrastructure/kyverno/base/policies/require-security-context.yaml
+resources:
+  - pods.yaml
+results:
+  - policy: prevent-privileged-containers
+    rule: check-privileged
+    resources:
+      - ordinary
+    kind: Pod
+    result: pass
+  - policy: prevent-privileged-containers
+    rule: check-privileged
+    resources:
+      - privileged
+    kind: Pod
+    result: fail
+  - policy: prevent-privileged-containers
+    rule: check-privileged
+    resources:
+      - reboot
+    kind: Pod
+    result: skip
+  - policy: prevent-privileged-containers
+    rule: check-privileged
+    resources:
+      - host
+    kind: Pod
+    result: pass
+  - policy: prevent-privileged-containers
+    rule: check-privileged
+    resources:
+      - context
+    kind: Pod
+    result: pass
+  - policy: podsecurity-subrule-baseline
+    rule: baseline
+    resources:
+      - ordinary
+    kind: Pod
+    result: pass
+  - policy: podsecurity-subrule-baseline
+    rule: baseline
+    resources:
+      - privileged
+    kind: Pod
+    result: fail
+  - policy: podsecurity-subrule-baseline
+    rule: baseline
+    resources:
+      - reboot
+    kind: Pod
+    result: skip
+  - policy: podsecurity-subrule-baseline
+    rule: baseline
+    resources:
+      - host
+    kind: Pod
+    result: fail
+  - policy: podsecurity-subrule-baseline
+    rule: baseline
+    resources:
+      - context
+    kind: Pod
+    result: pass
+  - policy: require-security-context
+    rule: check-security-context
+    resources:
+      - ordinary
+    kind: Pod
+    result: pass
+  - policy: require-security-context
+    rule: check-security-context
+    resources:
+      - privileged
+    kind: Pod
+    result: pass
+  - policy: require-security-context
+    rule: check-security-context
+    resources:
+      - reboot
+    kind: Pod
+    result: pass
+  - policy: require-security-context
+    rule: check-security-context
+    resources:
+      - host
+    kind: Pod
+    result: pass
+  - policy: require-security-context
+    rule: check-security-context
+    resources:
+      - context
+    kind: Pod
+    result: fail

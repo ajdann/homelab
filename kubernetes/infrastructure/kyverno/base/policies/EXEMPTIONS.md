@@ -1,6 +1,6 @@
 # Kyverno exemptions and exclusions (homelab)
 
-All active policies use **`validationFailureAction: Audit`** — exemptions reduce noise in Policy Reporter; they do not weaken admission blocking (there is none yet).
+The baseline, privileged container and security context checks enforce admission. Exclusions from these rules remove that protection. See [tests](../../../../../tests/admission/README.md). Check each remaining policy for Audit or Enforce.
 
 Two mechanisms:
 
