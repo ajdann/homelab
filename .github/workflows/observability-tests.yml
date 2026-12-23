@@ -1,8 +1,14 @@
 ---
-name: Cockpit freshness
+name: Observability tests
 on:
   pull_request:
     branches: [dev, main]
+    paths:
+      - '.github/workflows/observability-tests.yml'
+      - 'tests/cockpit.py'
+      - 'kubernetes/infrastructure/loki-stack/**'
+      - 'kubernetes/infrastructure/prometheus/**'
+      - 'kubernetes/infrastructure/security-posture/**'
 permissions:
   contents: read
 jobs:
@@ -18,4 +24,4 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y prometheus
           python3 tests/cockpit.py --promql
-          kustomize build kubernetes/infrastructure/overlays/dev > /dev/null
+          kustomize build kubernetes/infrastructure/loki-stack/overlays/dev > /dev/null
