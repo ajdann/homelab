@@ -24,4 +24,21 @@
         owner: root
         group: root
         mode: '0600'
-      notify: Load Linux audit rules
+      register: host_audit_rules
+
+    - name: Read the active Linux audit rules
+      ansible.builtin.command: /sbin/auditctl -l
+      register: host_audit_active_rules
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Load Linux audit rules before provisioning continues
+      ansible.builtin.command: /sbin/augenrules --load
+      when:
+        - not ansible_check_mode
+        - >-
+          host_audit_rules.changed
+          or 'homelab_ssh_config' not in host_audit_active_rules.stdout
+          or 'homelab_sudo_config' not in host_audit_active_rules.stdout
+          or 'homelab_local_identity' not in host_audit_active_rules.stdout
+      changed_when: true

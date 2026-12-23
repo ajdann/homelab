@@ -1,4 +1,0 @@
----
-- name: Load Linux audit rules
-  ansible.builtin.command: /sbin/augenrules --load
-  changed_when: true
