@@ -1,0 +1,50 @@
+[
+  {
+    "second": 0,
+    "source": "audit",
+    "event": "observation",
+    "case": "training-01"
+  },
+  {
+    "second": 3,
+    "source": "suricata",
+    "event": "observation",
+    "case": "training-01"
+  },
+  {
+    "second": 7,
+    "source": "falco",
+    "event": "alert",
+    "case": "training-01"
+  },
+  {
+    "second": 9,
+    "source": "falco",
+    "event": "alert",
+    "case": "training-01"
+  },
+  {
+    "second": 10,
+    "source": "crowdsec",
+    "event": "observation",
+    "case": "training-01"
+  },
+  {
+    "second": 15,
+    "source": "receiver",
+    "event": "delivered",
+    "case": "training-01"
+  },
+  {
+    "second": 45,
+    "source": "operator",
+    "event": "acknowledged",
+    "case": "training-01"
+  },
+  {
+    "second": 180,
+    "source": "operator",
+    "event": "recovered",
+    "case": "training-01"
+  }
+]
