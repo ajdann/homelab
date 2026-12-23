@@ -10,18 +10,96 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Select checks for changed files
+    runs-on: ubuntu-24.04
+    outputs:
+      checkov: ${{ steps.select.outputs.checkov }}
+      trivy: ${{ steps.select.outputs.trivy }}
+      ansible: ${{ steps.select.outputs.ansible }}
+      bandit: ${{ steps.select.outputs.bandit }}
+      kustomize: ${{ steps.select.outputs.kustomize }}
+      yaml: ${{ steps.select.outputs.yaml }}
+      kubesec: ${{ steps.select.outputs.kubesec }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test scope selection
+        run: python3 -m unittest discover -s tests -p test_changed_checks.py
+      - name: Compare revisions
+        id: select
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: python3 scripts/ci/changed_checks.py "$EVENT" "$BASE_SHA" "$HEAD_SHA" >> "$GITHUB_OUTPUT"
+
   checkov:
+    needs: changes
+    if: ${{ !cancelled() &&
+      (needs.changes.result != 'success' || needs.changes.outputs.checkov != 'false') }}
     uses: ./.github/workflows/checkov.yml
 
   scan:
+    needs: changes
+    if: ${{ !cancelled() &&
+      (needs.changes.result != 'success' || needs.changes.outputs.trivy != 'false') }}
     uses: ./.github/workflows/trivy.yml
 
   ansible-sca:
+    needs: changes
+    if: ${{ !cancelled() &&
+      (needs.changes.result != 'success' || needs.changes.outputs.ansible != 'false') }}
     uses: ./.github/workflows/ansible-sca.yml
+
+  python-sast:
+    needs: changes
+    if: ${{ !cancelled() && github.base_ref != 'master' && github.ref_name != 'master' &&
+      (needs.changes.result != 'success' || needs.changes.outputs.bandit != 'false') }}
+    uses: ./.github/workflows/python-sast.yml
+
+  kustomize:
+    needs: changes
+    if: ${{ !cancelled() &&
+      (needs.changes.result != 'success' || needs.changes.outputs.kustomize != 'false') }}
+    uses: ./.github/workflows/kustomize-validate.yml
+
+  yaml-lint:
+    needs: changes
+    if: ${{ !cancelled() &&
+      (needs.changes.result != 'success' || needs.changes.outputs.yaml != 'false') }}
+    uses: ./.github/workflows/yaml-lint.yml
+
+  kubesec:
+    needs: changes
+    if: ${{ !cancelled() &&
+      (needs.changes.result != 'success' || needs.changes.outputs.kubesec != 'false') }}
+    uses: ./.github/workflows/kubesec.yml
+
+  gate:
+    name: Security checks gate
+    needs: [changes, checkov, scan, ansible-sca, python-sast, kustomize, yaml-lint, kubesec]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require successful routing and applicable checks
+        env:
+          ROUTING_RESULT: ${{ needs.changes.result }}
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          test "$ROUTING_RESULT" = success
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "A CI job finished with status $result."; exit 1 ;;
+            esac
+          done
 
   report:
     name: Security results comment
-    needs: [checkov, scan, ansible-sca]
+    needs: [checkov, scan, ansible-sca, python-sast, kustomize, yaml-lint, kubesec]
     if: >-
       ${{ !cancelled() && github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository }}
@@ -41,6 +119,10 @@ jobs:
           TRIVY_SUMMARY: ${{ needs.scan.outputs.summary }}
           SCA_STATUS: ${{ needs.ansible-sca.result }}
           SCA_SUMMARY: ${{ needs.ansible-sca.outputs.summary }}
+          BANDIT_STATUS: ${{ needs.python-sast.result }}
+          KUSTOMIZE_STATUS: ${{ needs.kustomize.result }}
+          YAML_STATUS: ${{ needs.yaml-lint.result }}
+          KUBESEC_STATUS: ${{ needs.kubesec.result }}
         with:
           script: |
             const pr = context.payload.pull_request;
@@ -66,7 +148,14 @@ jobs:
               ['Checkov', process.env.CHECKOV_STATUS, process.env.CHECKOV_SUMMARY],
               ['Trivy', process.env.TRIVY_STATUS, process.env.TRIVY_SUMMARY],
               ['Ansible SCA', process.env.SCA_STATUS, process.env.SCA_SUMMARY],
+              ['Python SAST (Bandit)', process.env.BANDIT_STATUS, ''],
+              ['Kustomize Validation', process.env.KUSTOMIZE_STATUS, ''],
+              ['YAML Lint', process.env.YAML_STATUS, ''],
+              ['Kubesec (advisory)', process.env.KUBESEC_STATUS, ''],
             ].map(([label, status, encoded]) => {
+              if (status === 'skipped') {
+                return `| ${label} | Skipped | No relevant changes or outside the supported branches. |`;
+              }
               const lines = Buffer.from(encoded || '', 'base64').toString('utf8')
                 .split(/\r?\n/).filter(line => line.trim() && !line.startsWith('## '));
               const details = lines.slice(0, 14).map(line => cell(line.slice(0, 420)));
