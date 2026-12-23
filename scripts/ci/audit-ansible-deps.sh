@@ -17,22 +17,19 @@ jq -e --argjson status "$status" '
   (any(.[]; .vulns | length > 0) == ($status == 1))
 ' "$report" >/dev/null
 
-findings=$(jq --slurpfile exceptions infra/ansible/pip-audit-exceptions.json '
-  (now | strftime("%Y-%m-%d")) as $today |
+findings=$(jq '
   [.dependencies[] as $dep | $dep.vulns[] as $vuln |
-    {package: $dep.name, version: $dep.version, id: $vuln.id,
-     exception: (first($exceptions[0][] | select(
-       .package == $dep.name and .version == $dep.version and .id == $vuln.id
-       and .expires > $today
-     )) // null)}] | unique_by([.package, .version, .id])
+    {package: $dep.name, version: $dep.version, id: $vuln.id}] |
+  unique_by([.package, .version, .id])
 ' "$report")
 
 {
   echo '## Ansible Python dependency audit'
   echo
   jq -r '(.dependencies | length | tostring) + " pinned packages audited."' "$report"
+  if [[ $status -eq 0 ]]; then echo "No known vulnerabilities reported."; fi
   jq -r '.[] | "- " + .package + " " + .version + " · " + .id + " · " +
-    (if .exception then "exception until " + .exception.expires else "blocks CI" end)' <<< "$findings"
+    "blocks CI"' <<< "$findings"
 } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
 
-jq -e 'all(.[]; .exception != null)' <<< "$findings" >/dev/null
+exit "$status"
