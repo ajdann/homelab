@@ -7,7 +7,7 @@ metadata:
 spec:
   interval: 5m
   dependsOn:
-    - name: loki-stack
+    - name: loki
   chart:
     spec:
       chart: alloy
@@ -74,9 +74,38 @@ spec:
             tail_from_end = true
           }
 
+          loki.source.file "pod_logs" {
+            targets       = [{ __path__ = "/var/log/host/pods/*/*/*.log", job = "kubernetes-pods", node_name = sys.env("HOSTNAME") }]
+            forward_to    = [loki.process.pod_logs.receiver]
+            tail_from_end = true
+
+            file_match {
+              enabled = true
+            }
+          }
+
+          loki.process "pod_logs" {
+            forward_to = [loki.write.homelab.receiver]
+
+            stage.cri {}
+
+            stage.regex {
+              source     = "filename"
+              expression = "^/var/log/host/pods/(?P<namespace>[^/_]+)_(?P<pod>[^/_]+)_[^/]+/(?P<container>[^/]+)/[0-9]+[.]log$"
+            }
+
+            stage.labels {
+              values = {
+                namespace = "",
+                pod       = "",
+                container = "",
+              }
+            }
+          }
+
           loki.write "homelab" {
             endpoint {
-              url = "http://loki-stack.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+              url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
             }
           }
     controller:

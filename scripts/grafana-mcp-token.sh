@@ -8,8 +8,8 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KUBECONFIG="${KUBECONFIG:-${REPO_ROOT}/secrets/kubeconfig-tailscale}"
 MCP_ENV="${REPO_ROOT}/.cursor/mcp.env"
 NS=monitoring
-SECRET=loki-stack-grafana
-DEPLOY=loki-stack-grafana
+SECRET=grafana
+DEPLOY=grafana
 SA_NAME=cursor-mcp
 TOKEN_NAME="cursor-mcp-$(date +%Y%m%d%H%M%S)"
 

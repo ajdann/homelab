@@ -1,11 +1,10 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: loki-stack
+  name: grafana
   namespace: monitoring
 spec:
   values:
-    grafana:
-      grafana.ini:
-        auth.basic:
-          enabled: true
+    grafana.ini:
+      auth.basic:
+        enabled: true

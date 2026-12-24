@@ -14,7 +14,7 @@ metadata:
     gethomepage.dev/icon: 'grafana.png'
     gethomepage.dev/href: 'https://grafana.${DOMAIN}'
     # `gethomepage.dev/app` selects pods by label app.kubernetes.io/name=<value>.
-    # Grafana pods use `grafana`, not the deployment name `loki-stack-grafana`.
+    # Grafana pods use `grafana`, not the deployment name `grafana`.
     gethomepage.dev/app: 'grafana'
 spec:
   ingressClassName: tailscale
@@ -26,7 +26,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: loki-stack-grafana
+                name: grafana
                 port:
                   number: 80
   tls:

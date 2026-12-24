@@ -49,7 +49,7 @@ fi
 # to the grafana MCP. Reuse the same pod-exec path as scripts/grafana-mcp-token.sh so this
 # works without needing the Tailscale URL reachable from the host.
 if [[ -n "${GRAFANA_TOKEN}" ]] && command -v kubectl >/dev/null && [[ -f "${KC}" ]]; then
-  HTTP_CODE="$(kubectl --kubeconfig "${KC}" exec -n monitoring deploy/loki-stack-grafana -c grafana -- \
+  HTTP_CODE="$(kubectl --kubeconfig "${KC}" exec -n monitoring deploy/grafana -c grafana -- \
     sh -c "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ${GRAFANA_TOKEN}' http://127.0.0.1:3000/api/org" 2>/dev/null)"
   case "${HTTP_CODE}" in
     200)     ok "Grafana token accepted (HTTP 200 /api/org)" ;;

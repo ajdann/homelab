@@ -7,8 +7,8 @@ $RepoRoot = Resolve-Path (Join-Path $PSScriptRoot '..')
 $Kubeconfig = if ($env:KUBECONFIG) { $env:KUBECONFIG } else { Join-Path $RepoRoot 'secrets/kubeconfig-tailscale' }
 $McpEnv = Join-Path $RepoRoot '.cursor/mcp.env'
 $Namespace = 'monitoring'
-$SecretName = 'loki-stack-grafana'
-$DeployName = 'loki-stack-grafana'
+$SecretName = 'grafana'
+$DeployName = 'grafana'
 $SaName = 'cursor-mcp'
 $TokenName = "cursor-mcp-$(Get-Date -Format 'yyyyMMddHHmmss')"
 

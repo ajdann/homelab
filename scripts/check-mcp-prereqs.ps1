@@ -70,7 +70,7 @@ if (Test-Path $mcpEnv) {
 # works on Windows without needing the Tailscale URL reachable from the host.
 if ($grafanaToken -and (Get-Command kubectl -ErrorAction SilentlyContinue) -and (Test-Path $kubeconfig)) {
     $curlCmd = "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $grafanaToken' http://127.0.0.1:3000/api/org"
-    $httpCode = (& kubectl --kubeconfig $kubeconfig exec -n monitoring deploy/loki-stack-grafana -c grafana -- sh -c $curlCmd 2>$null | Out-String).Trim()
+    $httpCode = (& kubectl --kubeconfig $kubeconfig exec -n monitoring deploy/grafana -c grafana -- sh -c $curlCmd 2>$null | Out-String).Trim()
     switch -Regex ($httpCode) {
         '^200$'     { Ok "Grafana token accepted (HTTP 200 /api/org)" }
         '^(401|403)$' { Fail "Grafana token rejected (HTTP $httpCode) - run: make grafana-mcp-token, then reload Cursor" }
