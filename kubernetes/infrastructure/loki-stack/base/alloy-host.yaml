@@ -1,66 +1,95 @@
 ---
-apiVersion: apps/v1
-kind: DaemonSet
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
 metadata:
   name: alloy-host
-  labels:
-    app.kubernetes.io/name: alloy-host
+  namespace: monitoring
 spec:
-  selector:
-    matchLabels:
-      app.kubernetes.io/name: alloy-host
-  template:
-    metadata:
-      labels:
-        app.kubernetes.io/name: alloy-host
+  interval: 5m
+  dependsOn:
+    - name: loki-stack
+  chart:
     spec:
+      chart: alloy
+      version: '1.17.0'
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+        namespace: monitoring
+  values:
+    crds:
+      create: false
+    rbac:
+      create: false
+    serviceAccount:
       automountServiceAccountToken: false
-      nodeSelector:
-        kubernetes.io/os: linux
-      securityContext:
+    service:
+      enabled: false
+    configReloader:
+      enabled: false
+    image:
+      digest: sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    global:
+      podSecurityContext:
         runAsUser: 0
         runAsGroup: 0
         seccompProfile:
           type: RuntimeDefault
-      containers:
-        - name: alloy
-          image: docker.io/grafana/alloy:v1.23.0@sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
-          args:
-            - run
-            - --server.http.listen-addr=127.0.0.1:12345
-            - --storage.path=/var/lib/alloy
-            - /etc/alloy/config.alloy
-          securityContext:
-            privileged: false
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
-            capabilities:
-              drop: [ALL]
-          resources:
-            requests:
-              cpu: 25m
-              memory: 64Mi
-            limits:
-              cpu: 200m
-              memory: 128Mi
-          volumeMounts:
-            - name: config
-              mountPath: /etc/alloy
-              readOnly: true
-            - name: host-logs
-              mountPath: /var/log/host
-              readOnly: true
-            - name: positions
-              mountPath: /var/lib/alloy
+    alloy:
+      enableReporting: false
+      listenAddr: 127.0.0.1
+      # The chart's HTTP readiness probe uses the Pod IP, so skip it for the loopback-only endpoint.
+      enableHttpServerPort: false
+      storagePath: /var/lib/alloy
+      securityContext:
+        privileged: false
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+      mounts:
+        extra:
+          - name: host-logs
+            mountPath: /var/log/host
+            readOnly: true
+          - name: positions
+            mountPath: /var/lib/alloy
+      configMap:
+        content: |
+          loki.source.file "host_security" {
+            targets = [
+              { job = "kubernetes-audit", __path__ = "/var/log/host/kubernetes/audit.log" },
+              { job = "crowdsec", __path__ = "/var/log/host/crowdsec.log" },
+              { job = "crowdsec-firewall-bouncer", __path__ = "/var/log/host/crowdsec-firewall-bouncer.log" },
+              { job = "suricata", __path__ = "/var/log/host/suricata/eve.json" },
+            ]
+            forward_to    = [loki.write.homelab.receiver]
+            tail_from_end = true
+          }
+
+          loki.write "homelab" {
+            endpoint {
+              url = "http://loki-stack.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+            }
+          }
+    controller:
+      type: daemonset
+      nodeSelector:
+        kubernetes.io/os: linux
       volumes:
-        - name: config
-          configMap:
-            name: alloy-host-config
-        - name: host-logs
-          hostPath:
-            path: /var/log
-            type: Directory
-        - name: positions
-          hostPath:
-            path: /var/lib/homelab/alloy-host
-            type: DirectoryOrCreate
+        extra:
+          - name: host-logs
+            hostPath:
+              path: /var/log
+              type: Directory
+          - name: positions
+            hostPath:
+              path: /var/lib/homelab/alloy-host
+              type: DirectoryOrCreate

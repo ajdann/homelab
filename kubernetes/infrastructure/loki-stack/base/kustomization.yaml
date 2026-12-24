@@ -13,12 +13,6 @@ resources:
 # ingress disabled (Tailscale is now only the kube-API proxy). Reversible: uncomment.
 # - ingress.yaml
 configMapGenerator:
-  - name: alloy-host-config
-    files:
-      - config.alloy=alloy-host.alloy
-    options:
-      labels:
-        app.kubernetes.io/name: alloy-host
   - name: loki-stack-grafana-overview-dashboard
     files:
       - homelab-overview.json=dashboards/homelab-overview.json
