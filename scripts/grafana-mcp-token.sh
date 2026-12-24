@@ -57,7 +57,7 @@ grafana_curl() {
     args+=(--header 'Content-Type: application/json' --data "$body")
   fi
   printf 'header = "Authorization: Basic %s"\n' "$admin_auth" |
-    curl --config - "${args[@]}" "http://127.0.0.1:$local_port$path"
+    curl -q --config - "${args[@]}" "http://127.0.0.1:$local_port$path"
 }
 
 echo "Checking Grafana API through a local port-forward ..."

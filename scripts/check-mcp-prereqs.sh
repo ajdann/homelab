@@ -53,7 +53,7 @@ fi
 if [[ -n "$GRAFANA_TOKEN" && -n "$GRAFANA_URL" ]] && command -v curl >/dev/null; then
   if [[ "$GRAFANA_URL" == https://* || "$GRAFANA_URL" =~ ^http://(127\.0\.0\.1|localhost)(:[0-9]+)?$ ]]; then
     HTTP_CODE="$(printf 'header = "Authorization: Bearer %s"\n' "$GRAFANA_TOKEN" |
-      curl --config - --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "${GRAFANA_URL%/}/api/org")"
+      curl -q --config - --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "${GRAFANA_URL%/}/api/org")"
     case "$HTTP_CODE" in
       200) ok "Grafana token accepted (HTTP 200 /api/org)" ;;
       401|403) fail "Grafana token rejected (HTTP $HTTP_CODE) — make grafana-mcp-token, then reload Cursor" ;;
