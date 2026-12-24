@@ -34,7 +34,7 @@ see [identity.md](identity.md).
 
 - **Metrics**: scraped into Prometheus (PodMonitor). Query e.g. `envoy_cluster_upstream_rq{}` for per-route
   request/latency/status.
-- **Access logs**: already in Loki (structured JSON via promtail). Example LogQL:
+- **Access logs**: already in Loki (structured JSON via Alloy). Example LogQL:
   `{namespace="envoy-gateway-system"} | json | response_code >= 500`.
 - **Traces**: **enabled** — Envoy Gateway OpenTelemetry tracing (`EnvoyProxy.telemetry.tracing`, 100%
   sampling) exports OTLP → **Tempo**. Each ingress request produces a trace (`service.name=homelab.gateway`)
