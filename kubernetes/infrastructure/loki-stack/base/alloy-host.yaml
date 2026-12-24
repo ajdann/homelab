@@ -77,7 +77,7 @@ spec:
           loki.source.file "pod_logs" {
             targets       = [{ __path__ = "/var/log/host/pods/*/*/*.log", job = "kubernetes-pods", node_name = sys.env("HOSTNAME") }]
             forward_to    = [loki.process.pod_logs.receiver]
-            tail_from_end = true
+            tail_from_end = false
 
             file_match {
               enabled = true
