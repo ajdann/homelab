@@ -19,30 +19,18 @@ The [Loki and Grafana data claims](storage.yaml) use the default storage class. 
 
 ### Grafana Dashboards
 
-Dashboards are provisioned via GitOps:
-
-| Dashboard | Grafana folder | Source | Datasource |
-|-----------|----------------|--------|------------|
-| Kubernetes / Views / Global (homelab) | Monitoring | ConfigMap `dashboards-homelab-monitoring` | Prometheus |
-| Node Exporter Full (homelab) | Monitoring | ConfigMap `dashboards-homelab-node` | Prometheus |
-| Falco (homelab) | Security | ConfigMap `dashboards-homelab-security` | Loki |
-| Kubescape (homelab) | Security | ConfigMap `dashboards-homelab-security` | Prometheus |
-| Trivy Operator (homelab) | Security | ConfigMap `dashboards-homelab-security` | Prometheus |
-| Loki / Promtail | default | gnetId 13639 | Loki |
-| Loki Kubernetes Logs | default | gnetId 15141 | Loki |
-
-gnetId dashboards use the `default` provider. Homelab dashboards use providers `homelab`, `homelab-node`, and `homelab-security`. Falco events require **Falco → Falcosidekick → Loki** (see `falcosidekick` Helm values).
-
-Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `grafana-release.yaml`.
+Flux provisions dashboards from the [dashboard files](dashboards/) through ConfigMaps.
+Grafana assigns the providers and datasources in [the Grafana release](grafana-release.yaml).
+Falco rule events reach Loki through Falcosidekick.
 
 #### Kubernetes / Node dashboards — CPU panels show “No data”
 
-Prometheus homelab scrape interval is **120s** (`prometheus/base/grafana-release.yaml`). `rate()` needs a window with at least two samples, so panels must use **`[5m]`** (not `$__rate_interval` / 30s). The K8s Global dashboard and Prometheus datasource `timeInterval: 120s` are configured for that.
+Prometheus homelab scrape interval is **120s** (`prometheus/base/helm-release.yaml`). `rate()` needs a window with at least two samples, so panels must use **`[5m]`** (not `$__rate_interval` / 30s). The K8s Global dashboard and Prometheus datasource `timeInterval: 120s` are configured for that.
 
 #### Node Exporter Full — panels showing “No data”
 
 1. **Dashboard variables (top of page):** Set **Job** to `node-exporter` and **Instance** to **All** or your node (`IP:9100`). Top gauges use a **5m** rate window so instant panels work with the 120s scrape interval.
-2. **Collectors:** Configured in `prometheus/base/grafana-release.yaml`: `pressure` (PSI), `processes`, `interrupts`, `tcpstat`, `systemd` (D-Bus socket mount + AppArmor `unconfined` on the `node-exporter` container). Reconcile the Prometheus HelmRelease after changing.
+2. **Collectors:** Configured in `prometheus/base/helm-release.yaml`: `pressure` (PSI), `processes`, `interrupts`, `tcpstat`, `systemd` (D-Bus socket mount + AppArmor `unconfined` on the `node-exporter` container). Reconcile the Prometheus HelmRelease after changing.
 3. **Systemd row empty:** Check node-exporter logs for `collector failed name=systemd` / AppArmor; metrics need `node_systemd_units` in Prometheus Explore.
 4. **PSI panels:** Need Linux 4.20+ with PSI (`/proc/pressure/` on the node). Enabled via `--collector.pressure` (also on by default in node_exporter).
 5. **Quick checks in Grafana → Explore (Prometheus):**
@@ -62,7 +50,7 @@ Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session ex
 
 ### Grafana OAuth (Dex)
 
-Login flow: browser → `https://dex.${DOMAIN}/auth` → callback → Grafana exchanges code at in-cluster `http://dex.dex.svc.cluster.local:5556/token`.
+Login flow: browser → `https://dex.${DOMAIN}/auth` → callback → Grafana exchanges the code at `https://dex.${DOMAIN}/token`.
 
 Client secret: `kubernetes/infrastructure/loki-stack/overlays/dev/grafana-oidc.secret.enc.yaml` (SOPS). Must match Dex `staticClients` entry.
 
