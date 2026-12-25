@@ -17,5 +17,5 @@ spec:
     - cilium-experiment.${DOMAIN}
   rules:
     - backendRefs:
-        - name: loki-stack-grafana
+        - name: grafana
           port: 80

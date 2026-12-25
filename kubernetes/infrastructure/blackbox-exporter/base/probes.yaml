@@ -25,7 +25,7 @@ spec:
       # the layer node CPU contention shows up in. (External ts :443 is only served in-cluster
       # after cert provisioning, so it is not a dependable probe target — see helm-release notes.)
       static:
-        - http://loki-stack-grafana.monitoring.svc.cluster.local:80
+        - http://grafana.monitoring.svc.cluster.local:80
         - http://headlamp.headlamp.svc.cluster.local:80
         - http://hubble-ui.kube-system.svc.cluster.local:80
         - http://policy-reporter-ui.policy-reporter.svc.cluster.local:8080

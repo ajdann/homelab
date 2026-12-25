@@ -4,7 +4,11 @@ namespace: monitoring
 resources:
   - namespace.yaml
   - helm-repository.yaml
-  - helm-release.yaml
+  - community-helm-repository.yaml
+  - storage.yaml
+  - grafana-release.yaml
+  - loki-release.yaml
+  - alloy-host.yaml
 # Network policies (co-located with the component; namespace = monitoring).
   - monitoring-ingress.yaml
   - monitoring-egress.yaml

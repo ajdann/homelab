@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Create Grafana service account token for Cursor MCP; update .cursor/mcp.env
-# Uses kubectl exec + curl inside the Grafana pod (no port-forward).
+# Uses local curl over a temporary loopback port-forward.
 # Requires auth.basic enabled on Grafana (API only; OAuth-only UI is fine).
 set -euo pipefail
 
@@ -8,8 +8,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 KUBECONFIG="${KUBECONFIG:-${REPO_ROOT}/secrets/kubeconfig-tailscale}"
 MCP_ENV="${REPO_ROOT}/.cursor/mcp.env"
 NS=monitoring
-SECRET=loki-stack-grafana
-DEPLOY=loki-stack-grafana
+SECRET=grafana
 SA_NAME=cursor-mcp
 TOKEN_NAME="cursor-mcp-$(date +%Y%m%d%H%M%S)"
 
@@ -24,29 +23,45 @@ K=(kubectl --kubeconfig "${KUBECONFIG}")
 admin_user="$("${K[@]}" get secret "${SECRET}" -n "${NS}" -o jsonpath='{.data.admin-user}' 2>/dev/null | base64 -d 2>/dev/null || echo admin)"
 admin_pass="$("${K[@]}" get secret "${SECRET}" -n "${NS}" -o jsonpath='{.data.admin-password}' | base64 -d)"
 
-grafana_curl() {
-  local method=${1:-GET} path=$2 body=${3:-}
-  local url="http://127.0.0.1:3000${path}"
-  local cmd
-  if [[ "${method}" == POST && -n "${body}" ]]; then
-    local b64
-    b64="$(printf '%s' "${body}" | base64 -w0 2>/dev/null || printf '%s' "${body}" | base64)"
-    cmd="echo ${b64} | base64 -d | curl -sS -u '${admin_user}:${admin_pass}' -X POST -H 'Content-Type: application/json' -d @- ${url}"
-  else
-    cmd="curl -sS -u '${admin_user}:${admin_pass}' ${url}"
+forward_log="$(mktemp)"
+forward_pid=""
+cleanup() {
+  if [[ -n "$forward_pid" ]]; then
+    kill "$forward_pid" 2>/dev/null || true
+    wait "$forward_pid" 2>/dev/null || true
   fi
-  "${K[@]}" exec -n "${NS}" "deploy/${DEPLOY}" -c grafana -- sh -c "${cmd}"
+  rm -f -- "$forward_log"
 }
-
-echo "Checking Grafana API via pod exec ..."
-if ! grafana_curl GET /api/org >/dev/null; then
-  cat <<EOF >&2
-Grafana admin API failed. Ensure auth.basic.enabled=true on loki-stack Grafana.
-Flux: commit helm-release.yaml change and reconcile, or merge-patch auth.basic enabled.
-Manual fallback: Grafana UI (Authentik) -> Service accounts -> ${SA_NAME} -> Add token -> .cursor/mcp.env
-EOF
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+"${K[@]}" port-forward -n "$NS" svc/grafana --address 127.0.0.1 :80 >"$forward_log" 2>&1 &
+forward_pid=$!
+local_port=""
+for ((attempt=0; attempt<100; attempt++)); do
+  local_port="$(sed -nE 's/^Forwarding from 127\.0\.0\.1:([0-9]+) ->.*/\1/p' "$forward_log" | head -1)"
+  [[ -n "$local_port" ]] && break
+  kill -0 "$forward_pid" 2>/dev/null || break
+  sleep 0.2
+done
+if [[ -z "$local_port" ]]; then
+  cat "$forward_log" >&2
   exit 1
 fi
+
+admin_auth="$(printf '%s:%s' "$admin_user" "$admin_pass" | base64 | tr -d '\r\n')"
+grafana_curl() {
+  local method=$1 path=$2 body=${3:-}
+  local -a args=(--fail --silent --show-error --connect-timeout 5 --max-time 20 --noproxy 127.0.0.1 --request "$method")
+  if [[ -n "$body" ]]; then
+    args+=(--header 'Content-Type: application/json' --data "$body")
+  fi
+  printf 'header = "Authorization: Basic %s"\n' "$admin_auth" |
+    curl -q --config - "${args[@]}" "http://127.0.0.1:$local_port$path"
+}
+
+echo "Checking Grafana API through a local port-forward ..."
+grafana_curl GET /api/org >/dev/null
 
 echo "Finding or creating service account ${SA_NAME} ..."
 search="$(grafana_curl GET "/api/serviceaccounts/search?query=${SA_NAME}")"

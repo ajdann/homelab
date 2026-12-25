@@ -1,0 +1,307 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: grafana
+  namespace: monitoring
+spec:
+  interval: 5m
+  dependsOn:
+    - name: loki
+  chart:
+    spec:
+      chart: grafana
+      version: '15.5.4'
+      sourceRef:
+        kind: HelmRepository
+        name: grafana-community
+        namespace: monitoring
+  values:
+    fullnameOverride: grafana
+    automountServiceAccountToken: false
+    rbac:
+      create: false
+    testFramework:
+      enabled: false
+    deploymentStrategy:
+      type: Recreate
+    replicas: 1
+    podAnnotations:
+      reloader.stakater.com/auto: "true"
+
+    # Security context
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 472
+      runAsGroup: 472
+      fsGroup: 472
+      seccompProfile:
+        type: RuntimeDefault
+
+    containerSecurityContext:
+      allowPrivilegeEscalation: false
+      privileged: false
+      capabilities:
+        drop:
+          - ALL
+      readOnlyRootFilesystem: false # Grafana needs write access for plugins
+
+    # Resource limits (homelab low-resource). CPU 300m -> 500m: Grafana is user-facing and
+    # was ~14% throttled; extra headroom cuts dashboard/page-load latency under contention.
+    resources:
+      limits:
+        cpu: 500m
+        memory: 384Mi
+      requests:
+        cpu: 50m
+        memory: 192Mi
+
+    initChownData:
+      resources:
+        requests:
+          cpu: 10m
+          memory: 16Mi
+        limits:
+          cpu: 50m
+          memory: 64Mi
+
+    downloadDashboards:
+      resources:
+        requests:
+          cpu: 50m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+
+    # Persistence for Grafana
+    persistence:
+      enabled: true
+      type: pvc
+      existingClaim: grafana-data
+
+    # Service configuration
+    service:
+      type: ClusterIP
+      port: 80
+      targetPort: 3000
+
+    # Datasources: Loki (logs) + Prometheus (metrics from kube-prometheus-stack).
+    datasources:
+      datasources.yaml:
+        apiVersion: 1
+        datasources:
+          - name: Prometheus
+            uid: prometheus
+            type: prometheus
+            access: proxy
+            isDefault: true
+            url: http://prometheus-kube-prometheus-prometheus.prometheus.svc.cluster.local:9090
+            # Homelab scrapeInterval is 120s (prometheus HelmRelease). Without this, $__rate_interval
+            # stays ~30s and rate() panels (CPU utilization, etc.) show no data.
+            jsonData:
+              timeInterval: 120s
+          - name: Loki
+            uid: loki
+            type: loki
+            access: proxy
+            isDefault: false
+            url: http://loki:3100
+          # Alertmanager datasource: surfaces active Prometheus alerts in Grafana's Alerting UI
+          # (Alerting -> Active notifications), so crashloops/throttling/OOM are visible in Grafana.
+          - name: Alertmanager
+            uid: alertmanager
+            type: alertmanager
+            access: proxy
+            isDefault: false
+            url: http://prometheus-kube-prometheus-alertmanager.prometheus.svc.cluster.local:9093
+            jsonData:
+              implementation: prometheus
+              handleGrafanaManagedAlerts: false
+          # Tempo: ingress request traces from Envoy Gateway (OTel). nodeGraph + serviceMap enable the
+          # Grafana "Service Graph" node view (fed by Tempo metrics-generator -> Prometheus). Trace-to-logs -> Loki.
+          - name: Tempo
+            uid: tempo
+            type: tempo
+            access: proxy
+            isDefault: false
+            url: http://tempo.tempo.svc.cluster.local:3200
+            jsonData:
+              tracesToLogsV2:
+                datasourceUid: loki
+                filterByTraceID: false
+                filterBySpanID: false
+              nodeGraph:
+                enabled: true
+              serviceMap:
+                datasourceUid: prometheus
+
+    # File provider for Helm-downloaded dashboards (init writes to this path on PVC).
+    dashboardProviders:
+      dashboardproviders.yaml:
+        apiVersion: 1
+        providers:
+          - name: default
+            orgId: 1
+            folder: ''
+            type: file
+            disableDeletion: false
+            allowUiUpdates: false
+            options:
+              path: /var/lib/grafana/dashboards/default
+          # Landing page: single-screen "is anything on fire / host / k8s / user-facing" overview.
+          - name: homelab-overview
+            orgId: 1
+            folder: Monitoring
+            type: file
+            disableDeletion: false
+            allowUiUpdates: false
+            options:
+              path: /var/lib/grafana/dashboards/homelab-overview
+          # Separate provider avoids duplicate dashboards-default volume with gnetId downloads.
+          - name: homelab
+            orgId: 1
+            folder: Monitoring
+            type: file
+            disableDeletion: false
+            allowUiUpdates: false
+            options:
+              path: /var/lib/grafana/dashboards/homelab
+          - name: homelab-security
+            orgId: 1
+            folder: Security
+            type: file
+            disableDeletion: false
+            allowUiUpdates: false
+            options:
+              path: /var/lib/grafana/dashboards/homelab-security
+          - name: homelab-node
+            orgId: 1
+            folder: Monitoring
+            type: file
+            disableDeletion: false
+            allowUiUpdates: false
+            options:
+              path: /var/lib/grafana/dashboards/homelab-node
+          - name: homelab-network
+            orgId: 1
+            folder: Network
+            type: file
+            disableDeletion: false
+            allowUiUpdates: false
+            options:
+              path: /var/lib/grafana/dashboards/homelab-network
+          - name: homelab-blackbox
+            orgId: 1
+            folder: Monitoring
+            type: file
+            disableDeletion: false
+            allowUiUpdates: false
+            options:
+              path: /var/lib/grafana/dashboards/homelab-blackbox
+          - name: homelab-sre
+            orgId: 1
+            folder: Monitoring
+            type: file
+            disableDeletion: false
+            allowUiUpdates: false
+            options:
+              path: /var/lib/grafana/dashboards/homelab-sre
+
+    # Patched dashboards via ConfigMap (homelab provider). gnetId download sed breaks
+    # modern dashboards that use datasource uid objects (e.g. ${ds_prometheus}).
+    dashboardsConfigMaps:
+      homelab-overview: loki-stack-grafana-overview-dashboard
+      homelab: loki-stack-grafana-homelab-dashboard
+      homelab-security: loki-stack-grafana-homelab-security-dashboard
+      homelab-node: loki-stack-grafana-node-exporter-dashboard
+      homelab-network: loki-stack-grafana-cilium-dashboard
+      homelab-blackbox: loki-stack-grafana-blackbox-dashboard
+      homelab-sre: loki-stack-grafana-sre-dashboard
+    dashboards:
+      default:
+        loki-stack:
+          gnetId: 13639
+          revision: 1
+          datasource: Loki
+
+    # Ingress disabled - using separate ingress resource
+    ingress:
+      enabled: false
+
+    # Grafana.ini configuration
+    grafana.ini:
+      # Served at grafana.${DOMAIN} (root) via Envoy Gateway subdomain routing.
+      server:
+        root_url: 'https://grafana.${DOMAIN}/'
+        domain: 'grafana.${DOMAIN}'
+        serve_from_sub_path: false
+      # Landing page = provisioned "Homelab Overview" dashboard. Use the file path (not uid):
+      # default_home_dashboard_uid needs a DB lookup at startup, which races dashboard provisioning
+      # (Grafana reads config before the file provider imports the dashboard) and silently falls back
+      # to the welcome page. The path is resolved at request time, so it is provisioning-order safe.
+      dashboards:
+        default_home_dashboard_path: /var/lib/grafana/dashboards/homelab-overview/homelab-overview.json
+      security:
+        admin_user: admin
+        cookie_secure: true
+        cookie_samesite: lax
+      users:
+        allow_sign_up: false
+        auto_assign_org: true
+        auto_assign_org_role: Viewer
+      auth:
+        disable_login_form: true
+        oauth_auto_login: true
+        # Reduce rotate spam when browser holds a stale grafana_session cookie (logs: auth-tokens/rotate 401).
+        token_rotation_interval_minutes: 1440
+        login_maximum_inactive_lifetime_duration: 30d
+        login_maximum_lifetime_duration: 90d
+      auth.basic:
+        # true: HTTP Basic for API/bootstrap (make grafana-mcp-token). UI stays OAuth-only (disable_login_form).
+        enabled: true
+      auth.anonymous:
+        enabled: false
+      auth.generic_oauth:
+        enabled: true
+        name: Dex
+        allow_sign_up: true
+        auto_login: true
+        client_id: grafanaHomelabK8s
+        # client_secret from Secret grafana-oidc (overlay) via GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+        scopes: openid email profile groups offline_access
+        empty_scopes: false
+        use_pkce: true
+        use_refresh_token: true
+        # All three endpoints use the verified public URL. The Grafana pod trusts the home.lab CA via the
+        # Kyverno inject-homelab-ca bundle (namespace monitoring is labelled homelab.io/trust-ca=true),
+        # so backend token/userinfo calls to dex.${DOMAIN} verify TLS instead of using internal HTTP.
+        auth_url: https://dex.${DOMAIN}/auth
+        token_url: https://dex.${DOMAIN}/token
+        api_url: https://dex.${DOMAIN}/userinfo
+        email_attribute_path: email
+        login_attribute_path: email
+        name_attribute_path: name
+        role_attribute_path: "contains(groups[*], 'admin') && 'Admin' || 'Viewer'"
+        skip_org_role_sync: false
+      analytics:
+        reporting_enabled: false
+        check_for_updates: false
+      log:
+        mode: console
+        level: info
+    envValueFrom:
+      GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+        secretKeyRef:
+          name: grafana-oidc
+          key: client_secret
+
+    # Dashboard sidecar must stay off when using Helm `dashboards` (gnetId).
+    # If enabled, it replaces dashboard providers and only watches /tmp/dashboards,
+    # so files under /var/lib/grafana/dashboards/default are never loaded.
+    # Static datasources above; sidecar only watches labeled Secrets/ConfigMaps.
+    sidecar:
+      datasources:
+        enabled: false
+      dashboards:
+        enabled: false

@@ -10,6 +10,6 @@ kubectl create configmap "$CM" -n "$NS" \
   --from-file=homelab-node-exporter-full.json="$DASH" \
   --dry-run=client -o yaml | kubectl replace -f - --force
 # Restart before Flux reconciles (~1m) or the ConfigMap reverts to Git state.
-kubectl rollout restart deployment/loki-stack-grafana -n "$NS"
-kubectl rollout status deployment/loki-stack-grafana -n "$NS" --timeout=90s
+kubectl rollout restart deployment/grafana -n "$NS"
+kubectl rollout status deployment/grafana -n "$NS" --timeout=90s
 echo "If panels revert after ~1m, commit dashboard JSON and push to the Flux dev branch."

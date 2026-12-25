@@ -8,14 +8,14 @@ into Prometheus / shipped to Loki and visualised in Grafana.
 | Component | Role / what it provides |
 |-----------|-------------------------|
 | **kube-prometheus-stack** (`prometheus`) | Prometheus (metrics + recording/alert rules), Alertmanager, node-exporter, kube-state-metrics. The metrics backbone. |
-| **Grafana** (via `loki-stack`) | Dashboards + Explore. Datasources: Prometheus, Loki (Tempo kept but paused). OIDC login via Dex. |
-| **Loki + Promtail** (`loki-stack`) | Cluster log aggregation and querying. |
+| **Grafana** | Dashboards + Explore. Datasources: Prometheus, Loki (Tempo kept but paused). OIDC login via Dex. |
+| **Loki + Alloy** | Cluster log aggregation and querying. |
 | **Falcosidekick → Loki** | Falco runtime-security events shipped as logs (queryable in Grafana). |
 | **blackbox-exporter** | Synthetic HTTP probes of in-cluster Service endpoints (`probe_*` metrics: latency by phase, up/down). Isolates "backend slow" vs "gateway/TLS slow". Probes use internal Service URLs (`http_internal`). |
 | **metrics-server** | Resource Metrics API — powers `kubectl top`, HPAs, and the Homepage cluster widget. Runs with `hostNetwork` (Cilium/VPS kubelet-scrape path). |
 | **Hubble** (Cilium) | Network flow visibility; UI served at `hubble.${DOMAIN}` via the Envoy Gateway. |
 | **cilium-metrics** | PodMonitors/ServiceMonitor so Prometheus scrapes Cilium + Hubble metrics. |
-| **Envoy Gateway (ingress L7)** | Data-plane RED metrics scraped via PodMonitor (`envoy-gateway/base/podmonitor.yaml`, port 19001 `/stats/prometheus`): request rate, response codes, and upstream latency per route/cluster. Access logs stream as structured JSON to stdout → Loki (via promtail). |
+| **Envoy Gateway (ingress L7)** | Data-plane RED metrics scraped via PodMonitor (`envoy-gateway/base/podmonitor.yaml`, port 19001 `/stats/prometheus`): request rate, response codes, and upstream latency per route/cluster. Access logs stream as structured JSON to stdout → Loki (via Alloy). |
 | **Tempo** | Trace store (OTLP gRPC :4317). Receives ingress request traces from Envoy Gateway; queried by Grafana (Tempo datasource, trace→logs to Loki). |
 | **Beyla** (paused) | eBPF auto-instrumentation; disabled — Cilium sockmap bypasses the syscall path it reads ([overlay notes](../kubernetes/infrastructure/overlays/dev/kustomization.yaml)). |
 
@@ -34,7 +34,7 @@ see [identity.md](identity.md).
 
 - **Metrics**: scraped into Prometheus (PodMonitor). Query e.g. `envoy_cluster_upstream_rq{}` for per-route
   request/latency/status.
-- **Access logs**: already in Loki (structured JSON via promtail). Example LogQL:
+- **Access logs**: already in Loki (structured JSON via Alloy). Example LogQL:
   `{namespace="envoy-gateway-system"} | json | response_code >= 500`.
 - **Traces**: **enabled** — Envoy Gateway OpenTelemetry tracing (`EnvoyProxy.telemetry.tracing`, 100%
   sampling) exports OTLP → **Tempo**. Each ingress request produces a trace (`service.name=homelab.gateway`)
@@ -62,5 +62,5 @@ Curated dashboards ship as ConfigMaps and are auto-loaded by Grafana (sidecar). 
 
 ## Storage & retention
 
-Prometheus/Loki/Grafana use K3s **local-path** PVCs (sizes in the `loki-stack` HelmRelease). Plan disk for
+Prometheus/Loki/Grafana use K3s **local-path** PVCs (sizes in the observability PVC manifests). Plan disk for
 your retention window; scanners (Kubescape/Trivy) add I/O — see [security.md](security.md).
