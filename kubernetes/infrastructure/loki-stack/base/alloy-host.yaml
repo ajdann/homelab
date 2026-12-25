@@ -69,9 +69,24 @@ spec:
               { job = "crowdsec", __path__ = "/var/log/host/crowdsec.log" },
               { job = "crowdsec-firewall-bouncer", __path__ = "/var/log/host/crowdsec-firewall-bouncer.log" },
               { job = "suricata", __path__ = "/var/log/host/suricata/eve.json" },
+              { job = "linux-audit", __path__ = "/var/log/host/audit/audit.log" },
             ]
-            forward_to    = [loki.write.homelab.receiver]
+            forward_to    = [loki.process.host_security.receiver]
             tail_from_end = true
+
+            file_match {
+              enabled = true
+            }
+          }
+
+          loki.process "host_security" {
+            forward_to = [loki.write.homelab.receiver]
+
+            // Ship keyed access-change records. Keep command arguments and full audit events on the host.
+            stage.match {
+              selector = `{job="linux-audit"} !~ " key=[\\x22]?homelab_(ssh_config|sudo_config|local_identity)[\\x22]?( |$)"`
+              action   = "drop"
+            }
           }
 
           loki.source.file "pod_logs" {

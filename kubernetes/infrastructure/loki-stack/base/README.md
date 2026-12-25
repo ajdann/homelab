@@ -4,7 +4,7 @@ Flux manages three Helm releases in monitoring.
 
 | Release | Purpose |
 | --- | --- |
-| [Alloy](alloy-host.yaml) | Tails K3s Pod log files and four host security sources. Uses a read-only log mount and keeps offsets on each node. |
+| [Alloy](alloy-host.yaml) | Tails K3s Pod log files and the host security sources listed below. Uses a read-only log mount and keeps offsets on each node. |
 | [Loki](loki-release.yaml) | Runs one replica on local storage with 72-hour retention. The internal endpoint is `http://loki.monitoring.svc.cluster.local:3100`. |
 | [Grafana](grafana-release.yaml) | Serves dashboards and Explore. Prometheus is the default datasource and Dex provides browser login. |
 
@@ -21,7 +21,30 @@ The [Loki and Grafana data claims](storage.yaml) use the default storage class. 
 
 Flux provisions dashboards from the [dashboard files](dashboards/) through ConfigMaps.
 Grafana assigns the providers and datasources in [the Grafana release](grafana-release.yaml).
-Falco rule events reach Loki through Falcosidekick.
+### Security logs
+
+Use these selectors in Grafana Explore with the Loki datasource.
+
+| Source | Host file or delivery path | LogQL selector |
+| --- | --- | --- |
+| K3s API audit | `/var/log/kubernetes/audit.log` | `{job="kubernetes-audit"}` |
+| Linux access changes | `/var/log/audit/audit.log` | `{job="linux-audit"}` |
+| Suricata EVE | `/var/log/suricata/eve.json` | `{job="suricata"}` |
+| CrowdSec engine | `/var/log/crowdsec.log` | `{job="crowdsec"}` |
+| CrowdSec bouncer | `/var/log/crowdsec-firewall-bouncer.log` | `{job="crowdsec-firewall-bouncer"}` |
+| Falco alerts | HTTP via Falcosidekick at notice or higher | `{rule=~".+"}` |
+
+Alloy tails the active host files. When it has no saved offset, it starts at the end.
+For auditd, only records tagged by the homelab SSH, sudo and local identity rules go to Loki.
+Full audit events and Lynis reports stay on the VM. Falco alerts use Falcosidekick as their
+single delivery path to Loki, while Alloy still collects Falco's diagnostic Pod logs.
+
+After provisioning, confirm that the expected files exist and that new records arrive in Explore.
+For auditd, compare the keyed record with the full event in `ausearch`. For Falco, confirm one
+alert reaches the dedicated stream. For quiet sources, verify the producer and Alloy reader
+before treating a missing stream as an ingestion failure. Keep example records redacted.
+
+To roll back, revert the configuration changes and retain Alloy's offset directory and Loki data.
 
 #### Kubernetes / Node dashboards — CPU panels show “No data”
 

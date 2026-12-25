@@ -27,6 +27,9 @@ spec:
       kind: modern_ebpf
     falco:
       json_output: true
+      # Send alerts through Falcosidekick once, even though Alloy also tails Pod logs.
+      stdout_output:
+        enabled: false
       http_output:
         enabled: true
         url: http://falcosidekick.falcosidekick.svc.cluster.local:2801/
