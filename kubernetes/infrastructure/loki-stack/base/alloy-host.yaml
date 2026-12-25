@@ -84,7 +84,7 @@ spec:
 
             // Ship keyed access-change records. Keep command arguments and full audit events on the host.
             stage.match {
-              selector = `{job="linux-audit"} !~ " key=[\\x22]?homelab_(ssh_config|sudo_config|local_identity)[\\x22]?( |$)"`
+              selector = `{job="linux-audit"} !~ " key=[\\x22]?homelab_(ssh_config|sudo_config|local_identity)[\\x22]?([ \\x1d]|$)"`
               action   = "drop"
             }
           }
