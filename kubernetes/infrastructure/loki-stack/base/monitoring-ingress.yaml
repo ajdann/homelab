@@ -5,8 +5,13 @@ metadata:
   name: monitoring-ingress
   namespace: monitoring
 spec:
-  description: Default-deny ingress; allow control-plane, Envoy Gateway (Grafana), intra-ns, Prometheus, blackbox, and Falcosidekick (Loki push).
-  endpointSelector: {}
+  description: Preserve existing ingress for monitoring workloads outside Loki.
+  endpointSelector:
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - loki
   ingress:
     # Envoy Gateway proxy pods (envoy-gateway-system) front Grafana via the Cilium-independent
     # Gateway (kubernetes/infrastructure/gateway) behind the node kernel tailscale serve.
@@ -17,17 +22,13 @@ spec:
         - host
         - remote-node
         - kube-apiserver
-    # Intra-namespace (Grafana <-> Loki/Promtail). Was `- {}` (all pods); scoped to the namespace
-    # since the audit showed only host/envoy/blackbox/intra-ns/prometheus/falcosidekick as sources.
+    # Loki has a separate policy because Cilium combines allows from matching policies.
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: monitoring
     - fromEndpoints:
         - matchLabels:
             k8s:io.kubernetes.pod.namespace: prometheus
-    - fromEndpoints:
-        - matchLabels:
-            k8s:io.kubernetes.pod.namespace: falcosidekick
     # blackbox-exporter probes Grafana (grafana:80) for end-to-end latency monitoring.
     - fromEndpoints:
         - matchLabels:
