@@ -89,6 +89,92 @@ spec:
             }
           }
 
+          discovery.relabel "host_auth" {
+            targets = []
+
+            rule {
+              source_labels = ["__journal__exe", "__journal__systemd_unit"]
+              regex         = "(/usr/sbin/sshd|/usr/lib/openssh/sshd-session|/usr/bin/sudo);.*|/usr/sbin/tailscaled;tailscaled[.]service"
+              action        = "keep"
+            }
+
+            rule {
+              source_labels = ["__journal__exe"]
+              regex         = ".*/(sshd|sshd-session)"
+              target_label  = "auth_source"
+              replacement   = "openssh"
+            }
+
+            rule {
+              source_labels = ["__journal__exe"]
+              regex         = ".*/sudo"
+              target_label  = "auth_source"
+              replacement   = "sudo"
+            }
+
+            rule {
+              source_labels = ["__journal__exe"]
+              regex         = ".*/tailscaled"
+              target_label  = "auth_source"
+              replacement   = "tailscale-ssh"
+            }
+          }
+
+          loki.source.journal "host_auth" {
+            path          = "/var/log/host/journal"
+            max_age       = "15m"
+            labels        = { job = "linux-auth" }
+            relabel_rules = discovery.relabel.host_auth.rules
+            forward_to    = [loki.process.host_auth.receiver]
+          }
+
+          loki.process "host_auth" {
+            forward_to = [loki.write.homelab.receiver]
+
+            stage.match {
+              selector = `{auth_source="openssh"}`
+
+              stage.regex {
+                expression = "^(?P<event>Accepted|Failed|Invalid user) "
+              }
+            }
+
+            stage.match {
+              selector = `{auth_source="sudo"}`
+
+              stage.regex {
+                expression = "^(?:(?P<sudo_failure>pam_unix\\(sudo:auth\\): authentication failure)( |;|$)|[ ]*[^ :]+[ ]*: .* ; (?P<sudo_command>COMMAND)=)"
+              }
+
+              stage.template {
+                source   = "event"
+                template = "{{ if .sudo_failure }}authentication failed{{ else if .sudo_command }}sudo command attempt{{ end }}"
+              }
+            }
+
+            stage.match {
+              selector = `{auth_source="tailscale-ssh"}`
+
+              stage.regex {
+                expression = "^ssh-session\\([^)]*\\): (?P<event>access granted) to "
+              }
+            }
+
+            // Replace the journal message before forwarding. Unknown messages never reach Loki.
+            stage.template {
+              source   = "auth_message"
+              template = "{{ if .event }}{{ ToLower .event }}{{ else }}unclassified{{ end }}"
+            }
+
+            stage.output {
+              source = "auth_message"
+            }
+
+            stage.drop {
+              expression = "^unclassified$"
+            }
+          }
+
           loki.source.file "pod_logs" {
             targets       = [{ __path__ = "/var/log/host/pods/*/*/*.log", job = "kubernetes-pods", node_name = sys.env("HOSTNAME") }]
             forward_to    = [loki.process.pod_logs.receiver]

@@ -2,6 +2,18 @@
 - name: Install Linux audit tools on Ubuntu
   when: ansible_facts.distribution == 'Ubuntu'
   block:
+    - name: Ensure persistent systemd journal directory exists
+      ansible.builtin.file:
+        path: /var/log/journal
+        state: directory
+        owner: root
+        group: systemd-journal
+        mode: '2755'
+
+    - name: Flush the runtime journal to persistent storage
+      ansible.builtin.command: journalctl --flush
+      changed_when: false
+
     - name: Install Lynis and auditd
       ansible.builtin.apt:
         name:

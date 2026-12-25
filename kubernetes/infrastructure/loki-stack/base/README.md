@@ -37,6 +37,20 @@ and readiness. Check that an unrelated monitoring pod cannot reach port 3100 and
 each writer is denied query access. Reverting the policy changes restores the previous
 broader ingress.
 
+### Linux authentication
+
+Alloy reads the persistent Ubuntu journal once. The Ubuntu host audit role ensures the
+journal directory exists and flushes buffered entries. In Grafana Explore use
+`{job="linux-auth"}` and filter by `auth_source` for OpenSSH, sudo or Tailscale SSH.
+Loki receives only event categories such as accepted logins, failures, sudo command attempts
+and Tailscale SSH access grants. Full messages, usernames, IPs and command arguments stay in
+`journalctl` on the host. Tailscale SSH uses its own logs, and coverage currently includes
+access grants. First startup reads recent history up to 15 minutes. Alloy keeps its cursor on disk.
+
+During VM validation, check the journal is persistent and compare each source with Loki after
+controlled login and sudo events. Confirm sudo command text does not appear in the Loki stream.
+Revert the Alloy change to stop forwarding these events. Keep the local journal when reverting.
+
 ### Security logs
 
 Use these selectors in Grafana Explore with the Loki datasource.
