@@ -1,6 +1,8 @@
 # Helm values for Cilium on K3s. Keep in sync with kubernetes/infrastructure/cilium/base/helm-release.yaml
 # kube-proxy replacement (K3s runs with --disable-kube-proxy). Cilium reaches the API directly
 # via k8sServiceHost/Port since there is no kube-proxy to program the kubernetes ClusterIP.
+# Restart agents when the Cilium ConfigMap changes.
+rollOutCiliumPods: true
 kubeProxyReplacement: true
 k8sServiceHost: 127.0.0.1
 k8sServicePort: 6443

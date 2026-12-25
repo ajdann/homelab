@@ -28,6 +28,8 @@ spec:
   values:
     # kube-proxy replacement (K3s runs --disable-kube-proxy). Cilium reaches the API directly.
     # Keep in sync with infra/ansible/roles/k8s_bootstrap/templates/cilium-values.yaml.j2.
+    # Restart agents when the Cilium ConfigMap changes.
+    rollOutCiliumPods: true
     kubeProxyReplacement: true
     k8sServiceHost: 127.0.0.1
     k8sServicePort: 6443
