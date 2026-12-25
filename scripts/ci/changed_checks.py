@@ -5,7 +5,7 @@ import re
 import subprocess
 import sys
 
-CHECKS = ("checkov", "trivy", "ansible", "bandit", "kustomize", "yaml", "kubesec")
+CHECKS = ("checkov", "trivy", "ansible", "bandit", "kustomize", "yaml", "kubesec", "homepage_image")
 # Changes to the dispatcher or shared reporting affect every job.
 SHARED_INPUTS = {
     ".github/workflows/security-checks.yml",
@@ -20,6 +20,8 @@ def checks_for(paths):
     for path in paths:
         if path in SHARED_INPUTS or path == ".gitignore":
             return set(CHECKS)
+        if path in {"kubernetes/apps/homepage/base/deployment.yaml", ".github/workflows/homepage-image-security.yml"}:
+            selected.add("homepage_image")
         kubernetes = path.startswith("kubernetes/")
         ansible = path.startswith("infra/ansible/")
         terraform = path.startswith("infra/terraform/")

@@ -21,6 +21,7 @@ jobs:
       kustomize: ${{ steps.select.outputs.kustomize }}
       yaml: ${{ steps.select.outputs.yaml }}
       kubesec: ${{ steps.select.outputs.kubesec }}
+      homepage_image: ${{ steps.select.outputs.homepage_image }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -78,9 +79,15 @@ jobs:
       (needs.changes.result != 'success' || needs.changes.outputs.kubesec != 'false') }}
     uses: ./.github/workflows/kubesec.yml
 
+  homepage-image:
+    needs: changes
+    if: ${{ !cancelled() &&
+      (needs.changes.result != 'success' || needs.changes.outputs.homepage_image != 'false') }}
+    uses: ./.github/workflows/homepage-image-security.yml
+
   gate:
     name: Security checks gate
-    needs: [changes, checkov, scan, ansible-sca, python-sast, kustomize, yaml-lint, kubesec]
+    needs: [changes, checkov, scan, ansible-sca, python-sast, kustomize, yaml-lint, kubesec, homepage-image]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     steps:
@@ -99,7 +106,7 @@ jobs:
 
   report:
     name: Security results comment
-    needs: [checkov, scan, ansible-sca, python-sast, kustomize, yaml-lint, kubesec]
+    needs: [checkov, scan, ansible-sca, python-sast, kustomize, yaml-lint, kubesec, homepage-image]
     if: >-
       ${{ !cancelled() && github.event_name == 'pull_request' &&
           github.event.pull_request.head.repo.full_name == github.repository }}
@@ -119,6 +126,8 @@ jobs:
           TRIVY_SUMMARY: ${{ needs.scan.outputs.summary }}
           SCA_STATUS: ${{ needs.ansible-sca.result }}
           SCA_SUMMARY: ${{ needs.ansible-sca.outputs.summary }}
+          IMAGE_STATUS: ${{ needs.homepage-image.result }}
+          IMAGE_SUMMARY: ${{ needs.homepage-image.outputs.summary }}
           BANDIT_STATUS: ${{ needs.python-sast.result }}
           KUSTOMIZE_STATUS: ${{ needs.kustomize.result }}
           YAML_STATUS: ${{ needs.yaml-lint.result }}
@@ -148,6 +157,7 @@ jobs:
               ['Checkov', process.env.CHECKOV_STATUS, process.env.CHECKOV_SUMMARY],
               ['Trivy', process.env.TRIVY_STATUS, process.env.TRIVY_SUMMARY],
               ['Ansible SCA', process.env.SCA_STATUS, process.env.SCA_SUMMARY],
+              ['Homepage image (advisory)', process.env.IMAGE_STATUS, process.env.IMAGE_SUMMARY],
               ['Python SAST (Bandit)', process.env.BANDIT_STATUS, ''],
               ['Kustomize Validation', process.env.KUSTOMIZE_STATUS, ''],
               ['YAML Lint', process.env.YAML_STATUS, ''],
