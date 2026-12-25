@@ -1,4 +1,4 @@
-# Managed by Ansible role k3s_server. k3s config drop-in (/etc/rancher/k3s/config.yaml.d/) â€” merged with
+---
 # Append audit flags to any OIDC arguments rendered in config.yaml.
 kube-apiserver-arg+:
   - "audit-policy-file=/etc/rancher/k3s/audit-policy.yaml"
@@ -11,5 +11,5 @@ kube-apiserver-arg+:
 secrets-encryption: true
 # CIS kubelet: fail-closed instead of silently overwriting kernel sysctls. REQUIRES the matching sysctls
 # (set by the k3s_server host-sysctl task: /etc/sysctl.d/90-kubelet-cis.conf) to be present first, or the
-# kubelet â€” and thus k3s â€” will not start. See docs/research/security-hardening.md.
+# kubelet — and thus k3s — will not start. See docs/research/security-hardening.md.
 protect-kernel-defaults: true
