@@ -42,7 +42,7 @@ spec:
             http:
               # Grafana queries, Explore, label variables and datasource health.
               - method: 'GET|POST'
-                path: '/loki/api/v1/(query|query_range|labels|label/[^/?]+/values|series|index/(stats|volume|volume_range)|detected_fields(/[^/?]+/values)?|detected_labels|patterns|format_query|status/buildinfo)([?].*)?'
+                path: '/loki/api/v1/(query|query_range|labels|label/[^/?]+/values|series|index/(stats|volume|volume_range)|detected_fields|detected_field/[^/?]+/values|detected_labels|patterns|format_query|status/buildinfo)([?].*)?'
               - method: 'GET'
                 path: '/loki/api/v1/tail([?].*)?'
               - method: 'GET'
