@@ -80,6 +80,12 @@ Design notes:
 Roadmap and open hardening items (audit→enforce runbook, detection layer, going-public checklist):
 [research/security-hardening.md](research/security-hardening.md).
 
+## Ubuntu host audit
+
+Run `sudo lynis audit system` on the Ubuntu guest after provisioning. Keep the raw report on the host.
+auditd records changes to SSH, sudo and local account files. Use `sudo ausearch -k homelab_ssh_config -i`
+to inspect SSH configuration events. Track findings and retest in [#62](https://github.com/ajdann/homelab/issues/62).
+
 ## Hardware sizing (single node, full stack)
 
 
