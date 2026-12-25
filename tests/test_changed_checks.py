@@ -11,6 +11,8 @@ from unittest.mock import patch
 class ChangedChecks(unittest.TestCase):
     def test_scopes(self):
         cases = [
+            (["kubernetes/apps/homepage/base/deployment.yaml"], {"homepage_image", "checkov", "trivy", "kustomize", "yaml", "kubesec"}),
+            ([".github/workflows/homepage-image-security.yml"], {"homepage_image", "yaml"}),
             (["docs/guide.md"], set()),
             (["scripts/new_code.py"], {"bandit"}),
             (["infra/ansible/requirements.txt"], {"checkov", "ansible"}),
