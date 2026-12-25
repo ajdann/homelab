@@ -98,7 +98,6 @@ Network: `192.168.222.0/24` on VirtualBox intnet `k3s-lan`. Optional NAT forward
 - **Vagrant uses `ansible_local`** — runs inside VM via `/vagrant` mount, not from host
 - **No Ansible Vault** — secrets are plain files in `secrets/`, looked up at runtime
 - **Proxmox password hardcoded** in `group_vars/proxmox.yaml` — should use vault
-- **Wazuh NodePorts hardcoded** in `vagrant/vms/k3s_master.rb` (31514, 31515)
 - **No tags on most roles** — only `k3s_server` has tags (`k3s`, `k3s-validate`)
 
 ## NOTES
