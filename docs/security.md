@@ -16,7 +16,7 @@ Gate: `kubernetes/infrastructure/overlays/dev/kustomization.yaml` and `kubernete
 | **Falcosidekick**   | Falco events → Loki                                    |
 | **Kubescape**       | **Disabled** — overlapped Trivy (config/compliance); use its CLI on-demand for MITRE ATT&CK |
 | **Trivy Operator**  | Config-audit, RBAC & infra assessment + CIS/NSA/PSS compliance (image CVE scan off — see note) |
-| **Wazuh**           | SIEM / FIM — **commented out** in dev overlay (heavy)  |
+| **Wazuh**           | SIEM / FIM — [separate VM planned](https://github.com/ajdann/homelab/issues/97)  |
 | **Nessus**          | Optional external Vagrant VM, not in cluster manifests |
 
 
@@ -85,6 +85,10 @@ Roadmap and open hardening items (audit→enforce runbook, detection layer, goin
 Run `sudo lynis audit system` on the Ubuntu guest after provisioning. Keep the raw report on the host.
 auditd records changes to SSH, sudo and local account files. Use `sudo ausearch -k homelab_ssh_config -i`
 to inspect SSH configuration events. Track findings and retest in [#62](https://github.com/ajdann/homelab/issues/62).
+
+## Legacy Wazuh credentials
+
+Treat the retired Kubernetes deployment's keys and passwords as exposed. Before reusing any related installation or publishing the repository, confirm whether the old CA, service credentials or agent enrollment material are still trusted. Rotate or revoke any active material and generate fresh credentials outside Git for the new profile. Track private verification under [#92](https://github.com/ajdann/homelab/issues/92) and the publication gate under [#71](https://github.com/ajdann/homelab/issues/71).
 
 ## Hardware sizing (single node, full stack)
 

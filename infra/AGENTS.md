@@ -52,7 +52,6 @@ infra/
 | `tailscale_agent` | Install + OAuth-authenticate Tailscale client | `tailscale_tags`, `tailscale_hostname` | — |
 | `cluster_health` | Verify K8s nodes, pods, Flux, disk usage | `fail_on_issues: false` | — |
 | `wazuh_agent` | Install + register Wazuh agent on host | `wazuh_manager_ip`, `wazuh_manager_port` | `wazuh-agent.conf.j2`, `wazuh-agent.service.j2` |
-| `wazuh_certs` | Generate Wazuh TLS certs, create K8s secrets | `certs_dir` | — |
 | `haproxy_keepalived` | HAProxy + Keepalived for K8s API HA | `kubernetes_vip` | `haproxy.cfg.j2`, `keepalived.conf.j2` (uses `.yaml` extensions) |
 | `proxmox` | Create Debian/Alpine cloud-init VM templates on Proxmox | `debian_vmid`, `alpine_vmid` | — |
 | `nessus` | Install Nessus, activate license, create+launch scan | `nessus_activation_code`, `scan_targets` | — |
@@ -63,7 +62,6 @@ infra/
 node_bootstrap → unattended_upgrades → k3s_server → k8s_bootstrap → cluster_health
                                     ├── tailscale (creates K8s Secret)
                                     └── flux (rsyncs manifests, applies)
-wazuh_certs (standalone, needs kubernetes.core)
 wazuh_agent (standalone)
 haproxy_keepalived (standalone, needs k3s_masters group)
 proxmox (standalone)
@@ -82,13 +80,12 @@ nessus (standalone, runs on localhost)
 | `haproxy.yaml` | haproxy_nodes | haproxy_keepalived |
 | `nessus.yaml` | localhost | nessus |
 | `proxmox.yaml` | proxmox | proxmox |
-| `generate-wazuh-certs.yaml` | localhost | wazuh_certs |
 
 ## VAGRANT VM TOPOLOGY
 
 | VM | Box | IP | Enabled | Provisioners |
 |----|-----|----|---------|-------------|
-| k3s-master-1 | ubuntu/jammy64 | 192.168.222.10 | **Yes** | k8s-server → k8s-bootstrap → wazuh-agent (if `wazuh_agent_provision: true` in `vm_resources.rb`) |
+| k3s-master-1 | ubuntu/jammy64 | 192.168.222.10 | **Yes** | k8s-server → k8s-bootstrap |
 | k3s-worker-{1-3} | ubuntu/jammy64 | .11-.13 | No | — |
 | haproxy-{1,2} | ubuntu/jammy64 | .5, .6 | No | haproxy.yaml |
 | pfsense | ksklareski/pfsense-ce | .1 | No | copies pfsense-config.xml |
@@ -101,7 +98,6 @@ Network: `192.168.222.0/24` on VirtualBox intnet `k3s-lan`. Optional NAT forward
 - **Vagrant uses `ansible_local`** — runs inside VM via `/vagrant` mount, not from host
 - **No Ansible Vault** — secrets are plain files in `secrets/`, looked up at runtime
 - **Proxmox password hardcoded** in `group_vars/proxmox.yaml` — should use vault
-- **Wazuh NodePorts hardcoded** in `vagrant/vms/k3s_master.rb` (31514, 31515)
 - **No tags on most roles** — only `k3s_server` has tags (`k3s`, `k3s-validate`)
 
 ## NOTES
@@ -170,5 +166,4 @@ Recreating the VM leaves **offline** operator devices on your tailnet; the next 
 
 ### Known issues
 
-- **Wazuh agent provisioner**: off by default (`wazuh_agent_provision: false` in `vm_resources.rb`). When enabled, it may fail on first run until Flux deploys Wazuh; re-run `make provision` after reconciliation.
 - **kubernetes.core.k8s module**: reads kubeconfig at Ansible parse time, before `become` escalation. The `k8s_bootstrap` role copies kubeconfig to `{{ bootstrap_kubeconfig_path }}` (default: `/tmp/k3s-kubeconfig.yaml`) with `0644` permissions to work around this.
