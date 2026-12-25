@@ -39,7 +39,7 @@ broader ingress.
 
 ### Hubble denied flows
 
-Cilium exports dropped flows to a node-local file with 10 MB rotation and two backups.
+Cilium exports policy-denied flows to a node-local file with 10 MB rotation and two backups.
 Alloy ships the active file once under `{job="hubble-drops"}`. The field mask keeps
 timestamp, verdict, drop reason, source and destination workload names, direction and L4
 metadata. Port information remains in the event body, not in Loki labels.

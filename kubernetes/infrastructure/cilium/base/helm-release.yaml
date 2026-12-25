@@ -95,7 +95,7 @@ spec:
           fileMaxBackups: 2
           fileCompress: false
           allowList:
-            - '{"verdict":["DROPPED"]}'
+            - '{"verdict":["DROPPED"],"drop_reason_desc":["POLICY_DENIED"]}'
           fieldMask:
             - time
             - verdict
