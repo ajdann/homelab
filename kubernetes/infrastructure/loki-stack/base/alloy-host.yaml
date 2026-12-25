@@ -59,6 +59,9 @@ spec:
           - name: host-logs
             mountPath: /var/log/host
             readOnly: true
+          - name: hubble-flows
+            mountPath: /var/log/hubble
+            readOnly: true
           - name: positions
             mountPath: /var/lib/alloy
       configMap:
@@ -175,6 +178,16 @@ spec:
             }
           }
 
+          loki.source.file "hubble_drops" {
+            targets = [{ job = "hubble-drops", __path__ = "/var/log/hubble/events.log" }]
+            forward_to = [loki.write.homelab.receiver]
+            tail_from_end = true
+
+            file_match {
+              enabled = true
+            }
+          }
+
           loki.source.file "pod_logs" {
             targets       = [{ __path__ = "/var/log/host/pods/*/*/*.log", job = "kubernetes-pods", node_name = sys.env("HOSTNAME") }]
             forward_to    = [loki.process.pod_logs.receiver]
@@ -219,6 +232,10 @@ spec:
             hostPath:
               path: /var/log
               type: Directory
+          - name: hubble-flows
+            hostPath:
+              path: /var/run/cilium/hubble
+              type: DirectoryOrCreate
           - name: positions
             hostPath:
               path: /var/lib/homelab/alloy-host
