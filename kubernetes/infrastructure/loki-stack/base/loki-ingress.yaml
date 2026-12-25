@@ -1,0 +1,70 @@
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: loki-ingress
+  namespace: monitoring
+spec:
+  description: Limit Loki ingestion and queries to the workloads that use them.
+  endpointSelector:
+    matchLabels:
+      app.kubernetes.io/name: loki
+      app.kubernetes.io/instance: loki
+      app.kubernetes.io/component: single-binary
+  ingress:
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: alloy
+            app.kubernetes.io/instance: alloy-host
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: falcosidekick
+            app.kubernetes.io/name: falcosidekick
+            app.kubernetes.io/instance: falcosidekick
+      toPorts:
+        - ports:
+            - port: "3100"
+              protocol: TCP
+          rules:
+            http:
+              - method: 'POST'
+                path: '/loki/api/v1/push'
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/name: grafana
+            app.kubernetes.io/instance: grafana
+      toPorts:
+        - ports:
+            - port: "3100"
+              protocol: TCP
+          rules:
+            http:
+              # Grafana queries, Explore, label variables and datasource health.
+              - method: 'GET|POST'
+                path: '/loki/api/v1/(query|query_range|labels|label/[^/?]+/values|series|index/(stats|volume|volume_range)|detected_fields(/[^/?]+/values)?|detected_labels|patterns|format_query|status/buildinfo)([?].*)?'
+              - method: 'GET'
+                path: '/loki/api/v1/tail([?].*)?'
+              - method: 'GET'
+                path: '/ready'
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "3100"
+              protocol: TCP
+          rules:
+            http:
+              - method: 'GET'
+                path: '/ready|/loki/api/v1/status/buildinfo'
+    - fromEndpoints:
+        - matchLabels:
+            app.kubernetes.io/name: loki
+            app.kubernetes.io/instance: loki
+            app.kubernetes.io/component: single-binary
+      toPorts:
+        - ports:
+            - port: "7946"
+              protocol: TCP
+            - port: "7946"
+              protocol: UDP

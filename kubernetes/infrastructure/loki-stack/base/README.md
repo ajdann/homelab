@@ -21,6 +21,22 @@ The [Loki and Grafana data claims](storage.yaml) use the default storage class. 
 
 Flux provisions dashboards from the [dashboard files](dashboards/) through ConfigMaps.
 Grafana assigns the providers and datasources in [the Grafana release](grafana-release.yaml).
+### Loki network access
+
+Loki stays on its internal service. Cilium allows Alloy and Falcosidekick to POST to the
+push endpoint and Grafana to use query and Explore endpoints. The node health probes
+and Loki memberlist use separate rules. Other monitoring workloads use the existing
+monitoring ingress policy, which excludes Loki.
+
+These rules restrict pod traffic. They rely on Cilium workload identity and do not provide
+user authentication. Cilium trusts local host traffic by default, so treat the node and
+Kubernetes administrative access as privileged. Keep the Loki service private.
+
+During VM validation, confirm ingestion from both writers, Grafana Explore and live tail,
+and readiness. Check that an unrelated monitoring pod cannot reach port 3100 and that
+each writer is denied query access. Reverting the policy changes restores the previous
+broader ingress.
+
 ### Security logs
 
 Use these selectors in Grafana Explore with the Loki datasource.
