@@ -1,0 +1,34 @@
+---
+env:
+  contexts:
+    - name: homepage
+      urls:
+        - https://homepage.home.lab
+      includePaths:
+        - 'https://homepage\.home\.lab(?:/.*)?'
+  parameters:
+    failOnError: true
+    failOnWarning: false
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      scanOnlyInScope: true
+  - type: spider
+    parameters:
+      context: homepage
+      maxDuration: 1
+      threadCount: 2
+      processForm: false
+      postForm: false
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 5
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: /zap/reports
+      reportFile: homepage-baseline.html
+      reportTitle: Homepage baseline
+    sites:
+      - https://homepage.home.lab

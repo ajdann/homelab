@@ -20,3 +20,4 @@ terraform/secrets.auto.tfvars
 *.tfstate.backup
 __pycache__/
 *.pyc
+/artifacts/zap/
