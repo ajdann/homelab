@@ -6,7 +6,7 @@
 
 ## OVERVIEW
 
-Kubernetes homelab: K3s cluster with Flux GitOps, Tailscale VPN, and defense-in-depth security stack (Wazuh SIEM, Falco, Kyverno, Kubescape, Nessus). Supports two workflows: remote node (Ansible over SSH) and local Vagrant.
+Kubernetes homelab: K3s cluster with Flux GitOps, Tailscale VPN, and defense-in-depth security stack (Falco, Kyverno, Kubescape, Nessus). Supports two workflows: remote node (Ansible over SSH) and local Vagrant.
 
 ## STRUCTURE
 
@@ -27,7 +27,7 @@ homelab/
 │   │   └── production/   # INACTIVE — future production cluster scaffold
 │   ├── infrastructure/   # Core infra + Security + Monitoring (17 components)
 │   │   ├── tailscale/, reloader/, dashboard/, ... (9 former core)
-│   │   ├── wazuh/, kyverno/, falco/, ... (7 former security)
+│   │   ├── kyverno/, falco/, ... (7 former security)
 │   │   ├── loki-stack/ (1 former monitoring)
 │   │   └── overlays/
 │   │       ├── dev/kustomization.yaml  # Unified gate — controls what's active
@@ -114,8 +114,6 @@ make vagrant-tailscale
 # Vagrant VMs up (no provision)
 make up
 
-# Wazuh cert generation
-bash kubernetes/infrastructure/wazuh/base/certs/indexer_cluster/generate_certs.sh
 
 # Terraform (Proxmox only)
 cd infra/terraform && terraform apply
@@ -141,4 +139,3 @@ Flux always tracks dev. Merging a feature PR into dev triggers reconciliation. N
 - **`clusters/production/`** is scaffolded but INACTIVE — future production cluster placeholder
 - **`kubeconfig` make target** referenced in README but missing from Makefile
 - **Ansible collections required**: `community.general`, `community.proxmox`, `kubernetes.core` (see `requirements.yaml`)
-- **Wazuh NodePorts hardcoded**: 31514 (events), 31515 (registration) in Vagrant provisioner

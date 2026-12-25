@@ -35,8 +35,6 @@ VM_RESOURCES = {
     api_host_port: 16443,
     # Optional kubeconfig server hostname when not using port forward (e.g. MagicDNS). If unset, first master intnet IP is used.
     # kubeconfig_api_host: "k3s-master-1.your-tailnet.ts.net",
-    # Run wazuh-agent.yaml Vagrant provisioner after k8s-bootstrap (playbooks/wazuh-agent.yaml).
-    wazuh_agent_provision: false,
   },
   "k3s-worker"  => { 
     cpus: 1, 

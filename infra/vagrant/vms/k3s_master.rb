@@ -98,24 +98,6 @@ def configure_k3s_master(config)
           kubeconfig_port: kube_port
         }
       end
-
-      # Wazuh agent on the VM (toggle in vm_resources :wazuh_agent_provision)
-      if km.fetch(:wazuh_agent_provision, false)
-        master.vm.provision "ansible_local" do |ansible|
-          ansible.playbook = "/vagrant/infra/ansible/playbooks/wazuh-agent.yaml"
-          ansible.verbose = false
-          configure_k3s_ansible_controller(ansible)
-          ansible.groups = {
-            "k3s_masters" => ["k3s-master-#{i+1}"]
-          }
-          ansible.extra_vars = {
-            wazuh_manager_ip: VM_RESOURCES["k3s-master"][:ips][0],
-            wazuh_manager_port: 31514,
-            wazuh_manager_auth_port: 31515,
-            wazuh_agent_name: "k3s-master-#{i+1}"
-          }
-        end
-      end
     end
   end
 end
