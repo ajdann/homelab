@@ -28,6 +28,8 @@ spec:
   values:
     # kube-proxy replacement (K3s runs --disable-kube-proxy). Cilium reaches the API directly.
     # Keep in sync with infra/ansible/roles/k8s_bootstrap/templates/cilium-values.yaml.j2.
+    # Restart agents when the Cilium ConfigMap changes.
+    rollOutCiliumPods: true
     kubeProxyReplacement: true
     k8sServiceHost: 127.0.0.1
     k8sServicePort: 6443
@@ -87,6 +89,25 @@ spec:
           - 10.42.0.0/16
     hubble:
       enabled: true
+      export:
+        static:
+          enabled: true
+          filePath: /var/run/cilium/hubble/events.log
+          fileMaxSizeMb: 10
+          fileMaxBackups: 2
+          fileCompress: false
+          allowList:
+            - '{"verdict":["DROPPED"],"drop_reason_desc":["POLICY_DENIED"]}'
+          fieldMask:
+            - time
+            - verdict
+            - drop_reason_desc
+            - source.namespace
+            - source.pod_name
+            - destination.namespace
+            - destination.pod_name
+            - traffic_direction
+            - l4
       metrics:
         # Source/destination label contexts so the Hubble Grafana dashboard's per-workload /
         # per-namespace panels populate — bare contexts only emit cluster-aggregate series,

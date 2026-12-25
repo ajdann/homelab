@@ -37,6 +37,17 @@ and readiness. Check that an unrelated monitoring pod cannot reach port 3100 and
 each writer is denied query access. Reverting the policy changes restores the previous
 broader ingress.
 
+### Hubble denied flows
+
+Cilium exports policy-denied flows to a node-local file with 10 MB rotation and two backups.
+Alloy ships the active file once under `{job="hubble-drops"}`. The field mask keeps
+timestamp, verdict, drop reason, source and destination workload names, direction and L4
+metadata. Port information remains in the event body, not in Loki labels.
+
+First startup starts at the end of an existing file. Confirm the exporter path, file
+permissions, rotation and delivery on the VM. The configured Loki claim is 5 GiB, so
+measure event volume before broadening the filter or retention.
+
 ### Linux authentication
 
 Alloy reads the persistent Ubuntu journal once. The Ubuntu host audit role ensures the
