@@ -75,7 +75,7 @@
   changed_when: false
   until:
     - ingress_ips_queue.rc == 0
-    - ingress_ips_queue.stdout is search('(?m)^s*99s')
+    - ingress_ips_queue.stdout is search('(?m)^ *99 +')
   retries: 10
   delay: 2
   when: not ansible_check_mode
