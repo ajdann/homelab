@@ -70,10 +70,14 @@
   when: not ansible_check_mode
 
 - name: Wait for Suricata to bind NFQUEUE 99
-  ansible.builtin.wait_for:
-    path: /proc/net/netfilter/nfnetlink_queue
-    search_regex: '(?m)^\s*99\s'
-    timeout: 20
+  ansible.builtin.command: /usr/bin/cat /proc/net/netfilter/nfnetlink_queue
+  register: ingress_ips_queue
+  changed_when: false
+  until:
+    - ingress_ips_queue.rc == 0
+    - ingress_ips_queue.stdout is search('(?m)^s*99s')
+  retries: 10
+  delay: 2
   when: not ansible_check_mode
 
 - name: Stop an existing socket-activated proxy when its destination changes
