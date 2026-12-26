@@ -69,6 +69,17 @@
     - name: Enroll using the token supplied on the host
       when: not wazuh_enrollment.stat.exists
       block:
+        - name: Check for an existing agent identity
+          ansible.builtin.stat:
+            path: /var/ossec/etc/client.keys
+          register: wazuh_existing_identity
+
+        - name: Refuse automatic re-enrollment of an existing identity
+          ansible.builtin.assert:
+            that:
+              - wazuh_existing_identity.stat.size | default(0) | int == 0
+            fail_msg: Agent identity already exists. Review manager registration and recovery before re-enrolling.
+
         - name: Require an enrollment token file
           ansible.builtin.stat:
             path: "{{ wazuh_enrollment_token_file }}"

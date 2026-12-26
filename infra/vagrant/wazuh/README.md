@@ -20,6 +20,8 @@ run `infra/ansible/playbooks/wazuh5-agent.yaml` against the K3s inventory. The
 playbook installs the pinned 5.0 agent, enrolls it with the token, removes the token
 after successful enrollment and configures Suricata EVE input. Wazuh's default
 agent configuration supplies inventory, file integrity monitoring and assessment.
+If enrollment was interrupted and an agent key already exists without the playbook
+marker, the playbook stops for manual recovery instead of reusing the token.
 The retired 4.x agent playbook uses a different enrollment protocol.
 
 The first runtime session must confirm private networking, firewall rules, service
