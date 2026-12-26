@@ -20,6 +20,14 @@ VM_RESOURCES = {
     enabled: false,
     ips: ["192.168.222.5", "192.168.222.6"]  # Array for multiple HAProxy instances
   },
+  "wazuh" => {
+    enabled: false,
+    cpus: 4,
+    memory: 8192,
+    ip: "192.168.222.30",
+    ssh_host_port: 22_023,
+    dashboard_host_port: 8443
+  },
   "k3s-master"  => {
     cpus: 6,
     memory: 8000,
