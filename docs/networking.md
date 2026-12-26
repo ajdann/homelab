@@ -63,9 +63,10 @@ Helm downloads and container image pulls are handled by controllers and the node
 runtime. Assess platform namespaces separately before changing their policies.
 
 For [#98](https://github.com/ajdann/homelab/issues/98), verify that Homepage loads
-through Envoy and its Kubernetes widget shows data. Use an authorized diagnostic
-pod selected by the Homepage label to verify that an unrelated HTTPS destination is
-blocked and confirm the verdict with `hubble observe --namespace homepage --verdict DROPPED`.
+through Envoy and its Kubernetes widget shows data. From the existing Homepage
+pod, use an approved ephemeral debug container if needed to verify that an
+unrelated HTTPS destination is blocked. Confirm the verdict with
+`hubble observe --namespace homepage --verdict DROPPED`.
 If a required connection is blocked, capture the verdict and revert the policy
 change in Git if the service needs immediate recovery.
 
