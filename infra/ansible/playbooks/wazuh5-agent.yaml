@@ -1,0 +1,132 @@
+---
+- name: Install and enroll a Wazuh 5 agent
+  hosts: k3s_masters
+  become: true
+  vars:
+    wazuh_enrollment_token_file: /root/wazuh-enrollment-token
+    wazuh_agent_expected_version: '5.0.0-1'
+  tasks:
+    - name: Check whether Wazuh agent is already installed
+      ansible.builtin.command: dpkg-query -W -f=${Version} wazuh-agent
+      register: wazuh_agent_installed
+      changed_when: false
+      failed_when: false
+
+    - name: Refuse to replace an existing incompatible agent
+      ansible.builtin.assert:
+        that:
+          - wazuh_agent_installed.rc != 0 or wazuh_agent_installed.stdout == wazuh_agent_expected_version
+        fail_msg: Review the existing Wazuh agent migration before installing 5.0.
+
+    - name: Install repository prerequisites
+      ansible.builtin.apt:
+        name: [curl, gnupg, ca-certificates]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Download Wazuh signing key
+      ansible.builtin.get_url:
+        url: https://packages.wazuh.com/key/GPG-KEY-WAZUH
+        dest: /etc/apt/keyrings/wazuh-signing-key.asc
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Check Wazuh signing key fingerprint
+      ansible.builtin.command: gpg --show-keys --with-colons /etc/apt/keyrings/wazuh-signing-key.asc
+      register: wazuh_key_info
+      changed_when: false
+      failed_when: >-
+        wazuh_key_info.rc != 0 or
+        (wazuh_key_info.stdout_lines | select('match', '^pub:') | list | length != 1) or
+        (wazuh_key_info.stdout_lines | select('match', '^fpr:') | list | first | default('')) !=
+        'fpr:::::::::0DCFCA5547B19D2A6099506096B3EE5F29111145:'
+
+    - name: Configure Wazuh 5 package repository
+      ansible.builtin.apt_repository:
+        repo: deb [signed-by=/etc/apt/keyrings/wazuh-signing-key.asc] https://packages.wazuh.com/production/5.x/apt/ stable main
+        filename: wazuh
+        state: present
+
+    - name: Install pinned Wazuh agent
+      ansible.builtin.apt:
+        name: wazuh-agent={{ wazuh_agent_expected_version }}
+        state: present
+        update_cache: true
+      notify: Restart Wazuh agent
+
+    - name: Keep agent at the manager version
+      ansible.builtin.dpkg_selections:
+        name: wazuh-agent
+        selection: hold
+
+    - name: Check whether this host was enrolled by the playbook
+      ansible.builtin.stat:
+        path: /var/ossec/etc/.homelab-enrolled
+      register: wazuh_enrollment
+
+    - name: Enroll using the token supplied on the host
+      when: not wazuh_enrollment.stat.exists
+      block:
+        - name: Require an enrollment token file
+          ansible.builtin.stat:
+            path: "{{ wazuh_enrollment_token_file }}"
+          register: wazuh_token_stat
+
+        - name: Check token file access
+          ansible.builtin.assert:
+            that:
+              - wazuh_token_stat.stat.isreg | default(false)
+              - wazuh_token_stat.stat.pw_name | default('') == 'root'
+              - wazuh_token_stat.stat.mode | default('') == '0600'
+            fail_msg: Supply a root-owned 0600 token file on the host.
+
+        - name: Stop the agent before enrollment
+          ansible.builtin.systemd_service:
+            name: wazuh-agent
+            state: stopped
+
+        - name: Enroll Wazuh agent
+          ansible.builtin.command:
+            argv: [/var/ossec/bin/wazuh-agent-auth, --token-file, "{{ wazuh_enrollment_token_file }}"]
+          no_log: true
+          changed_when: true
+
+        - name: Record successful enrollment
+          ansible.builtin.file:
+            path: /var/ossec/etc/.homelab-enrolled
+            state: touch
+            owner: root
+            group: root
+            mode: '0600'
+
+        - name: Remove used enrollment token
+          ansible.builtin.file:
+            path: "{{ wazuh_enrollment_token_file }}"
+            state: absent
+
+    - name: Collect Suricata EVE events
+      ansible.builtin.blockinfile:
+        path: /var/ossec/etc/ossec.conf
+        marker: "<!-- {mark} HOMELAB SURICATA -->"
+        block: |
+          <ossec_config>
+            <localfile>
+              <log_format>json</log_format>
+              <location>/var/log/suricata/eve.json</location>
+            </localfile>
+          </ossec_config>
+      notify: Restart Wazuh agent
+
+    - name: Enable Wazuh agent
+      ansible.builtin.systemd_service:
+        name: wazuh-agent
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart Wazuh agent
+      ansible.builtin.systemd_service:
+        name: wazuh-agent
+        state: restarted

@@ -28,7 +28,7 @@ jobs:
           python -c 'import kubernetes, proxmoxer, requests'
           printf '[k3s_masters]\nlocalhost ansible_connection=local ansible_python_interpreter=/usr/bin/python3\n' > "$RUNNER_TEMP/ansible-inventory"
           ansible k3s_masters -i "$RUNNER_TEMP/ansible-inventory" -m ansible.builtin.ping
-          for playbook in k8s-server k8s-bootstrap wazuh-agent; do
+          for playbook in k8s-server k8s-bootstrap wazuh-agent wazuh5-agent; do
             ansible-playbook --syntax-check -i "$RUNNER_TEMP/ansible-inventory" "infra/ansible/playbooks/$playbook.yaml"
           done
       - name: Audit pinned dependency versions
