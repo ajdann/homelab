@@ -28,6 +28,14 @@ VM_RESOURCES = {
     ssh_host_port: 22_023,
     dashboard_host_port: 8443
   },
+  "suricata-ips" => {
+    enabled: false,
+    cpus: 2,
+    memory: 2048,
+    client_ip: "192.168.223.1",
+    server_ip: "192.168.224.1",
+    ssh_host_port: 22_024
+  },
   "k3s-master"  => {
     cpus: 6,
     memory: 8000,

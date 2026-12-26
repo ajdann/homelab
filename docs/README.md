@@ -7,6 +7,7 @@ Runtime checks belong to the revision and environment where they ran.
 ## Architecture decisions
 
 - [0001 - Run Wazuh on a separate VM](decisions/0001-wazuh-vm.md) (accepted)
+- [0002 - Keep inline Suricata off the K3s management path](decisions/0002-isolate-suricata-ips.md) (proposed)
 
 ## Contributing
 
