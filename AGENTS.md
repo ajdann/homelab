@@ -122,6 +122,10 @@ cd infra/terraform && terraform apply
 
 ```
 
+## DOCUMENTATION
+
+Apply [documentation review](docs/delivery-security.md#documentation-review) during planning and before handoff. Include affected docs in the change. Keep repository prose in English and distinguish configuration from observed runtime behavior.
+
 ## GIT / FLUX WORKFLOW
 
 For code delivery use $agent-pr (see docs/agent-pr.md). Create a branch such as ci/pr-check-reports or fix/k3s-config from origin/dev before editing. Preserve unrelated work. Publish through the submit helper only for authorized PR tasks. Delegate independent read-only $security-review for the exact PR revision and recheck after changes. Leave merge to the owner.
