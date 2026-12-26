@@ -72,6 +72,7 @@ spec:
               { job = "crowdsec", __path__ = "/var/log/host/crowdsec.log" },
               { job = "crowdsec-firewall-bouncer", __path__ = "/var/log/host/crowdsec-firewall-bouncer.log" },
               { job = "suricata", __path__ = "/var/log/host/suricata/eve.json" },
+              { job = "suricata-ips", __path__ = "/var/log/host/suricata-ips/eve.json" },
               { job = "linux-audit", __path__ = "/var/log/host/audit/audit.log" },
             ]
             forward_to    = [loki.process.host_security.receiver]

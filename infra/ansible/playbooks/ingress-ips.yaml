@@ -1,0 +1,24 @@
+---
+- name: Configure the optional Suricata IPS on the K3s ingress host
+  hosts: k3s_masters
+  gather_facts: true
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  vars_files:
+    - ../group_vars/all.yaml
+  tasks:
+    - name: Require an explicit enabled or disabled state
+      ansible.builtin.assert:
+        that:
+          - suricata_ingress_ips_enable is defined
+          - suricata_ingress_ips_enable | type_debug == 'bool'
+        fail_msg: "Pass JSON extra vars with suricata_ingress_ips_enable set to true or false."
+
+    - name: Reconcile the Envoy ingress path
+      ansible.builtin.import_role:
+        name: ../roles/k8s_bootstrap
+        tasks_from: tailscale-serve-gateway.yaml
+      vars:
+        bootstrap_kubeconfig_path: /etc/rancher/k3s/k3s.yaml
+        ingress_ips_require_gateway: true

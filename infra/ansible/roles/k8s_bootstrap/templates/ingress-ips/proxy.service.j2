@@ -1,0 +1,9 @@
+[Unit]
+Description=Forward the inspected TCP stream to Envoy
+Requires=homelab-ingress-proxy.socket
+After=homelab-ingress-proxy.socket
+
+[Service]
+ExecStart=/lib/systemd/systemd-socket-proxyd 127.0.0.1:{{ eg_gateway_nodeport }}
+DynamicUser=yes
+NoNewPrivileges=yes
