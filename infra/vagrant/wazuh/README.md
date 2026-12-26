@@ -1,5 +1,7 @@
 # Wazuh VM
 
+[Why Wazuh runs outside K3s](../../../docs/decisions/0001-wazuh-vm.md)
+
 The Wazuh 5.0 all-in-one VM is disabled in `vagrant/config/vm_resources.rb`.
 It uses 4 vCPU, 8 GB RAM, a 120 GB disk and the private K3s VirtualBox network.
 The vagrant-disksize plugin is required. Dashboard port 8443 and SSH port 22023

@@ -1,6 +1,8 @@
 ## Change
 <!-- What changes and why? -->
 
+<!-- Link affected guides, ADRs or runbooks here, or briefly explain why none changed. -->
+
 ## Validation
 <!-- Which checks ran, and what did they show? -->
 

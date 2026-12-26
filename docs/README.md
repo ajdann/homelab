@@ -1,7 +1,14 @@
 # Documentation
 
-Topic-per-file docs describing what is deployed and what it provides. Start with **setup**, then read the
-platform topics as needed.
+Start with [setup](setup.md) to build the lab or [security architecture](security-architecture.md)
+to trace traffic and security events. Configuration describes intended behavior.
+Runtime checks belong to the revision and environment where they ran.
+
+## Architecture decisions
+
+- [0001 - Run Wazuh on a separate VM](decisions/0001-wazuh-vm.md) (accepted)
+
+## Contributing
 
 [Delivery security and documentation practices](delivery-security.md)
 
@@ -22,6 +29,11 @@ platform topics as needed.
 | [security.md](security.md) | Security stack, edge exposure/firewall, sizing, storage, HA |
 
 ## Operations
+
+- [SRE - missing or stale telemetry](runbooks/telemetry.md)
+- [Security - incident response, emergency access and recovery](runbooks/incident-response.md)
+
+### Operator references
 
 | Doc | Contents |
 |-----|----------|

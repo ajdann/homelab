@@ -2,7 +2,7 @@
 
 Defense in depth: network access, policy, runtime detection, compliance scanning, and observability.
 
-## Active components (dev overlay)
+## Cluster controls and optional services
 
 Gate: `kubernetes/infrastructure/overlays/dev/kustomization.yaml` and `kubernetes/apps/overlays/dev/kustomization.yaml`.
 
@@ -16,7 +16,7 @@ Gate: `kubernetes/infrastructure/overlays/dev/kustomization.yaml` and `kubernete
 | **Falcosidekick**   | Falco events → Loki                                    |
 | **Kubescape**       | **Disabled** — overlapped Trivy (config/compliance); use its CLI on-demand for MITRE ATT&CK |
 | **Trivy Operator**  | Config-audit, RBAC & infra assessment + CIS/NSA/PSS compliance (image CVE scan off — see note) |
-| **Wazuh**           | SIEM / FIM — [separate VM planned](https://github.com/ajdann/homelab/issues/97)  |
+| **Wazuh**           | SIEM / FIM — [optional VM](decisions/0001-wazuh-vm.md), disabled by default  |
 | **Nessus**          | Optional external Vagrant VM, not in cluster manifests |
 
 
@@ -90,21 +90,12 @@ to inspect SSH configuration events. Track findings and retest in [#62](https://
 
 Treat the retired Kubernetes deployment's keys and passwords as exposed. Before reusing any related installation or publishing the repository, confirm whether the old CA, service credentials or agent enrollment material are still trusted. Rotate or revoke any active material and generate fresh credentials outside Git for the new profile. Track private verification under [#92](https://github.com/ajdann/homelab/issues/92) and the publication gate under [#71](https://github.com/ajdann/homelab/issues/71).
 
-## Hardware sizing (single node, full stack)
+## Local capacity and storage
 
-
-| Profile     | vCPU | RAM   | Disk   | ~Cost/mo |
-| ----------- | ---- | ----- | ------ | -------- |
-| Minimum     | 8    | 24 GB | 120 GB | €15–20   |
-| Recommended | 12   | 48 GB | 200 GB | €26      |
-| + Wazuh     | 16   | 64 GB | 250 GB | €46      |
-
-
-Stagger Kubescape and Trivy scan windows on smaller nodes. Overlay comments: `kubernetes/infrastructure/overlays/dev/kustomization.yaml`.
-
-## Storage69
-
-K3s **local-path** provisioner. Grafana/Loki PVCs — sizes in `kubernetes/infrastructure/loki-stack/base/helm-release.yaml`. Plan **120 GB+** with Wazuh or long log retention.
+Check [VM allocations](../infra/vagrant/config/vm_resources.rb) before enabling
+another guest. The [Wazuh VM](../infra/vagrant/wazuh/README.md) has its own disk.
+Grafana and Loki use [K3s persistent volumes](../kubernetes/infrastructure/loki-stack/base/storage.yaml).
+Volume requests alone do not establish how many days of logs will fit.
 
 ## High availability (optional)
 

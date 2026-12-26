@@ -4,16 +4,34 @@ The Python SAST job runs Bandit on tracked Python files when a pull request to d
 
 [IaC checks and coverage](iac-scanning.md) · [Ansible Python dependencies](ansible-dependencies.md)
 
-## Maintaining the evidence
+## Documentation review
 
-| When the change affects | Where to record it | What the reader needs |
-| --- | --- | --- |
-| A trust boundary, persistent storage or a significant architecture trade-off | A dated ADR under docs/decisions | Context, options considered, decision, consequences and an issue or PR link. Mark superseded decisions. |
-| A security control | The relevant security or platform document | Threat, scope, enforcement mode, exception owner and expiry, validation and revision. |
-| Alert handling or recovery | A runbook under docs/runbooks | Trigger, expected signal, triage, mitigation, rollback and a recovery check. Record the date of the last exercise. |
-| Reliability of a demonstrated service | docs/observability.md and the service runbook | User-visible indicator, measurement window, target, alert action and observed result. Record recovery time and data loss after a restore drill. |
+Before editing, identify who will use the change and which existing page they
+would open. Update that page in the same PR. If the reader's actions and the
+design stay the same, skip the documentation change.
 
-Use the issue and project board for ownership and status. Link the implementation PR to sanitized CI evidence. Record a runtime result after a real exercise and identify the deployed revision. Use Obsidian for planning and private operational context.
+| What changes? | What to update |
+| --- | --- |
+| Installation, access or a default | Update the component README or setup guide. Link to the configuration for values that change often. |
+| Traffic, dependencies or storage | Trace the changed path in the platform guide or diagram. Show the boundary, direction, optional components and failure impact. |
+| A security control | Explain the threat, scope, audit or enforcement mode and how to verify it. Link exceptions to an owner and expiry. |
+| A significant choice about trust, persistence or failure isolation | Record one decision in `docs/decisions/NNNN-title.md`. Include date, status, constraint, realistic alternative, trade-off and issue or PR. Preserve accepted reasoning. Link a superseding ADR in both directions if the choice changes. |
+| An alert or a recovery action | Extend the [SRE runbook](runbooks/telemetry.md) for that symptom or the relevant service procedure. Give the signal, user impact, first diagnostic, safe action, rollback and recovery check. For an SLO include the indicator, window and target. |
+| A suspected compromise | Update [incident response](runbooks/incident-response.md). Include how to scope the event, preserve evidence, contain it safely, recover and check for recurrence. |
+
+Create a runbook only when a distinct failure requires a human decision. Link it
+from the alert or service page. Index new guides and ADRs in [Documentation](README.md).
+Keep setup steps in one place. Avoid repeating manifests, PR histories and generic advice.
+
+Check links and compare changed claims with source files. Mark untested procedures
+as such. After an exercise, record the date, environment, revision and sanitized
+result in the issue. Link it from the procedure and correct any steps that failed.
+For restores include recovery time and data loss. Keep raw logs and private planning
+out of Git.
+
+Adapted from [Diataxis](https://diataxis.fr/), [AWS ADR guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/architectural-decision-records/adr-process.html),
+[Google SRE on-call guidance](https://sre.google/workbook/on-call/) and
+[NIST incident response guidance](https://csrc.nist.gov/pubs/sp/800/61/r3/final).
 
 ## CI scope
 
