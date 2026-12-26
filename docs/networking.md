@@ -48,14 +48,27 @@ are set in the `flux-substitutions` ConfigMap (Ansible).
 
 ## Network policies
 
-`CiliumNetworkPolicy` per namespace under `kubernetes/infrastructure/network-policies/base`:
+The active application namespaces come from the [dev overlay](../kubernetes/apps/overlays/dev/kustomization.yaml).
+Each has a namespace-wide [Cilium egress policy](https://docs.cilium.io/en/stable/security/policy/intro/).
+The table describes intended connections from Git. Live enforcement and application
+behavior still need verification.
 
-- **Ingress**: default-deny; allow control-plane (host/kube-apiserver), the Envoy Gateway
-  (`envoy-gateway-system`), Prometheus scraping, blackbox probes, and intra-namespace.
-- **Egress**: allow DNS (kube-dns), kube-apiserver, and per-app targets (e.g. `envoy-gateway-system` for
-  OIDC discovery to `dex.home.lab`).
+| Namespace | Workloads and outbound dependencies | Current egress scope |
+| --- | --- | --- |
+| `homepage` | Homepage uses CoreDNS and the Kubernetes API for its cluster widgets. Tiles and bookmarks are browser links. The [configuration](../kubernetes/apps/homepage/base/configmap.yaml) has no server-side status checks. | [DNS to CoreDNS](../kubernetes/apps/homepage/base/homepage-egress.yaml) for the namespace. Only the Homepage workload can reach the API server. |
+| `dex` | Dex serves OIDC to its clients and stores signing keys in a local SQLite PVC. The current static-user setup has no declared outbound identity provider. | [CoreDNS and intra-namespace traffic](../kubernetes/apps/dex/base/dex-egress.yaml). Reassess when introducing an upstream identity provider. |
+| `immich` | The server uses Postgres (TCP 5432), Valkey (6379) and machine learning (3003). The bootstrap job calls the Immich API (2283). OIDC discovery and token exchange go to Dex through Envoy. Machine learning may need external model downloads. | [CoreDNS, intra-namespace, Envoy and external TCP 443](../kubernetes/apps/immich/base/immich-egress.yaml). Confirm download destinations and distinguish browser requests before narrowing HTTPS. |
 
-Verify drops/flows with Hubble: `hubble observe --namespace <ns> --verdict DROPPED`.
+Helm downloads and container image pulls are handled by controllers and the node
+runtime. Assess platform namespaces separately before changing their policies.
+
+For [#98](https://github.com/ajdann/homelab/issues/98), verify that Homepage loads
+through Envoy and its Kubernetes widget shows data. From the existing Homepage
+pod, use an approved ephemeral debug container if needed to verify that an
+unrelated HTTPS destination is blocked. Confirm the verdict with
+`hubble observe --namespace homepage --verdict DROPPED`.
+If a required connection is blocked, capture the verdict and revert the policy
+change in Git if the service needs immediate recovery.
 
 ## Reference
 
