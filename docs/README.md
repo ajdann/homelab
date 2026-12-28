@@ -35,6 +35,7 @@ Runtime checks belong to the revision and environment where they ran.
 
 - [SRE - missing or stale telemetry](runbooks/telemetry.md)
 - [Security - incident response, emergency access and recovery](runbooks/incident-response.md)
+- [Private Grafana evidence imports](../security/evidence/README.md)
 
 ### Operator references
 

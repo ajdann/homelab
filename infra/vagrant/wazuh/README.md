@@ -30,3 +30,5 @@ The first runtime session must confirm private networking, firewall rules, servi
 health, available disk and memory, token enrollment and Suricata event delivery.
 If provisioning fails, inspect the root-only log. The installer refuses to overwrite
 an existing partial installation.
+
+Use the [private import](../../../security/evidence/README.md) to send an hourly findings count to Grafana on demand. The indexer stays private.
