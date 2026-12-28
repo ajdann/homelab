@@ -1,0 +1,16 @@
+[Unit]
+Description=Suricata IPS for the Homelab ingress relay
+After=nftables.service
+
+[Service]
+Type=exec
+ExecStartPre=/usr/sbin/nft --check --file /etc/homelab-ingress-ips/filter.nft
+ExecStart=/usr/bin/suricata -c /etc/suricata/suricata.yaml -l /var/log/suricata-ips -S /etc/homelab-ingress-ips/local.rules --init-errors-fatal --set unix-command.enabled=no --set stream.inline=yes -k none -q 99
+ExecStartPost=/usr/sbin/nft --file /etc/homelab-ingress-ips/filter.nft
+ExecStopPost=-/usr/sbin/nft delete table inet homelab_ingress_ips
+MemoryMax=1G
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

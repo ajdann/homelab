@@ -1,0 +1,12 @@
+/var/log/suricata-ips/*.log /var/log/suricata-ips/*.json {
+    daily
+    maxsize 25M
+    rotate 5
+    missingok
+    notifempty
+    compress
+    sharedscripts
+    postrotate
+        /usr/bin/systemctl kill --kill-who=main --signal=HUP homelab-ingress-ips.service 2>/dev/null || true
+    endscript
+}

@@ -70,6 +70,51 @@ unrelated HTTPS destination is blocked. Confirm the verdict with
 If a required connection is blocked, capture the verdict and revert the policy
 change in Git if the service needs immediate recovery.
 
+## Optional inline Suricata on the K3s host
+
+The default route stays direct from Tailscale Serve to the Envoy NodePort.
+Enable the [ingress IPS playbook](../infra/ansible/playbooks/ingress-ips.yaml)
+only after verifying host headroom and access in [#68](https://github.com/ajdann/homelab/issues/68)
+and [#64](https://github.com/ajdann/homelab/issues/64). It runs on the existing
+K3s VM and uses a separate Suricata process capped at 1 GiB.
+
+```text
+Tailnet app HTTPS → Tailscale Serve :443 → loopback relay :18443 → Envoy HTTPS NodePort
+                                            ↕ nftables NFQUEUE 99
+                                               Suricata IPS
+```
+
+Both directions of the relay connection are inspected. SSH, Kubernetes API
+access, Flux and pod-to-pod traffic stay outside that queue. The queue allows
+traffic through if no process is listening. A busy queue can still drop
+packets, so verify application access and host resource use before relying on
+this profile. Tailscale and the relay originate local TCP connections. Suricata
+therefore sees loopback addresses on this path. TLS terminates at Envoy, so
+HTTP bodies and paths are unavailable to the IPS. The existing host IDS,
+Hubble and Envoy access logs provide separate views of node, pod and HTTP
+traffic. IPS EVE events go to Loki as `job="suricata-ips"`. No raw PCAP is
+enabled. Public ingress would need to be explicitly routed through an
+appropriate inspection point and sized for the expected traffic.
+
+On an already provisioned VM, run from the repository root with the port
+reported by `vagrant ssh-config k3s-master-1`:
+
+```bash
+ansible-playbook -i infra/ansible/inventory/vagrant.yaml \
+  infra/ansible/playbooks/ingress-ips.yaml --limit k3s-master-1 \
+  -e ansible_port=22022 -e '{"suricata_ingress_ips_enable":true}'
+```
+
+The playbook verifies queue readiness and a TLS handshake through the relay
+before changing Tailscale Serve. Verify normal Homepage access and use
+`ips-deny.${DOMAIN}` as TLS SNI against the same tailnet IP. Confirm the
+blocked event has SID 1000099 in `/var/log/suricata-ips/eve.json` or Loki.
+The initial ruleset contains this verification rule only. Use the same
+playbook with `false` to restore the direct route before stopping the
+relay and IPS. If automation fails, use the console to set
+`tailscale serve --bg --tcp=443 tcp://127.0.0.1:<Envoy NodePort>`.
+Live behavior is pending in [#99](https://github.com/ajdann/homelab/issues/99).
+
 ## Reference
 
 - TLS / certificates: [certificates.md](certificates.md)

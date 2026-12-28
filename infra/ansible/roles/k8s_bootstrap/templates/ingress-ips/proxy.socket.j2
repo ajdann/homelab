@@ -1,0 +1,8 @@
+[Unit]
+Description=Local inspected ingress relay for Envoy
+
+[Socket]
+ListenStream=127.0.0.1:18443
+
+[Install]
+WantedBy=sockets.target

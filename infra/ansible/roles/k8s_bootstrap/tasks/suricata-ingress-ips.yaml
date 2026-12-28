@@ -1,0 +1,116 @@
+---
+- name: Require the existing host Suricata installation
+  ansible.builtin.stat:
+    path: /etc/suricata/suricata.yaml
+  register: ingress_ips_config
+
+- name: Check ingress IPS prerequisites
+  ansible.builtin.assert:
+    that:
+      - ansible_facts.distribution == 'Ubuntu'
+      - ingress_ips_config.stat.isreg | default(false)
+      - app_domain is match('^[A-Za-z0-9.-]+$')
+    fail_msg: Provision Suricata on the Ubuntu K3s host and set the application domain first.
+
+- name: Create configuration and log directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  loop:
+    - /etc/homelab-ingress-ips
+    - /var/log/suricata-ips
+
+- name: Install ingress IPS configuration
+  ansible.builtin.template:
+    src: "ingress-ips/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - {src: 'filter.nft.j2', dest: '/etc/homelab-ingress-ips/filter.nft'}
+    - {src: 'local.rules.j2', dest: '/etc/homelab-ingress-ips/local.rules'}
+    - {src: 'suricata.service.j2', dest: '/etc/systemd/system/homelab-ingress-ips.service'}
+    - {src: 'proxy.socket.j2', dest: '/etc/systemd/system/homelab-ingress-proxy.socket'}
+    - {src: 'proxy.service.j2', dest: '/etc/systemd/system/homelab-ingress-proxy.service'}
+    - {src: 'logrotate.j2', dest: '/etc/logrotate.d/homelab-ingress-ips'}
+  register: ingress_ips_files
+
+- name: Validate IPS rules with the installed Suricata engine
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/suricata
+      - -T
+      - --init-errors-fatal
+      - -c
+      - /etc/suricata/suricata.yaml
+      - -l
+      - /var/log/suricata-ips
+      - -S
+      - /etc/homelab-ingress-ips/local.rules
+      - --set
+      - unix-command.enabled=no
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Validate the isolated nftables transaction
+  ansible.builtin.command: /usr/sbin/nft --check --file /etc/homelab-ingress-ips/filter.nft
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Start the inline Suricata service
+  ansible.builtin.systemd_service:
+    name: homelab-ingress-ips.service
+    daemon_reload: true
+    enabled: true
+    state: "{{ 'restarted' if ingress_ips_files is changed else 'started' }}"
+  when: not ansible_check_mode
+
+- name: Wait for Suricata to bind NFQUEUE 99
+  ansible.builtin.command: /usr/bin/cat /proc/net/netfilter/nfnetlink_queue
+  register: ingress_ips_queue
+  changed_when: false
+  until:
+    - ingress_ips_queue.rc == 0
+    - ingress_ips_queue.stdout is search('(?m)^ *99 +')
+  retries: 10
+  delay: 2
+  when: not ansible_check_mode
+
+- name: Stop an existing socket-activated proxy when its destination changes
+  ansible.builtin.systemd_service:
+    name: homelab-ingress-proxy.service
+    state: stopped
+  when:
+    - not ansible_check_mode
+    - ingress_ips_files.results | selectattr('item.src', 'equalto', 'proxy.service.j2') | selectattr('changed') | list | length > 0
+
+- name: Listen on the dedicated local HTTPS relay
+  ansible.builtin.systemd_service:
+    name: homelab-ingress-proxy.socket
+    enabled: true
+    state: "{{ 'restarted' if ingress_ips_files is changed else 'started' }}"
+  when: not ansible_check_mode
+
+- name: Verify a TLS handshake reaches Envoy through the relay before switching Tailscale
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/timeout
+      - '10'
+      - /usr/bin/openssl
+      - s_client
+      - -brief
+      - -connect
+      - 127.0.0.1:18443
+      - -servername
+      - "homepage.{{ app_domain }}"
+    stdin: ''
+  register: ingress_ips_tls
+  changed_when: false
+  until: ingress_ips_tls.rc == 0 and 'CONNECTION ESTABLISHED' in ingress_ips_tls.stderr
+  retries: 3
+  delay: 2
+  when: not ansible_check_mode

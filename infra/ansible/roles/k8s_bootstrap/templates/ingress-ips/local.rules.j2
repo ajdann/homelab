@@ -1,0 +1,2 @@
+# Use a reserved hostname under the existing Envoy wildcard to verify the verdict.
+drop tls any any -> any 18443 (msg:"Homelab ingress IPS verification SNI"; flow:established,to_server; tls.sni; content:"ips-deny.{{ app_domain }}"; nocase; startswith; endswith; sid:1000099; rev:1;)

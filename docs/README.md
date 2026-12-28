@@ -7,6 +7,7 @@ Runtime checks belong to the revision and environment where they ran.
 ## Architecture decisions
 
 - [0001 - Run Wazuh on a separate VM](decisions/0001-wazuh-vm.md) (accepted)
+- [0002 - Inspect the K3s ingress relay inline](decisions/0002-inspect-k3s-ingress.md) (proposed)
 
 ## Contributing
 
