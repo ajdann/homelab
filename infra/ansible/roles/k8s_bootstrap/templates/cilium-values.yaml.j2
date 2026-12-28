@@ -64,6 +64,7 @@ hubble:
       fileCompress: false
       allowList:
         - '{"verdict":["DROPPED"],"drop_reason_desc":["POLICY_DENIED"]}'
+        - '{"verdict":["FORWARDED"],"tcp_flags":[{"SYN":true}],"reply":[false]}'
       fieldMask:
         - time
         - verdict
@@ -72,6 +73,7 @@ hubble:
         - source.pod_name
         - destination.namespace
         - destination.pod_name
+        - IP
         - traffic_direction
         - l4
   metrics:
