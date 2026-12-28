@@ -28,6 +28,15 @@ VM_RESOURCES = {
     ssh_host_port: 22_023,
     dashboard_host_port: 8443
   },
+  "honeypot" => {
+    enabled: false,
+    build_image: false,
+    cpus: 1,
+    memory: 1024,
+    ip: "192.168.225.10",
+    tester_ip: "192.168.225.20",
+    ssh_host_port: 22_025
+  },
   "k3s-master"  => {
     cpus: 6,
     memory: 8000,
