@@ -1,0 +1,76 @@
+---
+- name: Require Ubuntu
+  ansible.builtin.assert:
+    that: ansible_facts.distribution == 'Ubuntu'
+
+- name: Install Restic and the SSH client
+  ansible.builtin.apt:
+    name: [restic, openssh-client]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the private backup configuration directory
+  ansible.builtin.file:
+    path: /etc/homelab-k3s-backup
+    state: directory
+    owner: root
+    group: root
+    mode: '0700'
+
+- name: Install the K3s backup command
+  ansible.builtin.copy:
+    src: k3s-offnode-backup
+    dest: /usr/local/sbin/k3s-offnode-backup
+    owner: root
+    group: root
+    mode: '0755'
+    validate: /usr/bin/bash -n %s
+
+- name: Install the backup service and timer
+  ansible.builtin.copy:
+    src: "{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: '0644'
+  loop:
+    - homelab-k3s-backup.service
+    - homelab-k3s-backup.timer
+
+- name: Check private files before enabling scheduled backups
+  ansible.builtin.stat:
+    path: "/etc/homelab-k3s-backup/{{ item }}"
+    follow: false
+    get_checksum: false
+  loop:
+    - repository
+    - password
+    - ssh_config
+    - id_ed25519
+    - known_hosts
+  register: k3s_backup_config
+  when: k3s_backup_timer_enabled | bool
+
+- name: Require populated root-only backup files
+  ansible.builtin.assert:
+    that:
+      - item.stat.isreg | default(false)
+      - item.stat.uid == 0
+      - item.stat.mode == '0600'
+      - item.stat.size > 0
+    fail_msg: Configure the off-node repository and root-only credential files before enabling the timer.
+  loop: "{{ k3s_backup_config.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when:
+    - k3s_backup_timer_enabled | bool
+    - not ansible_check_mode
+
+- name: Configure the opt-in backup timer
+  ansible.builtin.systemd_service:
+    name: homelab-k3s-backup.timer
+    daemon_reload: true
+    enabled: "{{ k3s_backup_timer_enabled | bool }}"
+    state: "{{ 'started' if k3s_backup_timer_enabled | bool else 'stopped' }}"
+  when: not ansible_check_mode

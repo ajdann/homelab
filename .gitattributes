@@ -3,3 +3,4 @@
 # Ansible inventory/YAML on Windows checkouts — avoid CRLF in parsed values.
 *.yaml text eol=lf
 *.yml text eol=lf
+infra/ansible/roles/k3s_backup/files/* text eol=lf
