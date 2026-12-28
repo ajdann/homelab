@@ -24,6 +24,12 @@ def configure_honeypot(config)
       provider.cpus = settings[:cpus]
       provider.memory = settings[:memory]
       provider.gui = !build
+      if !build && settings[:serial_events]
+        provider.customize ["modifyvm", :id, "--uart2", "0x2F8", "3",
+                            "--uartmode2", "client", '\\\\.\pipe\homelab-cowrie']
+      else
+        provider.customize ["modifyvm", :id, "--uart2", "off"]
+      end
       # Adapter 1 is the Vagrant NAT adapter. Guest management is console-only in lab mode.
       provider.customize ["modifyvm", :id, "--nic1", "none"] unless build
     end
