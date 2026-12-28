@@ -65,16 +65,30 @@ if (Test-Path $mcpEnv) {
     else { Fail "KUBECONFIG not set in mcp.env" }
 }
 
-# Live-validate the Grafana token: a present-but-revoked/expired token still returns 401
-# to the grafana MCP. Reuse the same pod-exec path as scripts/grafana-mcp-token.ps1 so this
-# works on Windows without needing the Tailscale URL reachable from the host.
-if ($grafanaToken -and (Get-Command kubectl -ErrorAction SilentlyContinue) -and (Test-Path $kubeconfig)) {
-    $curlCmd = "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer $grafanaToken' http://127.0.0.1:3000/api/org"
-    $httpCode = (& kubectl --kubeconfig $kubeconfig exec -n monitoring deploy/loki-stack-grafana -c grafana -- sh -c $curlCmd 2>$null | Out-String).Trim()
-    switch -Regex ($httpCode) {
-        '^200$'     { Ok "Grafana token accepted (HTTP 200 /api/org)" }
-        '^(401|403)$' { Fail "Grafana token rejected (HTTP $httpCode) - run: make grafana-mcp-token, then reload Cursor" }
-        default     { Warn "Could not validate Grafana token live (HTTP '$httpCode') - Grafana pod may be down or unreachable" }
+# Validate against the endpoint the MCP client uses.
+if ($grafanaToken -and $content -match '(?m)^\s*GRAFANA_URL\s*=\s*(https?://\S+)') {
+    $grafanaUrl = $Matches[1]
+    if ($grafanaUrl -match '^https://' -or $grafanaUrl -match '^http://(127\.0\.0\.1|localhost)(:\d+)?$') {
+        $request = @{
+            Uri = $grafanaUrl.TrimEnd('/') + '/api/org'
+            Headers = @{ Authorization = "Bearer $grafanaToken" }
+            UseBasicParsing = $true
+            TimeoutSec = 10
+            MaximumRedirection = 0
+        }
+        try {
+            $null = Invoke-WebRequest @request
+            Ok "Grafana token accepted (HTTP 200 /api/org)"
+        } catch {
+            $response = $_.Exception.Response
+            if ($response -and [int]$response.StatusCode -in @(401,403)) {
+                Fail "Grafana token rejected - run: make grafana-mcp-token, then reload Cursor"
+            } else {
+                Warn "Could not validate token at GRAFANA_URL"
+            }
+        }
+    } else {
+        Warn "Use HTTPS or a loopback Grafana URL for token validation"
     }
 }
 

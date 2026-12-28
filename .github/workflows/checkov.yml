@@ -1,29 +1,28 @@
-name: Checkov Security Scan
+name: Checkov
 on:
-  push:
-    branches: [main, master, dev]
-  pull_request:
-    branches: [main, master, dev]
+  workflow_call:
+    outputs:
+      summary:
+        description: Short report for the PR comment
+        value: ${{ jobs.checkov.outputs.summary }}
+
+permissions:
+  contents: read
 
 jobs:
   checkov:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    outputs:
+      summary: ${{ steps.scan.outputs.summary }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Run Checkov
-        uses: bridgecrewio/checkov-action@master
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
         with:
-          directory: kubernetes/
-          framework: kubernetes,helm
-          output_format: sarif
-          output_file_path: checkov-results.sarif
-          soft_fail: true
-
-      - name: Upload Checkov results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        continue-on-error: true
-        with:
-          sarif_file: checkov-results.sarif
+          persist-credentials: false
+      - name: Install Checkov
+        run: |
+          python3 -m venv "$RUNNER_TEMP/checkov-env"
+          "$RUNNER_TEMP/checkov-env/bin/pip" install 'checkov==3.4.15'
+          echo "$RUNNER_TEMP/checkov-env/bin" >> "$GITHUB_PATH"
+      - name: Check IaC and verify Ansible policy coverage
+        id: scan
+        run: bash scripts/ci/capture-check-report.sh bash scripts/ci/checkov-iac.sh

@@ -1,15 +1,9 @@
 # Security architecture
 
-Visual reference for the homelab's defense-in-depth. These diagrams render on GitHub and are the
-interview/walkthrough companion to [SECURITY.md](../SECURITY.md) (narrative), [security.md](security.md)
-(what's deployed), [networking.md](networking.md) (ingress), and the trackers in
-[research/security-hardening.md](research/security-hardening.md) (enforcement) +
-[research/security-observability.md](research/security-observability.md) (detection).
-
-Design principle: **assume-breach** — an attacker with code-exec in a public workload must not be able to
-break out, steal credentials, move laterally, or exfiltrate. Every link in the kill chain has a control.
-
----
+These diagrams describe design intent. The public edge below models the historical
+VPS setup. For the local lab, see [VM allocations](../infra/vagrant/config/vm_resources.rb)
+and [networking](networking.md). Verify enforcement on the running system before
+using these paths for incident response.
 
 ## 1. Ingress paths & enforcement layers
 
@@ -35,7 +29,7 @@ flowchart TD
         direction TB
         egw["Envoy Gateway<br/>TLS terminate + HTTPRoutes<br/>+ rate limit (BackendTrafficPolicy)"]:::k8s
         cnp["CiliumNetworkPolicy<br/><i>default-deny ingress (per ns)</i>"]:::fw
-        adm["Admission: PSA restricted/baseline<br/>+ Kyverno (enforce)"]:::fw
+        adm["Admission: PSA restricted/baseline<br/>+ Kyverno (check policy mode)"]:::fw
         pod["Service / Pod<br/>nonroot · caps dropped · seccomp<br/>SA token dropped where unneeded"]:::k8s
     end
 
@@ -47,8 +41,9 @@ flowchart TD
     usr -->|"https://*.home.lab"| tss
     tss --> egw
     egw --> cnp
-    cnp --> adm
-    adm --> pod
+    cnp --> pod
+    api["Kubernetes API workload creation"] --> adm
+    adm -.->|Admitted workload| pod
 
     classDef ext fill:#f8d7da,stroke:#842029,color:#000
     classDef fw fill:#fff3cd,stroke:#664d03,color:#000
@@ -57,11 +52,11 @@ flowchart TD
 ```
 
 **Ordered chain (public edge):** `Internet → nftables backstop → CrowdSec → Cilium Host Firewall`.
-**Ordered chain (app ingress):** `tailnet → tailscale serve :443 → Envoy Gateway → CiliumNetworkPolicy → PSA/Kyverno → Pod`.
+**Ordered chain (app ingress):** `tailnet → tailscale serve :443 → Envoy Gateway → CiliumNetworkPolicy → Pod`. Admission policies apply when workloads are submitted to the Kubernetes API.
 
 ---
 
-## 2. Assume-breach containment (what a compromised pod can't do)
+## 2. Assume-breach containment (intended controls)
 
 ```mermaid
 flowchart LR
@@ -92,10 +87,12 @@ flowchart LR
 
 ---
 
-## 3. Detection & observability pipeline (single pane = Grafana)
+## 3. Detection and observability
 
-Every layer emits queryable data. Logs land in **Loki**, metrics in **Prometheus**, traces in **Tempo**,
-live flows in **Hubble** — all surfaced in **Grafana** (+ Policy Reporter for policy state).
+[Alloy](../kubernetes/infrastructure/loki-stack/base/alloy-host.yaml) reads host and pod logs
+for Loki. The dashed path requires a separately enrolled [Wazuh agent](../infra/ansible/playbooks/wazuh5-agent.yaml).
+It reads the same EVE file independently of Loki. See [ADR 0001](decisions/0001-wazuh-vm.md)
+for the availability trade-off.
 
 ```mermaid
 flowchart LR
@@ -118,14 +115,18 @@ flowchart LR
 
     s_nft --> prom
     s_cs --> prom
-    s_cs -->|promtail| loki
-    s_envoy -->|promtail| loki
+    s_cs -->|Alloy| loki
+    s_envoy -->|Alloy| loki
     s_envoy --> prom
     s_envoy --> tempo
+    s_hub -->|Alloy: policy drops| loki
+    eve["Suricata EVE on K3s host"] -->|Alloy| loki
+    eve -.-> agent["Wazuh agent on K3s host"]
+    agent -.->|Private HTTPS| vm["Optional Wazuh VM and dashboard"]
     s_hub --> prom
     s_hub --> hubble
     s_falco -->|falcosidekick| loki
-    s_audit -->|promtail| loki
+    s_audit -->|Alloy| loki
     s_kyv --> polr["Policy Reporter UI"]:::ui
     s_bb --> prom
 

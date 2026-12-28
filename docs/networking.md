@@ -48,14 +48,124 @@ are set in the `flux-substitutions` ConfigMap (Ansible).
 
 ## Network policies
 
-`CiliumNetworkPolicy` per namespace under `kubernetes/infrastructure/network-policies/base`:
+The active application namespaces come from the [dev overlay](../kubernetes/apps/overlays/dev/kustomization.yaml).
+Each has a namespace-wide [Cilium egress policy](https://docs.cilium.io/en/stable/security/policy/intro/).
+The table describes intended connections from Git. Live enforcement and application
+behavior still need verification.
 
-- **Ingress**: default-deny; allow control-plane (host/kube-apiserver), the Envoy Gateway
-  (`envoy-gateway-system`), Prometheus scraping, blackbox probes, and intra-namespace.
-- **Egress**: allow DNS (kube-dns), kube-apiserver, and per-app targets (e.g. `envoy-gateway-system` for
-  OIDC discovery to `dex.home.lab`).
+| Namespace | Workloads and outbound dependencies | Current egress scope |
+| --- | --- | --- |
+| `homepage` | Homepage uses CoreDNS and the Kubernetes API for its cluster widgets. Tiles and bookmarks are browser links. The [configuration](../kubernetes/apps/homepage/base/configmap.yaml) has no server-side status checks. | [DNS to CoreDNS](../kubernetes/apps/homepage/base/homepage-egress.yaml) for the namespace. Only the Homepage workload can reach the API server. |
+| `dex` | Dex serves OIDC to its clients and stores signing keys in a local SQLite PVC. The current static-user setup has no declared outbound identity provider. | [CoreDNS and intra-namespace traffic](../kubernetes/apps/dex/base/dex-egress.yaml). Reassess when introducing an upstream identity provider. |
+| `immich` | The server uses Postgres (TCP 5432), Valkey (6379) and machine learning (3003). The bootstrap job calls the Immich API (2283). OIDC discovery and token exchange go to Dex through Envoy. Machine learning may need external model downloads. | [CoreDNS, intra-namespace, Envoy and external TCP 443](../kubernetes/apps/immich/base/immich-egress.yaml). Confirm download destinations and distinguish browser requests before narrowing HTTPS. |
 
-Verify drops/flows with Hubble: `hubble observe --namespace <ns> --verdict DROPPED`.
+Helm downloads and container image pulls are handled by controllers and the node
+runtime. Assess platform namespaces separately before changing their policies.
+
+For [#98](https://github.com/ajdann/homelab/issues/98), verify that Homepage loads
+through Envoy and its Kubernetes widget shows data. From the existing Homepage
+pod, use an approved ephemeral debug container if needed to verify that an
+unrelated HTTPS destination is blocked. Confirm the verdict with
+`hubble observe --namespace homepage --verdict DROPPED`.
+If a required connection is blocked, capture the verdict and revert the policy
+change in Git if the service needs immediate recovery.
+
+## Optional inline Suricata on the K3s host
+
+The default route stays direct from Tailscale Serve to the Envoy NodePort.
+Enable the [ingress IPS playbook](../infra/ansible/playbooks/ingress-ips.yaml)
+only after verifying host headroom and access in [#68](https://github.com/ajdann/homelab/issues/68)
+and [#64](https://github.com/ajdann/homelab/issues/64). It runs on the existing
+K3s VM and uses a separate Suricata process capped at 1 GiB.
+
+```text
+Tailnet app HTTPS → Tailscale Serve :443 → loopback relay :18443 → Envoy HTTPS NodePort
+                                            ↕ nftables NFQUEUE 99
+                                               Suricata IPS
+```
+
+Both directions of the relay connection are inspected. SSH, Kubernetes API
+access, Flux and pod-to-pod traffic stay outside that queue. The queue allows
+traffic through if no process is listening. A busy queue can still drop
+packets, so verify application access and host resource use before relying on
+this profile. Tailscale and the relay originate local TCP connections. Suricata
+therefore sees loopback addresses on this path. TLS terminates at Envoy, so
+HTTP bodies and paths are unavailable to the IPS. The existing host IDS,
+Hubble and Envoy access logs provide separate views of node, pod and HTTP
+traffic. IPS EVE events go to Loki as `job="suricata-ips"`. No raw PCAP is
+enabled. Public ingress would need to be explicitly routed through an
+appropriate inspection point and sized for the expected traffic.
+
+On an already provisioned VM, run from the repository root with the port
+reported by `vagrant ssh-config k3s-master-1`:
+
+```bash
+ansible-playbook -i infra/ansible/inventory/vagrant.yaml \
+  infra/ansible/playbooks/ingress-ips.yaml --limit k3s-master-1 \
+  -e ansible_port=22022 -e '{"suricata_ingress_ips_enable":true}'
+```
+
+The playbook verifies queue readiness and a TLS handshake through the relay
+before changing Tailscale Serve. Verify normal Homepage access and use
+`ips-deny.${DOMAIN}` as TLS SNI against the same tailnet IP. Confirm the
+blocked event has SID 1000099 in `/var/log/suricata-ips/eve.json` or Loki.
+The initial ruleset contains this verification rule only. Use the same
+playbook with `false` to restore the direct route before stopping the
+relay and IPS. If automation fails, use the console to set
+`tailscale serve --bg --tcp=443 tcp://127.0.0.1:<Envoy NodePort>`.
+Live behavior is pending in [#99](https://github.com/ajdann/homelab/issues/99).
+
+## Isolated Cowrie honeypot
+
+This profile is disabled by default. It uses 1 vCPU and 1 GiB of RAM for
+the decoy, plus a disposable test guest. Record available RAM and disk and
+the activation decision in [#67](https://github.com/ajdann/homelab/issues/67)
+after the capacity check in [#68](https://github.com/ajdann/homelab/issues/68).
+Use a different internal network from K3s. See [ADR 0003](decisions/0003-isolate-cowrie.md).
+
+```text
+Disposable client .20 ── VirtualBox honeypot-lab ── .10:2222 Cowrie VM
+(192.168.225.0/24)                                  │
+                                           local JSON event log
+Host administration → VirtualBox console only in lab mode
+```
+
+- **Build.** On a fresh VM, set `enabled: true` and `build_image: true` in
+  [vm_resources.rb](../infra/vagrant/config/vm_resources.rb), then start only
+  the `honeypot` machine. Temporary NAT and loopback SSH are available for
+  this phase. The provisioner installs Cowrie and leaves it stopped. With no
+  client attached, confirm Cowrie is inactive and set a disposable console
+  password via the build SSH connection. Shut the VM down. Never reconnect
+  a used decoy to build NAT. Build a fresh guest when resetting it.
+- **Verify before starting Cowrie.** Set `build_image: false` and boot only
+  the decoy. Check in VirtualBox that adapter 1 is absent, the sole connected
+  adapter is `honeypot-lab`, and there are no shared folders or active forwarded
+  ports. Confirm in the console that there are no IPv4 or IPv6 default routes.
+  Run `sudo systemctl enable --now nftables.service` and inspect
+  `sudo nft list table inet homelab_honeypot`.
+  If the adapter or firewall checks fail, leave Cowrie stopped. Attach the
+  test client with IP `192.168.225.20` only to the same internal network.
+- **Exercise.** Create the root-owned marker
+  `/etc/homelab-honeypot/activated` and start `cowrie-honeypot.service` from
+  the console. Test a synthetic SSH connection to `192.168.225.10:2222` with
+  disposable credentials and confirm an event in
+  `/var/lib/cowrie/var/log/cowrie/cowrie.json`. Verify the decoy cannot
+  initiate connections to the test client or reach management, K3s, the LAN
+  or the Internet. This lab has no public port.
+- **Stop and reset.** From the console stop `cowrie-honeypot.service` and
+  power off the VM. Save only redacted evidence. Recreate from a clean box
+  before connecting the VM to NAT again. Do not reuse the test credentials.
+
+### Planned telemetry boundary
+
+Use a second internal segment with only the decoy and a dedicated receiver.
+Allow one TCP destination and port for logs, with the receiver accepting
+connections only from the decoy, no IP forwarding and no route to the LAN,
+K3s or tailnet. Rate-limit accepted events and enforce a bounded retention
+policy on the receiver. Allow only event type, timestamp and synthetic
+session ID. Drop usernames, passwords, commands, payloads and packet captures
+from exports. Transfer sanitized events to the dashboard from outside the
+decoy segment after testing the boundary. The first draft has local logs only.
 
 ## Reference
 

@@ -10,6 +10,7 @@
     - role: ../roles/host_firewall
       when: host_firewall_enable | default(true) | bool
     - ../roles/unattended_upgrades
+    - ../roles/host_audit
     - ../roles/k3s_server
     # Host Tailscale: MagicDNS on the node so kube-apiserver can resolve OIDC issuer (*.ts.net).
     - role: ../roles/tailscale_agent

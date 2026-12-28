@@ -1,3 +1,11 @@
+def configure_k3s_ansible_controller(ansible)
+  controller = "/opt/homelab-ansible/venv/bin"
+  ansible.install = false
+  ansible.compatibility_mode = "2.0"
+  ansible.playbook_command = "#{controller}/ansible-playbook"
+  ansible.galaxy_command = "#{controller}/ansible-galaxy install --role-file=%{role_file} --roles-path=%{roles_path} --force"
+end
+
 def configure_k3s_master(config)
   return unless VM_RESOURCES["k3s-master"][:enabled]
 
@@ -50,13 +58,18 @@ def configure_k3s_master(config)
       end
 
       # configure_netplan(master, ip)
-      master.vm.provision "shell", inline: <<-SHELL
+      master.vm.provision "ansible-dependencies", type: "shell", inline: <<-SHELL
+        set -eu
+        if ! command -v curl >/dev/null; then
+          apt-get update
+          apt-get install -y curl ca-certificates
+        fi
+        bash /vagrant/infra/ansible/install-controller.sh /opt/homelab-ansible
       SHELL
 
       master.vm.provision "ansible_local" do |ansible|
         ansible.playbook = "/vagrant/infra/ansible/playbooks/k8s-server.yaml"
-        ansible.install_mode = "pip"
-        ansible.pip_args = "-r /vagrant/infra/ansible/requirements.txt"
+        configure_k3s_ansible_controller(ansible)
         ansible.groups = {
           "k3s_masters" => ["k3s-master-#{i+1}"]
         }
@@ -72,9 +85,8 @@ def configure_k3s_master(config)
       master.vm.provision "ansible_local" do |ansible|
         ansible.playbook = "/vagrant/infra/ansible/playbooks/k8s-bootstrap.yaml"
         ansible.verbose = false
-        ansible.install_mode = "pip"
+        configure_k3s_ansible_controller(ansible)
         ansible.galaxy_role_file = "/vagrant/infra/ansible/requirements.yaml"
-        ansible.pip_args = "-r /vagrant/infra/ansible/requirements.txt"
         ansible.groups = {
           "k3s_masters" => ["k3s-master-#{i+1}"]
         }
@@ -85,25 +97,6 @@ def configure_k3s_master(config)
           kubeconfig_server: kube_server,
           kubeconfig_port: kube_port
         }
-      end
-
-      # Wazuh agent on the VM (toggle in vm_resources :wazuh_agent_provision)
-      if km.fetch(:wazuh_agent_provision, false)
-        master.vm.provision "ansible_local" do |ansible|
-          ansible.playbook = "/vagrant/infra/ansible/playbooks/wazuh-agent.yaml"
-          ansible.verbose = false
-          ansible.install_mode = "pip"
-          ansible.pip_args = "-r /vagrant/infra/ansible/requirements.txt"
-          ansible.groups = {
-            "k3s_masters" => ["k3s-master-#{i+1}"]
-          }
-          ansible.extra_vars = {
-            wazuh_manager_ip: VM_RESOURCES["k3s-master"][:ips][0],
-            wazuh_manager_port: 31514,
-            wazuh_manager_auth_port: 31515,
-            wazuh_agent_name: "k3s-master-#{i+1}"
-          }
-        end
       end
     end
   end

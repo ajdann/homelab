@@ -15,7 +15,7 @@ kubernetes/
 │   └── production/               # INACTIVE — future production cluster scaffold
 ├── infrastructure/   # Core infra + Security + Monitoring (17 components)
 │   ├── tailscale/, reloader/, headlamp/, ... (9 former core)
-│   ├── wazuh/, kyverno/, falco/, ... (7 former security)
+│   ├── kyverno/, falco/, ... (7 former security)
 │   ├── loki-stack/ (1 former monitoring)
 │   └── overlays/
 │       ├── dev/kustomization.yaml  # Unified gate — controls what's active
@@ -47,8 +47,6 @@ PostBuild: `DOMAIN` variable substituted from `flux-substitutions` ConfigMap (cr
 | Enable/disable component | `infrastructure/overlays/dev/kustomization.yaml` or `apps/overlays/dev/kustomization.yaml` | Comment/uncomment resource line |
 | Add Kyverno policy | `infrastructure/kyverno/base/policies/` | Add YAML, then reference in policies/kustomization.yaml |
 | Flux bootstrap config | `clusters/homelab/flux-system/` | FluxInstance, GitRepository, Kustomization |
-| Wazuh certificates | `infrastructure/wazuh/overlays/dev/secret-files/` | indexer-certs/ and dashboard-certs/ |
-| Wazuh secrets | `infrastructure/wazuh/overlays/dev/*.secret.yaml` | 5 base64-encoded Secrets |
 | App secrets | `apps/<name>/overlays/dev/*.secret.yaml` | Per-app secret files |
 
 ## COMPONENT PATTERN (Helm-based)
@@ -95,8 +93,6 @@ Paths below are relative to kubernetes/. Follow resources from clusters/homelab/
 
 - **SOPS + Age** — sensitive app secrets in `overlays/dev/*.secret.enc.yaml` (see `docs/SOPS.md`); plaintext `*.secret.plain.yaml` is gitignored
 - **Tailscale OAuth** — created by Ansible (not in this directory)
-- **Wazuh certs** — stored in `infrastructure/wazuh/overlays/dev/secret-files/` (18 cert files)
-- **Wazuh credentials** — 5 Secret files in `infrastructure/wazuh/overlays/dev/`
 - **Legacy plaintext** — some disabled apps still have `*.secret.yaml` in overlays; gitleaks scans dev overlays (only SOPS ciphertext files are allowlisted)
 
 ## ANTI-PATTERNS
@@ -113,4 +109,3 @@ Paths below are relative to kubernetes/. Follow resources from clusters/homelab/
 - **`clusters/production/`** is scaffolded but INACTIVE — future production cluster placeholder
 - **Kustomize `force: true`** is set on root Kustomization — forces apply even on immutable field changes
 - **`prune: true`** — Flux garbage-collects resources removed from Git
-- **Wazuh is the most complex component** — has sub-directories for indexer_stack, wazuh_managers, certs, plus secretGenerator for TLS

@@ -2,7 +2,7 @@
 
 Defense in depth: network access, policy, runtime detection, compliance scanning, and observability.
 
-## Active components (dev overlay)
+## Cluster controls and optional services
 
 Gate: `kubernetes/infrastructure/overlays/dev/kustomization.yaml` and `kubernetes/apps/overlays/dev/kustomization.yaml`.
 
@@ -16,7 +16,7 @@ Gate: `kubernetes/infrastructure/overlays/dev/kustomization.yaml` and `kubernete
 | **Falcosidekick**   | Falco events → Loki                                    |
 | **Kubescape**       | **Disabled** — overlapped Trivy (config/compliance); use its CLI on-demand for MITRE ATT&CK |
 | **Trivy Operator**  | Config-audit, RBAC & infra assessment + CIS/NSA/PSS compliance (image CVE scan off — see note) |
-| **Wazuh**           | SIEM / FIM — **commented out** in dev overlay (heavy)  |
+| **Wazuh**           | SIEM / FIM — [optional VM](decisions/0001-wazuh-vm.md), disabled by default  |
 | **Nessus**          | Optional external Vagrant VM, not in cluster manifests |
 
 
@@ -80,21 +80,54 @@ Design notes:
 Roadmap and open hardening items (audit→enforce runbook, detection layer, going-public checklist):
 [research/security-hardening.md](research/security-hardening.md).
 
-## Hardware sizing (single node, full stack)
+## Ubuntu host audit
 
+Run `sudo lynis audit system` on the Ubuntu guest after provisioning. Keep the raw report on the host.
+auditd records changes to SSH, sudo and local account files. Use `sudo ausearch -k homelab_ssh_config -i`
+to inspect SSH configuration events. Track findings and retest in [#62](https://github.com/ajdann/homelab/issues/62).
 
-| Profile     | vCPU | RAM   | Disk   | ~Cost/mo |
-| ----------- | ---- | ----- | ------ | -------- |
-| Minimum     | 8    | 24 GB | 120 GB | €15–20   |
-| Recommended | 12   | 48 GB | 200 GB | €26      |
-| + Wazuh     | 16   | 64 GB | 250 GB | €46      |
+### Optional SSH hardening
 
+Use [ssh-hardening.yaml](../infra/ansible/playbooks/ssh-hardening.yaml) on one Ubuntu
+K3s host at a time. Before applying, open a fresh key-based SSH session as the
+non-root Ansible user, confirm sudo works, and confirm console access. Check
+existing OpenSSH `Match` rules for root and every administrative access path.
+Connection-specific settings can change the result from the global defaults.
 
-Stagger Kubescape and Trivy scan windows on smaller nodes. Overlay comments: `kubernetes/infrastructure/overlays/dev/kustomization.yaml`.
+For the local VM, verify the port with `vagrant ssh-config k3s-master-1` from
+`infra/`. Run from the repo root and replace `22022` if the reported port differs.
 
-## Storage69
+```bash
+ansible-playbook -i infra/ansible/inventory/vagrant.yaml \
+  infra/ansible/playbooks/ssh-hardening.yaml --limit k3s-master-1 \
+  -e ansible_port=22022 -e ssh_hardening_state=present
+```
 
-K3s **local-path** provisioner. Grafana/Loki PVCs — sizes in `kubernetes/infrastructure/loki-stack/base/helm-release.yaml`. Plan **120 GB+** with Wazuh or long log retention.
+The managed global settings require public-key authentication and disable direct
+root login, password authentication and keyboard-interactive authentication. Normal Vagrant
+provisioning does not invoke it. Ansible checks the complete candidate with
+`sshd -t -f`, then validates the installed configuration with `sshd -t` before
+reloading SSH. Check mode previews the edit. Live validation runs when applying.
+
+Keep the original session open. From a new session check key-based login and
+sudo. Use `sudo sshd -T -C user=USER,host=CLIENT,addr=CLIENT_IP` on the host to
+check the effective settings for root and the administrator from their actual
+client locations. Roll back by repeating the
+command with `ssh_hardening_state=absent`. If SSH is inaccessible, use the console
+to remove the marked block, then run `sudo sshd -t` before
+`sudo systemctl reload ssh.service`. Runtime verification is tracked in
+[#100](https://github.com/ajdann/homelab/issues/100).
+
+## Legacy Wazuh credentials
+
+Treat the retired Kubernetes deployment's keys and passwords as exposed. Before reusing any related installation or publishing the repository, confirm whether the old CA, service credentials or agent enrollment material are still trusted. Rotate or revoke any active material and generate fresh credentials outside Git for the new profile. Track private verification under [#92](https://github.com/ajdann/homelab/issues/92) and the publication gate under [#71](https://github.com/ajdann/homelab/issues/71).
+
+## Local capacity and storage
+
+Check [VM allocations](../infra/vagrant/config/vm_resources.rb) before enabling
+another guest. The [Wazuh VM](../infra/vagrant/wazuh/README.md) has its own disk.
+Grafana and Loki use [K3s persistent volumes](../kubernetes/infrastructure/loki-stack/base/storage.yaml).
+Volume requests alone do not establish how many days of logs will fit.
 
 ## High availability (optional)
 

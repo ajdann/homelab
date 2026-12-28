@@ -1,6 +1,0 @@
----
-- name: Generate Wazuh certificates and create Kubernetes secrets
-  hosts: localhost
-  gather_facts: false
-  roles:
-    - wazuh_certs

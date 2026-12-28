@@ -5,8 +5,10 @@ metadata:
   name: homepage-egress
   namespace: homepage
 spec:
-  description: Default-deny egress; allow DNS, kube-apiserver (k8s widgets), intra-ns, and external 443 (service pings over tailnet).
+  description: Default-deny egress for the namespace, with DNS to CoreDNS.
   endpointSelector: {}
+  enableDefaultDeny:
+    egress: true
   egress:
     - toEndpoints:
         - matchLabels:
@@ -18,13 +20,17 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: homepage-api-egress
+  namespace: homepage
+spec:
+  description: Allow the Homepage Kubernetes widget to reach the API server.
+  endpointSelector:
+    matchLabels:
+      k8s:app.kubernetes.io/name: homepage
+  egress:
     - toEntities:
         - kube-apiserver
-    - toEndpoints:
-        - {}
-    - toEntities:
-        - world
-      toPorts:
-        - ports:
-            - port: "443"
-              protocol: TCP

@@ -1,0 +1,56 @@
+---
+- name: Install Linux audit tools on Ubuntu
+  when: ansible_facts.distribution == 'Ubuntu'
+  block:
+    - name: Ensure persistent systemd journal directory exists
+      ansible.builtin.file:
+        path: /var/log/journal
+        state: directory
+        owner: root
+        group: systemd-journal
+        mode: '2755'
+
+    - name: Flush the runtime journal to persistent storage
+      ansible.builtin.command: journalctl --flush
+      changed_when: false
+
+    - name: Install Lynis and auditd
+      ansible.builtin.apt:
+        name:
+          - auditd
+          - lynis
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Enable the Linux audit daemon
+      ansible.builtin.systemd_service:
+        name: auditd
+        enabled: true
+        state: started
+
+    - name: Record changes to SSH and local access configuration
+      ansible.builtin.copy:
+        src: 40-homelab-access.rules
+        dest: /etc/audit/rules.d/40-homelab-access.rules
+        owner: root
+        group: root
+        mode: '0600'
+      register: host_audit_rules
+
+    - name: Read the active Linux audit rules
+      ansible.builtin.command: /sbin/auditctl -l
+      register: host_audit_active_rules
+      changed_when: false
+      when: not ansible_check_mode
+
+    - name: Load Linux audit rules before provisioning continues
+      ansible.builtin.command: /sbin/augenrules --load
+      when:
+        - not ansible_check_mode
+        - >-
+          host_audit_rules.changed
+          or 'homelab_ssh_config' not in host_audit_active_rules.stdout
+          or 'homelab_sudo_config' not in host_audit_active_rules.stdout
+          or 'homelab_local_identity' not in host_audit_active_rules.stdout
+      changed_when: true

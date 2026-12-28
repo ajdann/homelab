@@ -45,17 +45,23 @@ if [[ -f "${MCP_ENV}" ]]; then
   grep -qE '^[[:space:]]*GRAFANA_URL[[:space:]]*=https?://' "${MCP_ENV}" && ok "GRAFANA_URL set" || warn "GRAFANA_URL missing"
 fi
 
-# Live-validate the Grafana token: a present-but-revoked/expired token still returns 401
-# to the grafana MCP. Reuse the same pod-exec path as scripts/grafana-mcp-token.sh so this
-# works without needing the Tailscale URL reachable from the host.
-if [[ -n "${GRAFANA_TOKEN}" ]] && command -v kubectl >/dev/null && [[ -f "${KC}" ]]; then
-  HTTP_CODE="$(kubectl --kubeconfig "${KC}" exec -n monitoring deploy/loki-stack-grafana -c grafana -- \
-    sh -c "curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer ${GRAFANA_TOKEN}' http://127.0.0.1:3000/api/org" 2>/dev/null)"
-  case "${HTTP_CODE}" in
-    200)     ok "Grafana token accepted (HTTP 200 /api/org)" ;;
-    401|403) fail "Grafana token rejected (HTTP ${HTTP_CODE}) — make grafana-mcp-token, then reload Cursor" ;;
-    *)       warn "Could not validate Grafana token live (HTTP '${HTTP_CODE}') — Grafana pod may be down or unreachable" ;;
-  esac
+# Validate against the endpoint the MCP client uses.
+GRAFANA_URL=""
+if [[ -f "$MCP_ENV" ]]; then
+  GRAFANA_URL="$(sed -nE 's|^[[:space:]]*GRAFANA_URL[[:space:]]*=[[:space:]]*(https?://[^[:space:]]+).*|\1|p' "$MCP_ENV" | head -1)"
+fi
+if [[ -n "$GRAFANA_TOKEN" && -n "$GRAFANA_URL" ]] && command -v curl >/dev/null; then
+  if [[ "$GRAFANA_URL" == https://* || "$GRAFANA_URL" =~ ^http://(127\.0\.0\.1|localhost)(:[0-9]+)?$ ]]; then
+    HTTP_CODE="$(printf 'header = "Authorization: Bearer %s"\n' "$GRAFANA_TOKEN" |
+      curl -q --config - --silent --output /dev/null --write-out '%{http_code}' --max-time 10 "${GRAFANA_URL%/}/api/org")"
+    case "$HTTP_CODE" in
+      200) ok "Grafana token accepted (HTTP 200 /api/org)" ;;
+      401|403) fail "Grafana token rejected (HTTP $HTTP_CODE) — make grafana-mcp-token, then reload Cursor" ;;
+      *) warn "Could not validate token at GRAFANA_URL (HTTP '$HTTP_CODE')" ;;
+    esac
+  else
+    warn "Use HTTPS or a loopback Grafana URL for token validation"
+  fi
 fi
 
 [[ -n "${GITHUB_PERSONAL_ACCESS_TOKEN:-}" ]] && ok "GITHUB_PERSONAL_ACCESS_TOKEN" || warn "GITHUB_PERSONAL_ACCESS_TOKEN not set (optional)"

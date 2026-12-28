@@ -6,7 +6,7 @@
 
 ## OVERVIEW
 
-Kubernetes homelab: K3s cluster with Flux GitOps, Tailscale VPN, and defense-in-depth security stack (Wazuh SIEM, Falco, Kyverno, Kubescape, Nessus). Supports two workflows: remote node (Ansible over SSH) and local Vagrant.
+Kubernetes homelab: K3s cluster with Flux GitOps, Tailscale VPN, and defense-in-depth security stack (Falco, Kyverno, Kubescape, Nessus). Supports two workflows: remote node (Ansible over SSH) and local Vagrant.
 
 ## STRUCTURE
 
@@ -27,7 +27,7 @@ homelab/
 │   │   └── production/   # INACTIVE — future production cluster scaffold
 │   ├── infrastructure/   # Core infra + Security + Monitoring (17 components)
 │   │   ├── tailscale/, reloader/, dashboard/, ... (9 former core)
-│   │   ├── wazuh/, kyverno/, falco/, ... (7 former security)
+│   │   ├── kyverno/, falco/, ... (7 former security)
 │   │   ├── loki-stack/ (1 former monitoring)
 │   │   └── overlays/
 │   │       ├── dev/kustomization.yaml  # Unified gate — controls what's active
@@ -114,8 +114,6 @@ make vagrant-tailscale
 # Vagrant VMs up (no provision)
 make up
 
-# Wazuh cert generation
-bash kubernetes/infrastructure/wazuh/base/certs/indexer_cluster/generate_certs.sh
 
 # Terraform (Proxmox only)
 cd infra/terraform && terraform apply
@@ -124,9 +122,13 @@ cd infra/terraform && terraform apply
 
 ```
 
+## DOCUMENTATION
+
+Apply [documentation review](docs/delivery-security.md#documentation-review) during planning and before handoff. Include affected docs in the change. Keep repository prose in English and distinguish configuration from observed runtime behavior.
+
 ## GIT / FLUX WORKFLOW
 
-For code delivery use $agent-pr (see docs/agent-pr.md). Create agent/<slug> from origin/dev before editing. Preserve unrelated work. Publish through the submit helper only for authorized PR tasks. Delegate independent read-only $security-review for the exact PR revision and recheck after changes. Leave merge to the owner.
+For code delivery use $agent-pr (see docs/agent-pr.md). Create a branch such as ci/pr-check-reports or fix/k3s-config from origin/dev before editing. Preserve unrelated work. Publish through the submit helper only for authorized PR tasks. Delegate independent read-only $security-review for the exact PR revision and recheck after changes. Leave merge to the owner.
 
 Flux always tracks dev. Merging a feature PR into dev triggers reconciliation. Never push directly to dev or repoint Flux. Promote reviewed snapshots through dev to main separately.
 
@@ -141,4 +143,3 @@ Flux always tracks dev. Merging a feature PR into dev triggers reconciliation. N
 - **`clusters/production/`** is scaffolded but INACTIVE — future production cluster placeholder
 - **`kubeconfig` make target** referenced in README but missing from Makefile
 - **Ansible collections required**: `community.general`, `community.proxmox`, `kubernetes.core` (see `requirements.yaml`)
-- **Wazuh NodePorts hardcoded**: 31514 (events), 31515 (registration) in Vagrant provisioner

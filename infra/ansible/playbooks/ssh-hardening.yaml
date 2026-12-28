@@ -1,0 +1,80 @@
+---
+- name: Manage optional Ubuntu SSH hardening
+  hosts: k3s_masters
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Manage SSH configuration when explicitly requested
+      when: ssh_hardening_state is defined
+      block:
+        - name: Check the requested SSH hardening state
+          ansible.builtin.assert:
+            that: ssh_hardening_state in ['present', 'absent']
+            fail_msg: Set ssh_hardening_state to present to apply or absent to roll back.
+
+        - name: Identify the host distribution
+          ansible.builtin.setup:
+            filter: ansible_distribution
+
+        - name: Check the target and administrative account
+          ansible.builtin.assert:
+            that:
+              - ansible_facts.distribution == 'Ubuntu'
+              - ssh_hardening_state == 'absent' or (ansible_user | default('') not in ['', 'root'])
+            fail_msg: Use an Ubuntu host and, when applying, an explicit non-root Ansible user with sudo.
+
+        - name: Apply and validate the SSH configuration
+          block:
+            - name: Manage the SSH hardening block at the start of the global configuration
+              ansible.builtin.blockinfile:
+                path: /etc/ssh/sshd_config
+                insertbefore: BOF
+                marker: '# {mark} HOMELAB SSH HARDENING'
+                state: "{{ ssh_hardening_state }}"
+                backup: true
+                validate: /usr/sbin/sshd -t -f %s
+                block: |
+                  PermitRootLogin no
+                  PubkeyAuthentication yes
+                  AuthenticationMethods publickey
+                  PasswordAuthentication no
+                  KbdInteractiveAuthentication no
+              register: ssh_hardening_config
+
+            - name: Check the installed configuration before reloading SSH
+              ansible.builtin.command: /usr/sbin/sshd -t
+              changed_when: false
+              when: ssh_hardening_config.changed and not ansible_check_mode
+
+            - name: Reload the Ubuntu SSH service
+              ansible.builtin.systemd_service:
+                name: ssh.service
+                state: reloaded
+              when: ssh_hardening_config.changed and not ansible_check_mode
+
+          rescue:
+            - name: Restore the previous SSH configuration
+              ansible.builtin.copy:
+                remote_src: true
+                src: "{{ ssh_hardening_config.backup_file }}"
+                dest: /etc/ssh/sshd_config
+                mode: preserve
+                validate: /usr/sbin/sshd -t -f %s
+              when:
+                - ssh_hardening_config is changed
+                - ssh_hardening_config.backup_file is defined
+
+            - name: Reload the previous configuration after a failed reload
+              ansible.builtin.systemd_service:
+                name: ssh.service
+                state: reloaded
+              when:
+                - ssh_hardening_config is changed
+                - ssh_hardening_config.backup_file is defined
+                - ansible_failed_task.name == 'Reload the Ubuntu SSH service'
+
+            - name: Report the failed SSH change
+              ansible.builtin.fail:
+                msg: SSH hardening failed at '{{ ansible_failed_task.name }}'. Check the preceding task and keep console access available.

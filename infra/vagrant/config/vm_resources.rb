@@ -20,6 +20,23 @@ VM_RESOURCES = {
     enabled: false,
     ips: ["192.168.222.5", "192.168.222.6"]  # Array for multiple HAProxy instances
   },
+  "wazuh" => {
+    enabled: false,
+    cpus: 4,
+    memory: 8192,
+    ip: "192.168.222.30",
+    ssh_host_port: 22_023,
+    dashboard_host_port: 8443
+  },
+  "honeypot" => {
+    enabled: false,
+    build_image: false,
+    cpus: 1,
+    memory: 1024,
+    ip: "192.168.225.10",
+    tester_ip: "192.168.225.20",
+    ssh_host_port: 22_025
+  },
   "k3s-master"  => {
     cpus: 6,
     memory: 8000,
@@ -35,8 +52,6 @@ VM_RESOURCES = {
     api_host_port: 16443,
     # Optional kubeconfig server hostname when not using port forward (e.g. MagicDNS). If unset, first master intnet IP is used.
     # kubeconfig_api_host: "k3s-master-1.your-tailnet.ts.net",
-    # Run wazuh-agent.yaml Vagrant provisioner after k8s-bootstrap (playbooks/wazuh-agent.yaml).
-    wazuh_agent_provision: false,
   },
   "k3s-worker"  => { 
     cpus: 1, 

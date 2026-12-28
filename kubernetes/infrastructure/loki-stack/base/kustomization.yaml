@@ -4,9 +4,14 @@ namespace: monitoring
 resources:
   - namespace.yaml
   - helm-repository.yaml
-  - helm-release.yaml
+  - community-helm-repository.yaml
+  - storage.yaml
+  - grafana-release.yaml
+  - loki-release.yaml
+  - alloy-host.yaml
 # Network policies (co-located with the component; namespace = monitoring).
   - monitoring-ingress.yaml
+  - loki-ingress.yaml
   - monitoring-egress.yaml
 # RETIRED: Grafana is served via Envoy Gateway (grafana.${DOMAIN}) behind the node. Tailscale operator
 # ingress disabled (Tailscale is now only the kube-API proxy). Reversible: uncomment.

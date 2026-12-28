@@ -17,7 +17,6 @@ resources:
 # Homelab low-resource: comment out lines below to save ~1–2 GB RAM + heavy disk I/O.
 #   kubescape — biggest cost; keep disabled entirely if you only need Falco + Kyverno.
 #   trivy-operator — CIS compliance + optional image scans (replaces kube-bench).
-# - ../../wazuh/overlays/dev
 # DISABLED: Kubescape's remaining capability (config/posture scan) fully overlaps Trivy Operator
 # (config-audit + RBAC + infra + CIS/NSA/PSS compliance), and its Grafana exporter is unreliable.
 # Runtime detection is Falco's job. Kept as an on-demand CLI tool instead. Re-enable to restore the

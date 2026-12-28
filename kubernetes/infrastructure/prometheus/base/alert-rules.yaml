@@ -75,6 +75,30 @@ spec:
               One or more CrowdSec scenarios overflowed in the last 10m (an IP crossed a detection threshold
               and was actioned). Review CrowdSec decisions for who/where/why.
 
+    - name: homelab-security-telemetry
+      rules:
+        - alert: SecurityPostureCollectorStale
+          expr: >-
+            (time() - max(kube_cronjob_status_last_successful_time{namespace="security-posture",cronjob="posture-collector"} > 0) > 35 * 60)
+            unless on() (max(kube_cronjob_spec_suspend{namespace="security-posture",cronjob="posture-collector"}) == 1)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: Security posture collector is overdue
+            description: Check the latest Job, its logs and the Security Cockpit. Verify the latest snapshot reached Loki.
+        - alert: SecurityPostureCollectorUnknown
+          expr: >-
+            absent(kube_cronjob_status_last_successful_time{namespace="security-posture",cronjob="posture-collector"} > 0)
+            unless on() (max(kube_cronjob_spec_suspend{namespace="security-posture",cronjob="posture-collector"}) == 1)
+          for: 35m
+          labels:
+            severity: warning
+          annotations:
+            summary: No usable success timestamp for the security posture collector
+            description: Check that the CronJob exists and that Prometheus is scraping kube-state-metrics.
+
+
     - name: homelab-edge-availability
       rules:
         # A monitored endpoint (internal Service or public gateway host) is failing its synthetic probe.

@@ -42,7 +42,7 @@ Two distinct paths — see [docs/networking.md](docs/networking.md):
 | Host IDS/IPS | CrowdSec engine + nftables bouncer | enforced |
 | Host firewall | Cilium Host Firewall (`hostFirewall` + host CCNP) | **enforcing ingress** |
 | Pod admission | Pod Security Admission (per-namespace tiering) | restricted/baseline enforced; see tracker |
-| Pod admission | Kyverno security policies (+ PolicyExceptions) | Audit (Enforce after remediation) |
+| Pod admission | Kyverno security policies (+ PolicyExceptions) | Enforce for baseline, privileged and security context checks, subject to exclusions and PolicyExceptions |
 | Network (ingress) | Cilium `CiliumNetworkPolicy` default-deny per ns | enforced (app/security ns) |
 | Network (egress) | Cilium default-deny egress per ns | enforced (app/security ns); extending |
 | Secrets | SOPS + Age | enforced |

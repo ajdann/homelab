@@ -1,0 +1,15 @@
+[Unit]
+Description=Back up K3s embedded etcd to the encrypted Restic repository
+Wants=network-online.target
+After=network-online.target k3s.service
+
+[Service]
+Type=oneshot
+UMask=0077
+StateDirectory=homelab-k3s-backup
+StateDirectoryMode=0700
+ExecStart=/usr/local/sbin/k3s-offnode-backup
+ExecStopPost=/usr/bin/rm -rf -- /var/lib/homelab-k3s-backup/staging
+TimeoutStartSec=30min
+PrivateTmp=yes
+NoNewPrivileges=yes

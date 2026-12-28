@@ -1,7 +1,19 @@
 # Documentation
 
-Topic-per-file docs describing what is deployed and what it provides. Start with **setup**, then read the
-platform topics as needed.
+Start with the [local architecture](../README.md#local-architecture) for an
+overview. Use [setup](setup.md) to build the lab and [networking](networking.md)
+to trace traffic. Configuration describes intended behavior.
+Runtime checks belong to the revision and environment where they ran.
+
+## Architecture decisions
+
+- [0001 - Run Wazuh on a separate VM](decisions/0001-wazuh-vm.md) (accepted)
+- [0002 - Inspect the K3s ingress relay inline](decisions/0002-inspect-k3s-ingress.md) (proposed)
+- [0003 - Keep the Cowrie decoy in a disposable VM](decisions/0003-isolate-cowrie.md) (proposed)
+
+## Contributing
+
+[Delivery security and documentation practices](delivery-security.md)
 
 ## Getting started
 
@@ -20,6 +32,11 @@ platform topics as needed.
 | [security.md](security.md) | Security stack, edge exposure/firewall, sizing, storage, HA |
 
 ## Operations
+
+- [SRE - missing or stale telemetry](runbooks/telemetry.md)
+- [Security - incident response, emergency access and recovery](runbooks/incident-response.md)
+
+### Operator references
 
 | Doc | Contents |
 |-----|----------|

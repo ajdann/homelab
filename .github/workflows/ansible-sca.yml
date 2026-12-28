@@ -1,0 +1,39 @@
+name: Ansible SCA
+on:
+  workflow_call:
+    outputs:
+      summary:
+        description: Short report for the PR comment
+        value: ${{ jobs.ansible-sca.outputs.summary }}
+
+permissions:
+  contents: read
+
+jobs:
+  ansible-sca:
+    runs-on: ubuntu-22.04
+    outputs:
+      summary: ${{ steps.scan.outputs.summary }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install and verify the locked controller on Ubuntu 22.04
+        run: |
+          bash infra/ansible/install-controller.sh "$RUNNER_TEMP/ansible-controller"
+          echo "$RUNNER_TEMP/ansible-controller/venv/bin" >> "$GITHUB_PATH"
+      - name: Check Ansible and the K3s playbooks
+        run: |
+          ansible-playbook --version
+          python -c 'import kubernetes, proxmoxer, requests'
+          printf '[k3s_masters]\nlocalhost ansible_connection=local ansible_python_interpreter=/usr/bin/python3\n' > "$RUNNER_TEMP/ansible-inventory"
+          ansible k3s_masters -i "$RUNNER_TEMP/ansible-inventory" -m ansible.builtin.ping
+          for playbook in k8s-server k8s-bootstrap wazuh-agent wazuh5-agent ssh-hardening ingress-ips k3s-backup; do
+            ansible-playbook --syntax-check -i "$RUNNER_TEMP/ansible-inventory" "infra/ansible/playbooks/$playbook.yaml"
+          done
+      - name: Audit pinned dependency versions
+        id: scan
+        run: |
+          python -m venv "$RUNNER_TEMP/audit-env"
+          "$RUNNER_TEMP/audit-env/bin/python" -m pip install 'pip-audit==2.10.1'
+          bash scripts/ci/capture-check-report.sh bash scripts/ci/audit-ansible-deps.sh "$RUNNER_TEMP/audit-env/bin/pip-audit"

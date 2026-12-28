@@ -1,0 +1,4 @@
+ansible>=15.1,<16
+proxmoxer
+requests
+kubernetes

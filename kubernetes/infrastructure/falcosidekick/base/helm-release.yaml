@@ -52,7 +52,7 @@ spec:
       # Debug mode
       debug: false
       loki:
-        hostport: 'http://loki-stack.monitoring.svc.cluster.local:3100'
+        hostport: 'http://loki.monitoring.svc.cluster.local:3100'
         # A quiet homelab's default Falco rules fire mostly at "notice" (e.g. "Contact K8s API
         # Server From Container"). "warning" dropped them all, so nothing reached Loki and the
         # Falco dashboard was empty. "notice" lets routine detections through (notice and above).

@@ -1,0 +1,243 @@
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: alloy-host
+  namespace: monitoring
+spec:
+  interval: 5m
+  dependsOn:
+    - name: loki
+  chart:
+    spec:
+      chart: alloy
+      version: '1.17.0'
+      sourceRef:
+        kind: HelmRepository
+        name: grafana
+        namespace: monitoring
+  values:
+    crds:
+      create: false
+    rbac:
+      create: false
+    serviceAccount:
+      automountServiceAccountToken: false
+    service:
+      enabled: false
+    configReloader:
+      enabled: false
+    image:
+      digest: sha256:b209f37fad4426ba7ce4bc9911a5b4db3d369502543558845c7d3699fd48fb74
+    global:
+      podSecurityContext:
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+    alloy:
+      enableReporting: false
+      listenAddr: 127.0.0.1
+      # The chart's HTTP readiness probe uses the Pod IP, so skip it for the loopback-only endpoint.
+      enableHttpServerPort: false
+      storagePath: /var/lib/alloy
+      securityContext:
+        privileged: false
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      resources:
+        requests:
+          cpu: 25m
+          memory: 64Mi
+        limits:
+          cpu: 200m
+          memory: 128Mi
+      mounts:
+        extra:
+          - name: host-logs
+            mountPath: /var/log/host
+            readOnly: true
+          - name: hubble-flows
+            mountPath: /var/log/hubble
+            readOnly: true
+          - name: positions
+            mountPath: /var/lib/alloy
+      configMap:
+        content: |
+          loki.source.file "host_security" {
+            targets = [
+              { job = "kubernetes-audit", __path__ = "/var/log/host/kubernetes/audit.log" },
+              { job = "crowdsec", __path__ = "/var/log/host/crowdsec.log" },
+              { job = "crowdsec-firewall-bouncer", __path__ = "/var/log/host/crowdsec-firewall-bouncer.log" },
+              { job = "suricata", __path__ = "/var/log/host/suricata/eve.json" },
+              { job = "suricata-ips", __path__ = "/var/log/host/suricata-ips/eve.json" },
+              { job = "linux-audit", __path__ = "/var/log/host/audit/audit.log" },
+            ]
+            forward_to    = [loki.process.host_security.receiver]
+            tail_from_end = true
+
+            file_match {
+              enabled = true
+            }
+          }
+
+          loki.process "host_security" {
+            forward_to = [loki.write.homelab.receiver]
+
+            // Ship keyed access-change records. Keep command arguments and full audit events on the host.
+            stage.match {
+              selector = `{job="linux-audit"} !~ " key=[\\x22]?homelab_(ssh_config|sudo_config|local_identity)[\\x22]?([ \\x1d]|$)"`
+              action   = "drop"
+            }
+          }
+
+          discovery.relabel "host_auth" {
+            targets = []
+
+            rule {
+              source_labels = ["__journal__exe", "__journal__systemd_unit"]
+              regex         = "(/usr/sbin/sshd|/usr/lib/openssh/sshd-session|/usr/bin/sudo);.*|/usr/sbin/tailscaled;tailscaled[.]service"
+              action        = "keep"
+            }
+
+            rule {
+              source_labels = ["__journal__exe"]
+              regex         = ".*/(sshd|sshd-session)"
+              target_label  = "auth_source"
+              replacement   = "openssh"
+            }
+
+            rule {
+              source_labels = ["__journal__exe"]
+              regex         = ".*/sudo"
+              target_label  = "auth_source"
+              replacement   = "sudo"
+            }
+
+            rule {
+              source_labels = ["__journal__exe"]
+              regex         = ".*/tailscaled"
+              target_label  = "auth_source"
+              replacement   = "tailscale-ssh"
+            }
+          }
+
+          loki.source.journal "host_auth" {
+            path          = "/var/log/host/journal"
+            max_age       = "15m"
+            labels        = { job = "linux-auth" }
+            relabel_rules = discovery.relabel.host_auth.rules
+            forward_to    = [loki.process.host_auth.receiver]
+          }
+
+          loki.process "host_auth" {
+            forward_to = [loki.write.homelab.receiver]
+
+            stage.match {
+              selector = `{auth_source="openssh"}`
+
+              stage.regex {
+                expression = "^(?P<event>Accepted|Failed|Invalid user) "
+              }
+            }
+
+            stage.match {
+              selector = `{auth_source="sudo"}`
+
+              stage.regex {
+                expression = "^(?:(?P<sudo_failure>pam_unix\\(sudo:auth\\): authentication failure)( |;|$)|[ ]*[^ :]+[ ]*: .* ; (?P<sudo_command>COMMAND)=)"
+              }
+
+              stage.template {
+                source   = "event"
+                template = "{{ if .sudo_failure }}authentication failed{{ else if .sudo_command }}sudo command attempt{{ end }}"
+              }
+            }
+
+            stage.match {
+              selector = `{auth_source="tailscale-ssh"}`
+
+              stage.regex {
+                expression = "^ssh-session\\([^)]*\\): (?P<event>access granted) to "
+              }
+            }
+
+            // Replace the journal message before forwarding. Unknown messages never reach Loki.
+            stage.template {
+              source   = "auth_message"
+              template = "{{ if .event }}{{ ToLower .event }}{{ else }}unclassified{{ end }}"
+            }
+
+            stage.output {
+              source = "auth_message"
+            }
+
+            stage.drop {
+              expression = "^unclassified$"
+            }
+          }
+
+          loki.source.file "hubble_drops" {
+            targets = [{ job = "hubble-drops", __path__ = "/var/log/hubble/events.log" }]
+            forward_to = [loki.write.homelab.receiver]
+            tail_from_end = true
+
+            file_match {
+              enabled = true
+            }
+          }
+
+          loki.source.file "pod_logs" {
+            targets       = [{ __path__ = "/var/log/host/pods/*/*/*.log", job = "kubernetes-pods", node_name = sys.env("HOSTNAME") }]
+            forward_to    = [loki.process.pod_logs.receiver]
+            tail_from_end = false
+
+            file_match {
+              enabled = true
+            }
+          }
+
+          loki.process "pod_logs" {
+            forward_to = [loki.write.homelab.receiver]
+
+            stage.cri {}
+
+            stage.regex {
+              source     = "filename"
+              expression = "^/var/log/host/pods/(?P<namespace>[^/_]+)_(?P<pod>[^/_]+)_[^/]+/(?P<container>[^/]+)/[0-9]+[.]log$"
+            }
+
+            stage.labels {
+              values = {
+                namespace = "",
+                pod       = "",
+                container = "",
+              }
+            }
+          }
+
+          loki.write "homelab" {
+            endpoint {
+              url = "http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push"
+            }
+          }
+    controller:
+      type: daemonset
+      nodeSelector:
+        kubernetes.io/os: linux
+      volumes:
+        extra:
+          - name: host-logs
+            hostPath:
+              path: /var/log
+              type: Directory
+          - name: hubble-flows
+            hostPath:
+              path: /var/run/cilium/hubble
+              type: DirectoryOrCreate
+          - name: positions
+            hostPath:
+              path: /var/lib/homelab/alloy-host
+              type: DirectoryOrCreate

@@ -1,0 +1,42 @@
+name: Python SAST
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  bandit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install Bandit
+        run: |
+          python3 -m venv "$RUNNER_TEMP/sast"
+          "$RUNNER_TEMP/sast/bin/pip" install 'bandit==1.9.4'
+      - name: Scan tracked Python files
+        shell: bash
+        run: |
+          git ls-files -z -- '*.py' > "$RUNNER_TEMP/python-files"
+          if [[ ! -s "$RUNNER_TEMP/python-files" ]]; then
+            echo 'No tracked Python files to scan.'
+            exit 0
+          fi
+          mapfile -d '' -t sources < "$RUNNER_TEMP/python-files"
+          "$RUNNER_TEMP/sast/bin/bandit" -lll -iii -f json -o "$RUNNER_TEMP/bandit.json" -- "${sources[@]}" || scan_status=$?
+          python3 - "$RUNNER_TEMP/bandit.json" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          report = json.loads(Path(sys.argv[1]).read_text())
+          for finding in report["results"]:
+              print(f"{finding['filename']}:{finding['line_number']} {finding['test_id']} {finding['issue_text']}")
+          for error in report["errors"]:
+              print(f"Scan error: {error}")
+          sys.exit(bool(report["errors"]))
+          PY
+          exit "${scan_status:-0}"

@@ -13,6 +13,8 @@ Vagrant.configure("2") do |config|
   configure_pfsense(config)
   configure_nessus(config)
   configure_haproxy(config)
+  configure_wazuh(config)
+  configure_honeypot(config)
   configure_k3s_master(config)
   configure_k3s_workers(config)
 end

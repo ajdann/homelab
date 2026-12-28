@@ -1,323 +1,91 @@
-# Loki Stack - Logs and Metrics with Grafana
+# Logs and dashboards
 
-## Overview
+Flux manages three Helm releases in monitoring.
 
-This deployment provides a complete logging and visualization stack using:
+| Release | Purpose |
+| --- | --- |
+| [Alloy](alloy-host.yaml) | Tails K3s Pod log files and the host security sources listed below. Uses a read-only log mount and keeps offsets on each node. |
+| [Loki](loki-release.yaml) | Runs one replica on local storage with 72-hour retention. The internal endpoint is `http://loki.monitoring.svc.cluster.local:3100`. |
+| [Grafana](grafana-release.yaml) | Serves dashboards and Explore. Prometheus is the default datasource and Dex provides browser login. |
 
-- **Loki**: Log aggregation system inspired by Prometheus
-- **Grafana**: Visualization and analytics platform (pinned to latest version)
-- **Promtail**: Agent for collecting and forwarding logs to Loki
+Open `https://grafana.${DOMAIN}` over the tailnet and choose Loki in Explore.
+Use `{namespace="monitoring"}` for Pod logs and `{job="kubernetes-audit"}` for the K3s API audit log.
+Alloy derives namespace, pod and container labels from Pod log paths. It has no Kubernetes API token.
 
-## Architecture
-
-```
-Container Logs → Promtail → Loki → Grafana (Visualization)
-                                  ↓
-                             Persistent Storage
-```
-
-## Deployment
-
-This Helm chart deploys the Loki Stack using FluxCD GitOps approach.
-
-### Prerequisites
-
-- Kubernetes cluster (K3s recommended)
-- FluxCD installed and configured
-- Tailscale operator configured for ingress
-- Persistent storage available (for Loki and Grafana data)
-
-### Files
-
-- `namespace.yaml` - Creates the monitoring namespace
-- `helm-repository.yaml` - References the Grafana Helm repository
-- `helm-release.yaml` - Configures the Loki Stack deployment
-- `kustomization.yaml` - Kustomize configuration to tie everything together
-
-### Installation
-
-The stack is automatically deployed via FluxCD when included in the overlay kustomization.
-
-To enable it for the homelab cluster:
-
-```yaml
-# In kubernetes/infrastructure/overlays/dev/kustomization.yaml
-resources:
-  - ../../loki-stack/overlays/dev
-```
-
-## Configuration
-
-### Grafana
-
-**Version**: 11.3.0 (pinned to latest stable)
-
-**Default Credentials**:
-
-- Username: `admin`
-- Password: `admin`
-
-⚠️ **Important**: Change the default password after first login!
-
-**Ingress**:
-
-- Hostname: `grafana`
-- Access via: `https://grafana.${DOMAIN}` (Tailscale)
-- Ingress Class: `tailscale`
-- TLS: Automatically handled by Tailscale
-
-**Data Persistence**:
-
-- Volume size: 5Gi
-- Used for dashboards, plugins, and settings
-
-**Pre-configured Datasources**:
-
-- Loki datasource automatically configured and set as default
-
-### Loki
-
-**Service Endpoint**: `http://loki-stack:3100`
-
-**Data Persistence**:
-
-- Volume size: 10Gi
-- Stores log data with 7-day retention by default
-
-**Log Ingestion**:
-
-- Accepts logs from Promtail agents
-- HTTP API available at port 3100
-
-### Promtail
-
-**Function**: Collects logs from Kubernetes pods and forwards to Loki
-
-**Configuration**:
-
-- Runs as DaemonSet on all nodes
-- Automatically discovers and tails container logs
-- Applies labels for pod, namespace, container metadata
-
-## Security Features
-
-### Grafana Security
-
-- Non-root user (UID 472)
-- Read-only root filesystem disabled (needs write for plugins)
-- Dropped all capabilities
-- No privilege escalation
-- Seccomp profile: RuntimeDefault
-- Resource limits enforced
-
-### Loki Security
-
-- Non-root user (UID 10001)
-- Read-only root filesystem
-- Dropped all capabilities
-- No privilege escalation
-- Seccomp profile: RuntimeDefault
-- Resource limits enforced
-
-### Promtail Security
-
-- Runs as root (required to read container logs)
-- Read-only root filesystem
-- Dropped all capabilities
-- No privilege escalation
-- Seccomp profile: RuntimeDefault
-- Resource limits enforced
-
-## Accessing Grafana
-
-### Via Tailscale
-
-Once deployed, access Grafana at:
-
-```
-https://grafana.${DOMAIN}
-```
-
-Replace `${DOMAIN}` with your Tailscale domain configured in `.env`.
-
-### First Login
-
-1. Navigate to `https://grafana.${DOMAIN}`
-2. Login with default credentials:
-   - Username: `admin`
-   - Password: `admin`
-3. **Change the password immediately** when prompted
-
-### Viewing Logs
-
-1. In Grafana, go to **Explore**
-2. Select **Loki** as the datasource (already configured)
-3. Use LogQL queries to search logs:
-   ```
-   {namespace="monitoring"}
-   {app="nginx"} |= "error"
-   {pod=~"loki.*"}
-   ```
-
-## Integration with Other Services
-
-### Falcosidekick Integration
-
-To send Falco security events to Loki, update Falcosidekick configuration:
-
-```yaml
-config:
-  loki:
-    hostport: 'http://loki-stack.monitoring.svc.cluster.local:3100'
-    minimumpriority: 'debug'
-```
-
-### Application Log Collection
-
-Promtail automatically collects logs from all pods. To add custom labels or filters:
-
-1. Add annotations to your pods:
-
-   ```yaml
-   annotations:
-     promtail.io/collect: 'true'
-   ```
-
-2. Promtail will automatically discover and collect these logs
-
-## Resource Requirements
-
-### Grafana
-
-- **CPU**: 100m request, 500m limit
-- **Memory**: 256Mi request, 512Mi limit
-- **Storage**: 5Gi PVC
-
-### Loki
-
-- **CPU**: 100m request, 500m limit
-- **Memory**: 512Mi request, 1Gi limit
-- **Storage**: 10Gi PVC
-
-### Promtail (per node)
-
-- **CPU**: 100m request, 200m limit
-- **Memory**: 128Mi request, 256Mi limit
-
-## Troubleshooting
-
-### Grafana Not Accessible
-
-1. Check ingress status:
-
-   ```bash
-   kubectl get ingress -n monitoring
-   ```
-
-2. Verify Tailscale operator is running:
-
-   ```bash
-   kubectl get pods -n tailscale
-   ```
-
-3. Check Grafana pod logs:
-   ```bash
-   kubectl logs -n monitoring -l app.kubernetes.io/name=grafana
-   ```
-
-### No Logs Appearing in Loki
-
-1. Check Promtail status:
-
-   ```bash
-   kubectl get pods -n monitoring -l app.kubernetes.io/name=promtail
-   ```
-
-2. View Promtail logs:
-
-   ```bash
-   kubectl logs -n monitoring -l app.kubernetes.io/name=promtail
-   ```
-
-3. Verify Loki is receiving logs:
-   ```bash
-   kubectl logs -n monitoring -l app.kubernetes.io/name=loki
-   ```
-
-### Storage Issues
-
-1. Check PVC status:
-
-   ```bash
-   kubectl get pvc -n monitoring
-   ```
-
-2. Ensure storage class is available:
-   ```bash
-   kubectl get storageclass
-   ```
-
-## Customization
-
-### Change Grafana Version
-
-To update Grafana to a different version, edit `helm-release.yaml`:
-
-```yaml
-grafana:
-  image:
-    tag: '11.4.0' # Update to desired version
-```
-
-### Adjust Log Retention
-
-To change Loki's log retention period, add to `helm-release.yaml`:
-
-```yaml
-loki:
-  config:
-    table_manager:
-      retention_deletes_enabled: true
-      retention_period: 168h # 7 days (default)
-```
-
-### Add Additional Datasources
-
-Add more datasources in Grafana configuration:
-
-```yaml
-grafana:
-  datasources:
-    datasources.yaml:
-      apiVersion: 1
-      datasources:
-        - name: Loki
-          type: loki
-          url: http://loki-stack:3100
-        - name: Prometheus
-          type: prometheus
-          url: http://prometheus:9090
-```
+The Grafana Helm chart generates the bootstrap admin password in the `grafana` Secret.
+The [Loki and Grafana data claims](storage.yaml) use the default storage class. Keep backups outside the guest when the data matters.
 
 ## Monitoring and Alerts
 
 ### Grafana Dashboards
 
-Dashboards are provisioned via GitOps:
+Flux provisions dashboards from the [dashboard files](dashboards/) through ConfigMaps.
+Grafana assigns the providers and datasources in [the Grafana release](grafana-release.yaml).
+### Loki network access
 
-| Dashboard | Grafana folder | Source | Datasource |
-|-----------|----------------|--------|------------|
-| Kubernetes / Views / Global (homelab) | Monitoring | ConfigMap `dashboards-homelab-monitoring` | Prometheus |
-| Node Exporter Full (homelab) | Monitoring | ConfigMap `dashboards-homelab-node` | Prometheus |
-| Falco (homelab) | Security | ConfigMap `dashboards-homelab-security` | Loki |
-| Kubescape (homelab) | Security | ConfigMap `dashboards-homelab-security` | Prometheus |
-| Trivy Operator (homelab) | Security | ConfigMap `dashboards-homelab-security` | Prometheus |
-| Loki / Promtail | default | gnetId 13639 | Loki |
-| Loki Kubernetes Logs | default | gnetId 15141 | Loki |
+Loki stays on its internal service. Cilium allows Alloy and Falcosidekick to POST to the
+push endpoint and Grafana to use query and Explore endpoints. The node health probes
+and Loki memberlist use separate rules. Other monitoring workloads use the existing
+monitoring ingress policy, which excludes Loki.
 
-gnetId dashboards use the `default` provider. Homelab dashboards use providers `homelab`, `homelab-node`, and `homelab-security`. Falco events require **Falco → Falcosidekick → Loki** (see `falcosidekick` Helm values).
+These rules restrict pod traffic. They rely on Cilium workload identity and do not provide
+user authentication. Cilium trusts local host traffic by default, so treat the node and
+Kubernetes administrative access as privileged. Keep the Loki service private.
 
-Requires **kube-prometheus-stack** (Prometheus) enabled and the Prometheus datasource URL in `helm-release.yaml`.
+During VM validation, confirm ingestion from both writers, Grafana Explore and live tail,
+and readiness. Check that an unrelated monitoring pod cannot reach port 3100 and that
+each writer is denied query access. Reverting the policy changes restores the previous
+broader ingress.
+
+### Hubble denied flows
+
+Cilium exports policy-denied flows to a node-local file with 10 MB rotation and two backups.
+Alloy ships the active file once under `{job="hubble-drops"}`. The field mask keeps
+timestamp, verdict, drop reason, source and destination workload names, direction and L4
+metadata. Port information remains in the event body, not in Loki labels.
+
+First startup starts at the end of an existing file. Confirm the exporter path, file
+permissions, rotation and delivery on the VM. The configured Loki claim is 5 GiB, so
+measure event volume before broadening the filter or retention.
+
+### Linux authentication
+
+Alloy reads the persistent Ubuntu journal once. The Ubuntu host audit role ensures the
+journal directory exists and flushes buffered entries. In Grafana Explore use
+`{job="linux-auth"}` and filter by `auth_source` for OpenSSH, sudo or Tailscale SSH.
+Loki receives only event categories such as accepted logins, failures, sudo command attempts
+and Tailscale SSH access grants. Full messages, usernames, IPs and command arguments stay in
+`journalctl` on the host. Tailscale SSH uses its own logs, and coverage currently includes
+access grants. First startup reads recent history up to 15 minutes. Alloy keeps its cursor on disk.
+
+During VM validation, check the journal is persistent and compare each source with Loki after
+controlled login and sudo events. Confirm sudo command text does not appear in the Loki stream.
+Revert the Alloy change to stop forwarding these events. Keep the local journal when reverting.
+
+### Security logs
+
+Use these selectors in Grafana Explore with the Loki datasource.
+
+| Source | Host file or delivery path | LogQL selector |
+| --- | --- | --- |
+| K3s API audit | `/var/log/kubernetes/audit.log` | `{job="kubernetes-audit"}` |
+| Linux access changes | `/var/log/audit/audit.log` | `{job="linux-audit"}` |
+| Suricata EVE | `/var/log/suricata/eve.json` | `{job="suricata"}` |
+| CrowdSec engine | `/var/log/crowdsec.log` | `{job="crowdsec"}` |
+| CrowdSec bouncer | `/var/log/crowdsec-firewall-bouncer.log` | `{job="crowdsec-firewall-bouncer"}` |
+| Falco alerts | HTTP via Falcosidekick at notice or higher | `{rule=~".+"}` |
+
+Alloy tails the active host files. When it has no saved offset, it starts at the end.
+For auditd, only records tagged by the homelab SSH, sudo and local identity rules go to Loki.
+Full audit events and Lynis reports stay on the VM. Falco alerts use Falcosidekick as their
+single delivery path to Loki, while Alloy still collects Falco's diagnostic Pod logs.
+
+After provisioning, confirm that the expected files exist and that new records arrive in Explore.
+For auditd, compare the keyed record with the full event in `ausearch`. For Falco, confirm one
+alert reaches the dedicated stream. For quiet sources, verify the producer and Alloy reader
+before treating a missing stream as an ingestion failure. Keep example records redacted.
+
+To roll back, revert the configuration changes and retain Alloy's offset directory and Loki data.
 
 #### Kubernetes / Node dashboards — CPU panels show “No data”
 
@@ -346,7 +114,7 @@ Grafana UI loads but `/api/ds/query` returns **401** when the **OAuth session ex
 
 ### Grafana OAuth (Dex)
 
-Login flow: browser → `https://dex.${DOMAIN}/auth` → callback → Grafana exchanges code at in-cluster `http://dex.dex.svc.cluster.local:5556/token`.
+Login flow: browser → `https://dex.${DOMAIN}/auth` → callback → Grafana exchanges the code at `https://dex.${DOMAIN}/token`.
 
 Client secret: `kubernetes/infrastructure/loki-stack/overlays/dev/grafana-oidc.secret.enc.yaml` (SOPS). Must match Dex `staticClients` entry.
 
@@ -357,40 +125,3 @@ Configure alerts in Grafana:
 1. Go to **Alerting** → **Alert rules**
 2. Create new alert rules based on LogQL queries
 3. Configure notification channels (Slack, Email, etc.)
-
-## Maintenance
-
-### Backup
-
-Important data to backup:
-
-- Grafana dashboards and settings: `/var/lib/grafana`
-- Loki logs: `/data/loki`
-
-Use Velero or similar tools for automated backups.
-
-### Updates
-
-FluxCD automatically manages updates based on the version specified in `helm-release.yaml`.
-
-To update manually:
-
-1. Edit version in `helm-release.yaml`
-2. Commit and push changes
-3. FluxCD will reconcile and update the deployment
-
-## References
-
-- [Loki Stack Helm Chart](https://artifacthub.io/packages/helm/grafana/loki-stack)
-- [Grafana Documentation](https://grafana.com/docs/grafana/latest/)
-- [Loki Documentation](https://grafana.com/docs/loki/latest/)
-- [LogQL Query Language](https://grafana.com/docs/loki/latest/logql/)
-- [Promtail Configuration](https://grafana.com/docs/loki/latest/clients/promtail/)
-
-## Support
-
-For issues or questions:
-
-1. Check pod status: `kubectl get pods -n monitoring`
-2. Review logs: `kubectl logs -n monitoring <pod-name>`
-3. Verify configuration: `kubectl get helmrelease -n monitoring loki-stack -o yaml`

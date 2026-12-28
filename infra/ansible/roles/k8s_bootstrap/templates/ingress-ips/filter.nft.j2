@@ -1,0 +1,10 @@
+# Only both directions of the locally terminated relay TCP connection.
+add table inet homelab_ingress_ips
+delete table inet homelab_ingress_ips
+table inet homelab_ingress_ips {
+    chain inspect_relay {
+        type filter hook output priority filter; policy accept;
+        oifname "lo" ip saddr 127.0.0.1 ip daddr 127.0.0.1 tcp dport 18443 counter queue num 99 bypass
+        oifname "lo" ip saddr 127.0.0.1 ip daddr 127.0.0.1 tcp sport 18443 counter queue num 99 bypass
+    }
+}

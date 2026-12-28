@@ -8,7 +8,7 @@ resources:
   - prevent-latest-tag.yaml
   # Supply chain (audit only)
   - restrict-image-registries.yaml
-  # Security (audit only)
+  # Security (Enforce on admission)
   - require-security-context.yaml
   - prevent-privileged-containers.yaml
   - pod-security-baseline-standards.yaml
