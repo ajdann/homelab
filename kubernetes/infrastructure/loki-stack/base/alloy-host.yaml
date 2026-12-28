@@ -93,6 +93,31 @@ spec:
             }
           }
 
+          discovery.relabel "evidence" {
+            targets = []
+
+            rule {
+              source_labels = ["__journal__systemd_unit", "__journal__transport"]
+              regex         = "homelab-(lynis|delivery)[.]service;stdout"
+              action        = "keep"
+            }
+
+            rule {
+              source_labels = ["__journal__systemd_unit"]
+              regex         = "homelab-(lynis|delivery)[.]service"
+              target_label  = "collector"
+              replacement   = "$1"
+            }
+          }
+
+          loki.source.journal "evidence" {
+            path          = "/var/log/host/journal"
+            max_age       = "26h"
+            labels        = { job = "security-evidence" }
+            relabel_rules = discovery.relabel.evidence.rules
+            forward_to    = [loki.write.homelab.receiver]
+          }
+
           discovery.relabel "host_auth" {
             targets = []
 

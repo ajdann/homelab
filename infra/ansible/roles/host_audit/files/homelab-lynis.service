@@ -1,0 +1,13 @@
+[Unit]
+Description=Ubuntu Lynis audit and numeric summary
+
+[Service]
+Type=oneshot
+LogsDirectory=homelab-lynis
+LogsDirectoryMode=0700
+UMask=0077
+Nice=15
+TimeoutStartSec=20min
+ExecStart=/usr/local/libexec/homelab-lynis
+StandardOutput=journal
+StandardError=null

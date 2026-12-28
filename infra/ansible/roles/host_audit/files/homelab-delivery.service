@@ -1,0 +1,17 @@
+[Unit]
+Description=Read public dev workflow metadata
+After=network-online.target
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+TimeoutStartSec=90
+ExecStart=/usr/local/libexec/homelab-delivery
+StandardOutput=journal
+StandardError=null
