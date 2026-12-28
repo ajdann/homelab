@@ -115,6 +115,58 @@ relay and IPS. If automation fails, use the console to set
 `tailscale serve --bg --tcp=443 tcp://127.0.0.1:<Envoy NodePort>`.
 Live behavior is pending in [#99](https://github.com/ajdann/homelab/issues/99).
 
+## Isolated Cowrie honeypot
+
+This profile is disabled by default. It uses 1 vCPU and 1 GiB of RAM for
+the decoy, plus a disposable test guest. Record available RAM and disk and
+the activation decision in [#67](https://github.com/ajdann/homelab/issues/67)
+after the capacity check in [#68](https://github.com/ajdann/homelab/issues/68).
+Use a different internal network from K3s. See [ADR 0003](decisions/0003-isolate-cowrie.md).
+
+```text
+Disposable client .20 ── VirtualBox honeypot-lab ── .10:2222 Cowrie VM
+(192.168.225.0/24)                                  │
+                                           local JSON event log
+Host administration → VirtualBox console only in lab mode
+```
+
+- **Build.** On a fresh VM, set `enabled: true` and `build_image: true` in
+  [vm_resources.rb](../infra/vagrant/config/vm_resources.rb), then start only
+  the `honeypot` machine. Temporary NAT and loopback SSH are available for
+  this phase. The provisioner installs Cowrie and leaves it stopped. With no
+  client attached, confirm Cowrie is inactive and set a disposable console
+  password via the build SSH connection. Shut the VM down. Never reconnect
+  a used decoy to build NAT. Build a fresh guest when resetting it.
+- **Verify before starting Cowrie.** Set `build_image: false` and boot only
+  the decoy. Check in VirtualBox that adapter 1 is absent, the sole connected
+  adapter is `honeypot-lab`, and there are no shared folders or active forwarded
+  ports. Confirm in the console that there are no IPv4 or IPv6 default routes.
+  Run `sudo systemctl enable --now nftables.service` and inspect
+  `sudo nft list table inet homelab_honeypot`.
+  If the adapter or firewall checks fail, leave Cowrie stopped. Attach the
+  test client with IP `192.168.225.20` only to the same internal network.
+- **Exercise.** Create the root-owned marker
+  `/etc/homelab-honeypot/activated` and start `cowrie-honeypot.service` from
+  the console. Test a synthetic SSH connection to `192.168.225.10:2222` with
+  disposable credentials and confirm an event in
+  `/var/lib/cowrie/var/log/cowrie/cowrie.json`. Verify the decoy cannot
+  initiate connections to the test client or reach management, K3s, the LAN
+  or the Internet. This lab has no public port.
+- **Stop and reset.** From the console stop `cowrie-honeypot.service` and
+  power off the VM. Save only redacted evidence. Recreate from a clean box
+  before connecting the VM to NAT again. Do not reuse the test credentials.
+
+### Planned telemetry boundary
+
+Use a second internal segment with only the decoy and a dedicated receiver.
+Allow one TCP destination and port for logs, with the receiver accepting
+connections only from the decoy, no IP forwarding and no route to the LAN,
+K3s or tailnet. Rate-limit accepted events and enforce a bounded retention
+policy on the receiver. Allow only event type, timestamp and synthetic
+session ID. Drop usernames, passwords, commands, payloads and packet captures
+from exports. Transfer sanitized events to the dashboard from outside the
+decoy segment after testing the boundary. The first draft has local logs only.
+
 ## Reference
 
 - TLS / certificates: [certificates.md](certificates.md)
