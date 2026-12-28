@@ -90,7 +90,9 @@ User=cowrie
 Group=cowrie
 WorkingDirectory=/var/lib/cowrie
 ExecStartPre=+/usr/sbin/nft list table inet homelab_honeypot
-ExecStart=/opt/cowrie/venv/bin/cowrie start -n
+Environment=PATH=/opt/cowrie/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=COWRIE_STDOUT=yes
+ExecStart=/opt/cowrie/venv/bin/cowrie start
 Restart=on-failure
 RestartSec=5s
 UMask=0077
