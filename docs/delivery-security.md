@@ -41,6 +41,13 @@ Security checks compares the PR base and head using their merge base. Pushes com
 - Checkov covers Terraform, Kubernetes and Ansible. Trivy covers Terraform and the rendered Kubernetes manifests.
 - Ansible SCA also validates playbook syntax, so changes anywhere under infra/ansible run the job.
 - Kustomize and Kubesec run on Kubernetes changes. YAML Lint also runs on YAML or lint settings changes.
+- Homepage and Dex have separate image checks in the PR table. Each runs
+  when its base Deployment changes. Editing the shared scanner or running
+  checks manually scans both. Each check resolves the Linux amd64 digest from
+  the declared tag and uses that digest for the advisory vulnerability report
+  and CycloneDX SBOM. Registry, scanner and artifact errors fail the check.
+  This covers the two base Deployment images. Helm workloads and live image
+  IDs are outside this coverage.
 
 The PR table lists jobs outside the change scope as Skipped. Use the Security checks workflow for a full manual run. Gitleaks still runs independently on every PR.
 
