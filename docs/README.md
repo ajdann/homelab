@@ -1,7 +1,8 @@
 # Documentation
 
-Start with [setup](setup.md) to build the lab or [security architecture](security-architecture.md)
-to trace traffic and security events. Configuration describes intended behavior.
+Start with the [local architecture](../README.md#local-architecture) for an
+overview. Use [setup](setup.md) to build the lab and [networking](networking.md)
+to trace traffic. Configuration describes intended behavior.
 Runtime checks belong to the revision and environment where they ran.
 
 ## Architecture decisions
