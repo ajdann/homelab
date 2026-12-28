@@ -48,28 +48,62 @@ hardening tracker in [../research/security-hardening.md](../research/security-ha
 
 ## Backup & disaster recovery
 
-**What is already protected**
+### Prepare the off-node repository
 
-- **All cluster configuration** is in git (GitOps) — re-appliable by Flux onto a fresh cluster.
-- **Secrets** are SOPS/Age-encrypted in git *and* encrypted at rest in etcd (`secrets-encryption`).
-- **etcd** is snapshotted automatically by k3s (embedded etcd): **every 12h, retain 5**, at
-  `/var/lib/rancher/k3s/server/db/snapshots/`. Verify: `k3s etcd-snapshot list`.
+The K3s installer uses embedded etcd on the first server. Local etcd snapshots
+remain on the guest. The [opt-in backup playbook](../../infra/ansible/playbooks/k3s-backup.yaml)
+takes a fresh etcd snapshot and sends it and the matching server token to an
+encrypted Restic repository. The script checks for the embedded-etcd database
+before taking a snapshot. Run this on the original first server only. See
+[K3s backup and restore](https://docs.k3s.io/datastore/backup-restore).
 
-**Gaps / recommended next steps (need a decision or credentials)**
+Use a dedicated account on an SFTP server outside the K3s VM and its host disk.
+Initialize the Restic repository with a separately generated password and retain
+an offline copy for recovery. Follow the [Restic SFTP setup](https://restic.readthedocs.io/en/stable/030_preparing_a_new_repo.html).
+Run the playbook first to install the service and create `/etc/homelab-k3s-backup`.
+Create these files with owner root and mode `0600`:
 
-- **Off-node snapshot copies:** the etcd snapshots live on the same node. For true DR, push them off-node —
-  set k3s `etcd-s3` options (`etcd-s3`, `etcd-s3-endpoint`, `etcd-s3-bucket`, access keys) in the hardening
-  drop-in, or add a systemd timer that `rsync`s `db/snapshots/` to a remote/S3. Needs an S3/remote target.
-- **PVC data** (Grafana edits, Loki/Tempo/Prometheus history, dex sqlite): stored on `local-path`
-  (`/var/lib/rancher/k3s/storage`). GitOps does not recreate this data. Back it up (restic/rsync of that
-  path, or Velero with a remote store) if history matters; otherwise it is acceptably disposable for a homelab.
+| File | Contents |
+| --- | --- |
+| `repository` | `sftp:homelab-backup:/absolute/path/to/repository` |
+| `password` | Restic repository password |
+| `id_ed25519` | Dedicated SFTP writer key |
+| `known_hosts` | SFTP server host key verified through a trusted channel |
+| `ssh_config` | `Host homelab-backup` with the real `HostName` and SFTP `User` |
 
-**Restore procedure (node/cluster loss)**
+The service requires non-interactive SSH with host-key verification. Keep the
+Age key and backup recovery credentials in a separate offline secret store.
+Keep an off-node copy of the K3s config and note the K3s version and Git revision
+for the restore. Selected PVCs need their own application-consistent backups.
+The first rollout covers etcd and its token. Local-path files are outside it.
 
-1. Rebuild the node/cluster with the etcd snapshot:
-   `k3s server --cluster-reset --cluster-reset-restore-path=/var/lib/rancher/k3s/server/db/snapshots/<snap>`
-   (or re-provision via `make remote-cluster` then restore). Requires the snapshot file (keep an off-node copy).
-2. Ensure the **`sops-age`** Secret (Age key) is present so Flux can decrypt secrets.
-3. Flux reconciles from git → the entire platform is restored to the committed state.
-4. Restore any PVC data from backup if it was being backed up.
-5. Run `scripts/security-smoke-test.sh` — expect 13/13.
+### Run and check a backup
+
+Start `sudo systemctl start homelab-k3s-backup.service` on the selected host.
+Inspect `sudo journalctl -u homelab-k3s-backup.service` and confirm a new
+snapshot tagged `k3s-etcd` in the remote repository. The service writes
+`/var/lib/homelab-k3s-backup/last-success` after a successful upload. Monitor
+that timestamp after the first real run.
+
+Once the manual run succeeds, rerun the playbook with
+`-e '{"k3s_backup_timer_enabled":true}'` to schedule a daily backup at 03:15 UTC
+with up to 15 minutes of jitter. Disable it with the same variable set to
+`false`. Proposed retention is seven daily, four weekly and three monthly
+snapshots. Preview retention with `restic forget --dry-run --tag k3s-etcd
+--group-by host,tags --keep-daily 7 --keep-weekly 4 --keep-monthly 3` against
+the configured repository. Schedule pruning only after a successful restore
+drill. The service never prunes backups.
+
+### Restore drill
+
+1. Use a disposable target outside the live cluster with the same K3s version.
+   Keep Flux credentials and live network paths disconnected until isolation is verified.
+2. Run `restic check`, pick a snapshot tagged `k3s-etcd` and restore it into a
+   root-only directory. Inspect the recovered paths and confirm it contains the
+   etcd snapshot and its accompanying server token.
+3. Follow the [K3s restore procedure](https://docs.k3s.io/cli/etcd-snapshot#restoring-snapshots)
+   on the isolated target with the recovered token. Query a pre-created
+   disposable ConfigMap and compare the bytes and checksum with the reference.
+4. Record backup age, restore time and results in
+   [#70](https://github.com/ajdann/homelab/issues/70). Exercise Age and selected
+   PVC recovery separately before relying on this for whole-lab recovery.

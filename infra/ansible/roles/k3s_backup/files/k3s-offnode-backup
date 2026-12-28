@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+config=/etc/homelab-k3s-backup
+server=/var/lib/rancher/k3s/server
+state="${STATE_DIRECTORY:?Run through homelab-k3s-backup.service}"
+stage="$state/staging"
+
+if [[ ! -s "$server/db/etcd/member/snap/db" || ! -s "$server/token" ]]; then
+    echo "Expected a local embedded-etcd datastore and the K3s server token." >&2
+    exit 1
+fi
+
+repository="$(<"$config/repository")"
+if [[ "$repository" != sftp:homelab-backup:/* || "$repository" == *$'\n'* ]]; then
+    echo "Set the repository to sftp:homelab-backup:/absolute/repository/path." >&2
+    exit 1
+fi
+
+restic=(
+    /usr/bin/restic --no-cache
+    --repo "$repository"
+    --password-file "$config/password"
+    -o "sftp.command=/usr/bin/ssh -F $config/ssh_config -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$config/known_hosts -o IdentitiesOnly=yes -i $config/id_ed25519 -s homelab-backup sftp"
+)
+"${restic[@]}" cat config >/dev/null
+
+mkdir -m 0700 "$stage"
+mkdir -m 0700 "$stage/snapshots"
+/usr/local/bin/k3s etcd-snapshot save --name homelab-offnode --etcd-snapshot-dir "$stage/snapshots" --etcd-s3=false
+
+shopt -s nullglob
+snapshots=("$stage"/snapshots/homelab-offnode-*)
+if [[ ${#snapshots[@]} -ne 1 || ! -f "${snapshots[0]}" || ! -s "${snapshots[0]}" ]]; then
+    echo "K3s did not produce exactly one usable local snapshot." >&2
+    exit 1
+fi
+install -m 0600 -- "$server/token" "$stage/server-token"
+"${restic[@]}" backup --tag k3s-etcd "${snapshots[0]}" "$stage/server-token"
+date -u +'%Y-%m-%dT%H:%M:%SZ' > "$state/last-success.tmp"
+mv -f -- "$state/last-success.tmp" "$state/last-success"
