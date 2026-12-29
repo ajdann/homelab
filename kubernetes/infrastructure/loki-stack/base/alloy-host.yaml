@@ -216,11 +216,30 @@ spec:
 
           loki.source.file "hubble_drops" {
             targets = [{ job = "hubble-drops", __path__ = "/var/log/hubble/events.log" }]
-            forward_to = [loki.write.homelab.receiver]
+            forward_to = [loki.process.hubble.receiver]
             tail_from_end = true
 
             file_match {
               enabled = true
+            }
+          }
+
+          loki.process "hubble" {
+            forward_to = [loki.write.homelab.receiver]
+
+            // Keep the denial stream independent of the new connection budget.
+            stage.match {
+              selector = `{job="hubble-drops"} |= "FORWARDED"`
+
+              stage.static_labels {
+                values = { job = "hubble-forwarded" }
+              }
+
+              stage.limit {
+                rate  = 2
+                burst = 20
+                drop  = true
+              }
             }
           }
 

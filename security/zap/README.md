@@ -19,3 +19,5 @@ docker run --rm `
 The first run should confirm that ZAP reached Homepage and that the report contains the expected site. Reports are written locally under `artifacts/zap/` and may contain private URLs. Review and redact before sharing. ZAP's CLI distinguishes plan errors and warnings from a successful run.
 
 [ZAP Automation Framework](https://www.zaproxy.org/docs/automate/automation-framework/)
+
+The same run writes HTML and traditional JSON. Use the [private import](../evidence/README.md) for a severity summary after checking coverage.

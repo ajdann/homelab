@@ -1,22 +1,57 @@
+---
 name: Kubesec Security Scan
-on:
+'on':
   workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   kubesec:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
 
-      - name: Run Kubesec
+      - name: Install Kubesec and the supported Kubernetes schemas
+        working-directory: ${{ runner.temp }}
         run: |
-          # Install kubesec
-          curl -sSL https://github.com/controlplaneio/kubesec/releases/download/v2.11.0/kubesec_linux_amd64.tar.gz | tar xz
-          chmod +x kubesec
+          set -euo pipefail
+          url=https://github.com/controlplaneio/kubesec/releases/download/v2.15.0
+          curl -fsSL --retry 3 "$url/kubesec_linux_amd64.tar.gz" -o kubesec.tar.gz
+          echo '69a03d83c53112499971755de4741d149d9ed0ab5cdea4682efb5cf95c6ef8e7  kubesec.tar.gz' | sha256sum -c -
+          tar -xzf kubesec.tar.gz kubesec
+          schemas=v1.34.0-standalone-strict
+          revision=d1c4696e4196b30341bd6831f1eaead0585ce936
+          mkdir -p "schemas/$schemas"
+          for kind in pod deployment-apps statefulset-apps daemonset-apps replicaset-apps job-batch cronjob-batch rolebinding-rbac clusterrolebinding-rbac; do
+            curl -fsSL --retry 3 "https://raw.githubusercontent.com/yannh/kubernetes-json-schema/$revision/$schemas/$kind-v1.json" \
+              -o "schemas/$schemas/$kind-v1.json"
+          done
 
-          # Scan all YAML files in kubernetes directory
-          find kubernetes/ -name "*.yaml" -o -name "*.yml" | while read file; do
-            echo "Scanning $file..."
-            ./kubesec scan "$file" || true
+      - name: Require a valid report for every selected object
+        run: |
+          set -euo pipefail
+          select_objects='select(.kind == "Pod" or .kind == "Deployment" or .kind == "StatefulSet" or
+            .kind == "DaemonSet" or .kind == "ReplicaSet" or .kind == "Job" or .kind == "CronJob" or
+            .kind == "RoleBinding" or .kind == "ClusterRoleBinding")'
+          cd "$GITHUB_WORKSPACE"
+          git ls-files -z -- 'kubernetes/*.yaml' 'kubernetes/*.yml' |
+            xargs -0 yq eval -N -o=json -I=0 "$select_objects" > "$RUNNER_TEMP/source.jsonl"
+          kustomize build kubernetes/clusters/homelab |
+            yq eval -N -o=json -I=0 "$select_objects" - > "$RUNNER_TEMP/rendered.jsonl"
+
+          cd "$RUNNER_TEMP"
+          for scope in source rendered; do
+            expected=$(jq -es 'length | select(. > 0)' "$scope.jsonl")
+            jq -rs 'map(tojson) | join("\n---\n")' "$scope.jsonl" > objects.yaml
+            # A nonpositive security score is advisory. Invalid reports are not.
+            ./kubesec scan objects.yaml --schema-location "$RUNNER_TEMP/schemas" \
+              --kubernetes-version 1.34.0 --exit-code 0 > report.json
+            jq -r '.[] | [.object, .valid, .score, ([.scoring.critical[]?.id] | join(","))] | @tsv' report.json
+            jq -e --argjson expected "$expected" \
+              'type == "array" and length == $expected and all(.[]; .valid == true and (.score | type == "number"))' \
+              report.json > /dev/null
+            echo "Kubesec validated $expected $scope workload and binding reports. Scores are advisory." >> "$GITHUB_STEP_SUMMARY"
           done
