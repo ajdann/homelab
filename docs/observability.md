@@ -74,8 +74,7 @@ Use reviewed, cropped screenshots for a public portfolio.
 | ZAP and Cowrie | Import a fresh ZAP summary for the approved baseline. Cowrie contributes categories and pseudonymous session IDs during a private exercise. |
 
 An empty panel is inconclusive. Check the selected window, source and last
-ingestion time. Open **Investigate this window** to pivot privately by address,
-pod, request ID or session. See [incident response](runbooks/incident-response.md).
+ingestion time. Open **Security Flow Map** to keep the dashboard time range while reviewing traffic. See [incident response](runbooks/incident-response.md).
 Before using the dashboards, compare a known event with each source, check
 behavior with missing input and review the visible fields. Revert the dashboard
 files, home links and ConfigMap registration together to restore the old view.

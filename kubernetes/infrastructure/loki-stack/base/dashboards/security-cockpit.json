@@ -3,7 +3,7 @@
   "description": "Private operator dashboard. Check telemetry freshness, security findings and the request path. Follow observed identifiers in Security investigation.",
   "editable": true,
   "graphTooltip": 0,
-  "links": [{"type":"link","title":"Investigate this window","url":"/d/homelab-investigation","keepTime":true,"includeVars":false,"targetBlank":false},{"type":"link","title":"Presentation","url":"/d/homelab-security-overview","keepTime":false,"includeVars":false,"targetBlank":false},{"asDropdown":true,"icon":"external link","tags":["security"],"targetBlank":false,"title":"Security dashboards","type":"dashboards"},{"asDropdown":true,"icon":"external link","tags":["network"],"targetBlank":false,"title":"Network dashboards","type":"dashboards"}],
+  "links": [{"type":"link","title":"Security Flow Map","url":"/d/homelab-security-flow-map","keepTime":true,"includeVars":false,"targetBlank":false},{"type":"link","title":"Presentation","url":"/d/homelab-security-overview","keepTime":false,"includeVars":false,"targetBlank":false},{"asDropdown":true,"icon":"external link","tags":["security"],"targetBlank":false,"title":"Security dashboards","type":"dashboards"},{"asDropdown":true,"icon":"external link","tags":["network"],"targetBlank":false,"title":"Network dashboards","type":"dashboards"}],
   "liveNow": false,
   "refresh": "1m",
   "schemaVersion": 39,
@@ -401,7 +401,7 @@
       "id": 51,
       "type": "text",
       "title": "Drill-down & verification",
-      "options": {"mode":"markdown","content":"**Investigate**   ·   [Hubble](/d/5HftnJAWz) · [Envoy](/d/homelab-envoy-access) · [Suricata](/d/homelab-suricata-netintel) · [Falco](/d/homelab-falco-loki) · [Trivy](/d/homelab-trivy-operator)\n\n**Evidence**   ·   [Dev jobs and SBOM artifacts](https://github.com/ajdann/homelab/actions/workflows/security-checks.yml) · [Wazuh findings on VM host](https://127.0.0.1:8443)\n\nUse the investigation link above to retain the UTC window. An observed peer can be a proxy. Check authorization and source continuity before assigning an identity."}
+      "options": {"mode":"markdown","content":"**Investigate**   ·   [Hubble](/d/5HftnJAWz) · [Envoy](/d/homelab-envoy-access) · [Suricata](/d/homelab-suricata-netintel) · [Falco](/d/homelab-falco-loki) · [Trivy](/d/homelab-trivy-operator)\n\n**Evidence**   ·   [Dev jobs and SBOM artifacts](https://github.com/ajdann/homelab/actions/workflows/security-checks.yml) · [Wazuh findings on VM host](https://127.0.0.1:8443)\n\nOpen Security Flow Map to carry over the selected time range. An observed peer can be a proxy. Check authorization and source continuity before assigning an identity."}
     },
     {
       "type": "stat",
