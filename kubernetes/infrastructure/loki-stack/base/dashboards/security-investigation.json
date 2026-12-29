@@ -106,7 +106,7 @@
           },
           "refId": "B",
           "queryType": "range",
-          "expr": "{namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code!=\"\" | line_format `Envoy  peer={{.downstream_remote_address}} → {{.upstream_host}}  {{.method}} {{._authority}}{{regexReplaceAll \"[?].*\" .x_envoy_origin_path \"\"}}  {{.response_code}}  {{.route_name}}  request={{.x_request_id}}` |= \"$focus\"",
+          "expr": "{namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code!=\"\" | line_format `Envoy  peer={{.downstream_remote_address}} → {{.upstream_host}}  {{.method}} {{._authority}}{{regexReplaceAll \"[?].*\" .x_envoy_origin_path \"\"}}  {{.response_code}}  {{.route_name}}  request={{.x_request_id}}` |= \"$focus\" | keep namespace, job, pod",
           "maxLines": 40
         },
         {
@@ -126,7 +126,7 @@
           },
           "refId": "D",
           "queryType": "range",
-          "expr": "{job=\"kubernetes-audit\"} | json | __error__=\"\" | verb=~\"create|update|patch|delete|deletecollection|impersonate|connect\" | line_format `K3s  {{.user_username}}  {{.verb}} {{.objectRef_namespace}}/{{.objectRef_resource}}/{{.objectRef_name}} {{.objectRef_subresource}}  {{.responseStatus_code}}  audit={{.auditID}}` |= \"$focus\"",
+          "expr": "{job=\"kubernetes-audit\"} | json | __error__=\"\" | verb=~\"create|update|patch|delete|deletecollection|impersonate|connect\" | line_format `K3s  {{.user_username}}  {{.verb}} {{.objectRef_namespace}}/{{.objectRef_resource}}/{{.objectRef_name}} {{.objectRef_subresource}}  {{.responseStatus_code}}  audit={{.auditID}}` |= \"$focus\" | keep namespace, job, pod",
           "maxLines": 40
         },
         {
@@ -255,7 +255,7 @@
           },
           "refId": "A",
           "queryType": "range",
-          "expr": "{namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code!=\"\" | line_format `Envoy  peer={{.downstream_remote_address}} → {{.upstream_host}}  {{.method}} {{._authority}}{{regexReplaceAll \"[?].*\" .x_envoy_origin_path \"\"}}  {{.response_code}}  {{.route_name}}  request={{.x_request_id}}` |= \"$focus\"",
+          "expr": "{namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code!=\"\" | line_format `Envoy  peer={{.downstream_remote_address}} → {{.upstream_host}}  {{.method}} {{._authority}}{{regexReplaceAll \"[?].*\" .x_envoy_origin_path \"\"}}  {{.response_code}}  {{.route_name}}  request={{.x_request_id}}` |= \"$focus\" | keep namespace, job, pod",
           "maxLines": 80
         }
       ]
@@ -392,7 +392,7 @@
           },
           "refId": "A",
           "queryType": "range",
-          "expr": "{job=\"kubernetes-audit\"} | json | __error__=\"\" | verb=~\"create|update|patch|delete|deletecollection|impersonate|connect\" | line_format `K3s  {{.user_username}}  {{.verb}} {{.objectRef_namespace}}/{{.objectRef_resource}}/{{.objectRef_name}} {{.objectRef_subresource}}  {{.responseStatus_code}}  audit={{.auditID}}` |= \"$focus\"",
+          "expr": "{job=\"kubernetes-audit\"} | json | __error__=\"\" | verb=~\"create|update|patch|delete|deletecollection|impersonate|connect\" | line_format `K3s  {{.user_username}}  {{.verb}} {{.objectRef_namespace}}/{{.objectRef_resource}}/{{.objectRef_name}} {{.objectRef_subresource}}  {{.responseStatus_code}}  audit={{.auditID}}` |= \"$focus\" | keep namespace, job, pod",
           "maxLines": 80
         },
         {
