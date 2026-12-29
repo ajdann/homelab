@@ -83,9 +83,10 @@ Roadmap and open hardening items (audit→enforce runbook, detection layer, goin
 ## Ubuntu host audit
 
 The Ubuntu host audit role schedules Lynis daily, first about 15 minutes after boot.
-Only the hardening index and warning and suggestion counts go to the journal.
-Review the root-only `/var/log/homelab-lynis/report.dat` for details. The index
-depends on the Lynis version and profile. It is not a CIS compliance percentage.
+Alloy sends only the audit summary or a failure status to Loki. On failure, read
+the diagnostic output on the host with `sudo journalctl -u homelab-lynis.service -n 100`.
+The root-only `/var/log/homelab-lynis/report.dat` holds the last successful report.
+The index depends on the Lynis version and profile. It is not a CIS compliance percentage.
 
 An unprivileged hourly timer reads public GitHub Actions metadata for the latest
 dev push. The run ID, revision, job outcomes and unexpired image bundle names

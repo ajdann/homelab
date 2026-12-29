@@ -10,4 +10,4 @@ Nice=15
 TimeoutStartSec=20min
 ExecStart=/usr/local/libexec/homelab-lynis
 StandardOutput=journal
-StandardError=null
+StandardError=journal
