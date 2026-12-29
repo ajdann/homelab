@@ -1,5 +1,9 @@
 {
   "annotations": { "list": [] },
+  "links": [
+    { "title": "Security", "type": "link", "url": "/d/homelab-security-cockpit", "keepTime": true },
+    { "title": "Presentation", "type": "link", "url": "/d/homelab-security-overview", "keepTime": false }
+  ],
   "editable": true,
   "graphTooltip": 1,
   "schemaVersion": 39,
