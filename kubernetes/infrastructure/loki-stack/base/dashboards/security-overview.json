@@ -192,12 +192,12 @@
     {
       "id": 32,
       "type": "stat",
-      "title": "Trivy · high-risk RBAC",
+      "title": "Trivy · Role and ClusterRole",
       "gridPos": {"x":6,"y":22,"w":6,"h":4},
       "datasource": {"type":"prometheus","uid":"prometheus"},
       "description": "High and critical role findings.",
       "targets": [
-        {"refId":"A","expr":"sum(trivy_role_rbacassessments{severity=~\"Critical|High\"})","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
+        {"refId":"A","expr":"sum({__name__=~\"trivy_role_rbacassessments|trivy_clusterrole_clusterrbacassessments\",severity=~\"Critical|High\"})","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
       ],
       "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
       "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
@@ -337,7 +337,7 @@
       "description": "Skipped means out of scope. A successful advisory job can contain findings.",
       "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
       "targets": [
-        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-evidence\",collector=\"delivery\"} | json | __error__=\"\" | line_format `{{.status}}   ·   Gate {{.checks_gate}}   ·   SAST {{.checks_bandit}}   ·   SCA {{.checks_sca}}   ·   IaC {{.checks_checkov}} / {{.checks_trivy}}   ·   Kubesec {{.checks_kubesec}}   ·   Gitleaks {{.gitleaks}}   ·   Image scans   Homepage {{.checks_homepage}}   Dex {{.checks_dex}}` | keep job","maxLines":1}
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-evidence\",collector=\"delivery\"} | json | __error__=\"\" | line_format `{{.status}}   ·   Gate {{.checks_gate}}   ·   SAST {{.checks_bandit}}   ·   SCA {{.checks_sca}}   ·   IaC {{.checks_checkov}} / {{.checks_trivy}}   ·   Kubesec job {{.checks_kubesec}} (coverage unverified)   ·   Gitleaks {{.gitleaks}}   ·   Image scans   Homepage {{.checks_homepage}}   Dex {{.checks_dex}}` | keep job","maxLines":1}
       ]
     },
     {
@@ -405,7 +405,7 @@
       "description": "APT cache snapshot and local systemd evidence. A successful backup command does not prove recovery.",
       "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
       "targets": [
-        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"node-maintenance\"} | json | __error__=\"\" | line_format `Updates {{.updates}}  ·  Security {{.security}}  ·  Reboot {{.reboot}}  ·  Restic unit {{.backup}}  ·  Last successful exit (UTC) {{.last_backup}}` | keep job","maxLines":1}
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"node-maintenance\"} | json | __error__=\"\" | line_format `Updates {{.updates}}  ·  Security {{.security}}  ·  Reboot {{.reboot}}  ·  Time synced {{.ntp}}  ·  Backup timer {{.backup}}  ·  Last Restic marker (UTC) {{.last_backup}}` | keep job","maxLines":1}
       ]
     }
   ]

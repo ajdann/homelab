@@ -115,7 +115,7 @@
       "title": "Delivery · last snapshots for dev",
       "gridPos": {"x":0,"y":6,"w":12,"h":7},
       "datasource": {"type":"loki","uid":"loki"},
-      "description": "Check the commit and run before opening an artifact. Skipped jobs provide no scan coverage.",
+      "description": "Check the commit, run and scanner logs. Kubesec can report job success despite schema errors. Skipped jobs provide no scan coverage.",
       "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":true,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
       "targets": [
         {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-evidence\",collector=\"delivery\"}","maxLines":3}
@@ -265,7 +265,7 @@
     },
     {
       "datasource": {"type":"loki","uid":"loki"},
-      "description": "Recent CrowdSec engine + bouncer activity (bans, scenarios, decisions). Empty = quiet.",
+      "description": "Recent CrowdSec engine + bouncer activity (bans, scenarios, decisions). Empty can mean inactivity or missing ingestion.",
       "gridPos": {"h":8,"w":12,"x":12,"y":33},
       "id": 11,
       "options": {"showLabels":false,"showTime":true,"sortOrder":"Descending","wrapLogMessage":true,"enableLogDetails":true},
@@ -333,7 +333,7 @@
     },
     {
       "datasource": {"type":"loki","uid":"loki"},
-      "description": "Recent 4xx+ requests at the gateway: status, method, host, path, source IP.",
+      "description": "Recent 4xx+ requests at the gateway: status, method, host, route and observed peer. A relay can hide the client.",
       "gridPos": {"h":8,"w":12,"x":12,"y":51},
       "id": 31,
       "options": {"showLabels":false,"showTime":true,"sortOrder":"Descending","wrapLogMessage":true,"enableLogDetails":false},
@@ -452,7 +452,7 @@
       "description": "APT cache snapshot and local systemd evidence. A successful backup command does not prove recovery.",
       "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":true,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
       "targets": [
-        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"node-maintenance\"} | json | __error__=\"\" | line_format `Updates {{.updates}}  ·  Security {{.security}}  ·  Reboot {{.reboot}}  ·  Restic unit {{.backup}}  ·  Last successful exit (UTC) {{.last_backup}}` | keep job","maxLines":1}
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"node-maintenance\"} | json | __error__=\"\" | line_format `Updates {{.updates}}  ·  Security {{.security}}  ·  Reboot {{.reboot}}  ·  Time synced {{.ntp}}  ·  Backup timer {{.backup}}  ·  Last Restic marker (UTC) {{.last_backup}}` | keep job","maxLines":1}
       ]
     }
   ]
