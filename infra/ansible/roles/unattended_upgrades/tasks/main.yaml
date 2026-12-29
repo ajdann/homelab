@@ -26,41 +26,6 @@
         group: root
         mode: '0644'
 
-    - name: Install the Ubuntu pending update counter and log rotation
-      ansible.builtin.apt:
-        name: [update-notifier-common, logrotate]
-        install_recommends: false
-        state: present
-      when: ansible_facts.distribution == 'Ubuntu'
-
     - name: Install local maintenance reporting
+      ansible.builtin.import_tasks: maintenance.yaml
       when: ansible_facts.distribution == 'Ubuntu'
-      block:
-        - name: Create the maintenance executable directory
-          ansible.builtin.file:
-            path: /usr/local/libexec
-            state: directory
-            owner: root
-            group: root
-            mode: '0755'
-
-        - name: Deploy the maintenance reporter and timer
-          ansible.builtin.copy:
-            src: "{{ item.src }}"
-            dest: "{{ item.dest }}"
-            owner: root
-            group: root
-            mode: "{{ item.mode }}"
-          loop:
-            - {src: node-maintenance.sh, dest: /usr/local/libexec/homelab-maintenance, mode: '0755'}
-            - {src: maintenance.logrotate, dest: /etc/logrotate.d/homelab-maintenance, mode: '0644'}
-            - {src: homelab-maintenance.service, dest: /etc/systemd/system/homelab-maintenance.service, mode: '0644'}
-            - {src: homelab-maintenance.timer, dest: /etc/systemd/system/homelab-maintenance.timer, mode: '0644'}
-          register: maintenance_files
-
-        - name: Schedule local status refresh
-          ansible.builtin.systemd_service:
-            name: homelab-maintenance.timer
-            daemon_reload: "{{ maintenance_files.changed }}"
-            state: "{{ 'restarted' if maintenance_files.changed else 'started' }}"
-            enabled: true
