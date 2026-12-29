@@ -124,15 +124,15 @@
     {
       "id": 302,
       "type": "logs",
-      "title": "Lynis · last 26h",
+      "title": "Lynis — last successful audit",
       "gridPos": {"x":12,"y":6,"w":12,"h":7},
       "datasource": {"type":"loki","uid":"loki"},
-      "description": "Only totals leave the host.",
+      "description": "The timestamp and warning count refer to the same successful audit. No row means no successful audit was observed in the query window. Check the private host journal for failed runs.",
       "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":true,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
       "targets": [
-        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-evidence\",collector=\"lynis\"}","maxLines":2}
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-evidence\",collector=\"lynis\"} | json | __error__=\"\" | status=\"complete\" | line_format `{{.warnings}} warnings` | keep job","maxLines":1}
       ],
-      "timeFrom": "26h"
+      "timeFrom": "72h"
     },
     {
       "id": 303,

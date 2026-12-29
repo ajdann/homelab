@@ -299,14 +299,15 @@
     {
       "id": 51,
       "type": "logs",
-      "title": "Lynis · daily",
+      "title": "Lynis — last successful audit",
       "gridPos": {"x":0,"y":32,"w":12,"h":5},
       "datasource": {"type":"loki","uid":"loki"},
-      "description": "Hardening index, not a compliance percentage.",
+      "description": "The timestamp and warning count refer to the same successful audit. No row means no successful audit was observed in the query window. Check the private host journal for failed runs.",
       "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
       "targets": [
-        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-evidence\",collector=\"lynis\"} | json | __error__=\"\" | line_format `{{.status}}  ·  Index {{.index}}  ·  Warnings {{.warnings}}  ·  Suggestions {{.suggestions}}` | keep job","maxLines":1}
-      ]
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-evidence\",collector=\"lynis\"} | json | __error__=\"\" | status=\"complete\" | line_format `{{.warnings}} warnings` | keep job","maxLines":1}
+      ],
+      "timeFrom": "72h"
     },
     {
       "id": 52,

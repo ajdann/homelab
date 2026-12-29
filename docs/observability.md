@@ -68,6 +68,7 @@ Use reviewed, cropped screenshots for a public portfolio.
 | Firewall, CrowdSec, Suricata and Hubble | Distinguish exporter availability, observed packet decisions, signature matches and inline blocks. The relay can hide source IPs. |
 | Dex, Envoy and Ubuntu | Separate discovery reachability, request status and actual access events. The probes originate inside K3s. |
 | K3s, Kyverno, Trivy Operator and Falco | Compare the policy snapshot, pod readiness, failed controls and runtime detections. Check actual admission results in Policy Reporter. |
+| Lynis | Read the timestamp and warning count of the last successful audit together. A blank panel means no success was observed in Loki. Inspect the host journal for errors. |
 | CI and supply chain | Compare the hourly snapshot against the dev SHA. A skipped or advisory job says nothing about the absence of findings. Confirm the imported SBOM digest. |
 | Wazuh, ZAP and Cowrie | Import fresh summaries when available. Wazuh counts cover the preceding hour. Cowrie contributes categories and pseudonymous session IDs only during a private exercise. |
 
