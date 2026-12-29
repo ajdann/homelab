@@ -1,0 +1,7 @@
+/var/log/homelab-maintenance/status.log {
+    weekly
+    rotate 1
+    missingok
+    notifempty
+    create 0600 root root
+}
