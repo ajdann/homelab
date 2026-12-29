@@ -137,13 +137,13 @@
     {
       "id": 303,
       "type": "logs",
-      "title": "SIEM, DAST and SBOM · on-demand imports",
+      "title": "ZAP and image scan results · on-demand imports",
       "gridPos": {"x":0,"y":13,"w":12,"h":7},
       "datasource": {"type":"loki","uid":"loki"},
       "description": "Latest snapshots in the chosen window. Never sum repeated imports.",
       "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":true,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
       "targets": [
-        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-import\"}","maxLines":8}
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-import\",collector=~\"zap|image\"}","maxLines":8}
       ]
     },
     {
@@ -401,7 +401,7 @@
       "id": 51,
       "type": "text",
       "title": "Drill-down & verification",
-      "options": {"mode":"markdown","content":"**Investigate**   ·   [Hubble](/d/5HftnJAWz) · [Envoy](/d/homelab-envoy-access) · [Suricata](/d/homelab-suricata-netintel) · [Falco](/d/homelab-falco-loki) · [Trivy](/d/homelab-trivy-operator)\n\n**Evidence**   ·   [Dev jobs and SBOM artifacts](https://github.com/ajdann/homelab/actions/workflows/security-checks.yml) · [Wazuh on operator loopback](https://127.0.0.1:8443)\n\nUse the investigation link above to retain the UTC window. An observed peer can be a proxy. Check authorization and source continuity before assigning an identity."}
+      "options": {"mode":"markdown","content":"**Investigate**   ·   [Hubble](/d/5HftnJAWz) · [Envoy](/d/homelab-envoy-access) · [Suricata](/d/homelab-suricata-netintel) · [Falco](/d/homelab-falco-loki) · [Trivy](/d/homelab-trivy-operator)\n\n**Evidence**   ·   [Dev jobs and SBOM artifacts](https://github.com/ajdann/homelab/actions/workflows/security-checks.yml) · [Wazuh findings on VM host](https://127.0.0.1:8443)\n\nUse the investigation link above to retain the UTC window. An observed peer can be a proxy. Check authorization and source continuity before assigning an identity."}
     },
     {
       "type": "stat",

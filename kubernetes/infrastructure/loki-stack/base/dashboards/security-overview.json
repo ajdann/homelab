@@ -291,7 +291,7 @@
     {
       "id": 50,
       "type": "row",
-      "title": "05    Host audit and SIEM   /   latest summaries",
+      "title": "05    Host audit and SIEM",
       "gridPos": {"x":0,"y":31,"w":24,"h":1},
       "collapsed": false,
       "panels": []
@@ -311,15 +311,10 @@
     },
     {
       "id": 52,
-      "type": "logs",
-      "title": "Wazuh · on demand",
+      "type": "text",
+      "title": "Wazuh · Security findings",
       "gridPos": {"x":12,"y":32,"w":12,"h":5},
-      "datasource": {"type":"loki","uid":"loki"},
-      "description": "Snapshot of findings, not a heartbeat. Check agent health in Wazuh.",
-      "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
-      "targets": [
-        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-import\",collector=\"wazuh\"} | json | __error__=\"\" | line_format `{{.findings_1h}} findings in the hour before import` | keep job","maxLines":1}
-      ]
+      "options": {"mode":"markdown","content":"[Open Wazuh](https://127.0.0.1:8443) from the host running the optional Wazuh VM. In **Threat Hunting → Findings**, open a Suricata finding to see the rule, agent and source event."}
     },
     {
       "id": 60,
