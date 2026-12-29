@@ -17,3 +17,4 @@ UMask=0077
 LogsDirectory=homelab-maintenance
 LogsDirectoryMode=0700
 StandardOutput=append:/var/log/homelab-maintenance/status.log
+StandardError=journal
