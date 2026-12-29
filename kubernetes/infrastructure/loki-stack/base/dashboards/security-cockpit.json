@@ -1,6 +1,6 @@
 {
   "annotations": {"list":[{"builtIn":1,"datasource":{"type":"grafana","uid":"grafana"},"enable":true,"hide":true,"name":"Annotations & Alerts","type":"dashboard"}]},
-  "description": "Private operator dashboard. Check telemetry freshness, security findings and the request path. Follow observed identifiers in Security investigation.",
+  "description": "Private operator dashboard. Check telemetry freshness, security findings and the request path. Open Security Flow Map to review network observations.",
   "editable": true,
   "graphTooltip": 0,
   "links": [{"type":"link","title":"Security Flow Map","url":"/d/homelab-security-flow-map","keepTime":true,"includeVars":false,"targetBlank":false},{"type":"link","title":"Presentation","url":"/d/homelab-security-overview","keepTime":false,"includeVars":false,"targetBlank":false},{"asDropdown":true,"icon":"external link","tags":["security"],"targetBlank":false,"title":"Security dashboards","type":"dashboards"},{"asDropdown":true,"icon":"external link","tags":["network"],"targetBlank":false,"title":"Network dashboards","type":"dashboards"}],
