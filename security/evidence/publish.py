@@ -2,15 +2,11 @@
 import argparse
 from collections import Counter
 from datetime import datetime, timezone
-import getpass
 import http.client
 import json
 from pathlib import Path
 import re
-import socket
-import ssl
 import time
-from base64 import b64encode
 
 
 def report(path):
@@ -54,35 +50,6 @@ def image(folder):
                 report_mtime=mtime(folder / "vulnerabilities.json"))
 
 
-class Tunnel(http.client.HTTPSConnection):
-    """Use the indexer SAN for TLS and the operator's SSH forward for transport."""
-
-    def connect(self):
-        with socket.create_connection(("127.0.0.1", 19200), timeout=10) as raw:
-            self.sock = self._context.wrap_socket(raw, server_hostname=self.host)
-
-
-def wazuh(args):
-    query = {"size": 0, "track_total_hits": True,
-             "query": {"range": {"@timestamp": {"gte": "now-1h", "lt": "now"}}}}
-    conn = Tunnel(args.server, context=ssl.create_default_context(cafile=args.ca), timeout=10)
-    password = getpass.getpass("Read-only Wazuh indexer password: ")
-    auth = b64encode(f"{args.user}:{password}".encode()).decode()
-    try:
-        conn.request("POST", "/wazuh-findings-v5-*/_search?allow_no_indices=false",
-                     json.dumps(query), {"Content-Type": "application/json", "Authorization": "Basic " + auth})
-        response = conn.getresponse()
-        if response.status != 200:
-            raise ValueError(f"Indexer HTTP {response.status}")
-        result = json.loads(response.read(65536))
-    finally:
-        conn.close()
-    shards, total = result["_shards"], result["hits"]["total"]
-    if result["timed_out"] or shards["failed"] or not shards["total"] or total["relation"] != "eq":
-        raise ValueError("Incomplete Wazuh result")
-    return dict(source="wazuh", findings_1h=int(total["value"]))
-
-
 def publish(summary, send):
     line = json.dumps(summary, separators=(",", ":"))
     if not send:
@@ -106,13 +73,9 @@ if __name__ == "__main__":
     commands = parser.add_subparsers(dest="command", required=True)
     for kind in ("zap", "image"):
         commands.add_parser(kind).add_argument("path", type=Path)
-    siem = commands.add_parser("wazuh")
-    siem.add_argument("--server", required=True, help="DNS name or IP on the indexer certificate")
-    siem.add_argument("--ca", type=Path, required=True)
-    siem.add_argument("--user", required=True)
     args = parser.parse_args()
     try:
-        result = wazuh(args) if args.command == "wazuh" else {"zap": zap, "image": image}[args.command](args.path)
+        result = {"zap": zap, "image": image}[args.command](args.path)
         publish(result, args.send)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, http.client.HTTPException) as exc:
-        raise SystemExit(f"Import failed ({type(exc).__name__}). Check input and local forwards.") from None
+        raise SystemExit(f"Import failed ({type(exc).__name__}). Check input and the local Loki forward.") from None

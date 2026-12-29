@@ -31,4 +31,15 @@ health, available disk and memory, token enrollment and Suricata event delivery.
 If provisioning fails, inspect the root-only log. The installer refuses to overwrite
 an existing partial installation.
 
-Use the [private import](../../../security/evidence/README.md) to send an hourly findings count to Grafana on demand. The indexer stays private.
+## Investigate Suricata events in Wazuh
+
+After enrollment, enable the built-in Suricata integration in **Ruleset
+management**. In **Threat intelligence → Threat Hunting → Findings**, filter for
+`wazuh.integration.name: suricata` and open a finding to inspect the agent,
+matched rule and observed addresses. Check **Discover** for ingested events if
+the filter returns no findings. The playbook reads the host IDS EVE file.
+The separate Tailscale relay IPS file needs its own integration before its
+blocked traffic can be investigated here.
+
+Use the same Wazuh dashboard for Ubuntu Configuration Assessment and File
+Integrity Monitoring. See the [Wazuh Suricata integration guide](https://documentation.wazuh.com/current/proof-of-concept-guide/network-ids-integration.html).
