@@ -1,0 +1,412 @@
+{
+  "annotations": {"list":[]},
+  "description": "Aggregate signals for a supervised walkthrough. Keep the Grafana instance and its data sources private.",
+  "editable": false,
+  "graphTooltip": 1,
+  "links": [],
+  "liveNow": false,
+  "refresh": "",
+  "schemaVersion": 39,
+  "tags": ["security","homelab"],
+  "templating": {"list":[]},
+  "time": {"from":"now-26h","to":"now"},
+  "timezone": "utc",
+  "title": "Security overview · presentation",
+  "uid": "homelab-security-overview",
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "HOMELAB   /   SECURITY",
+      "gridPos": {"x":0,"y":0,"w":24,"h":4},
+      "options": {"mode":"markdown","content":"**Scope**   ·   Single K3s lab   /   gateway and node sensors   /   optional Wazuh and Cowrie\n\nThe time picker controls event counts. Gauges show the latest scrape. Manual evidence carries the import time. **Unknown** means no usable sample. A quiet source may be offline."}
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "01    Edge and network",
+      "gridPos": {"x":0,"y":4,"w":24,"h":1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Host firewall · drops/s",
+      "gridPos": {"x":0,"y":5,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "description": "Dropped packets at the host backstop. No attribution.",
+      "targets": [
+        {"refId":"A","expr":"sum(rate(nftables_counter_packets_total{table=\"homelab_backstop\",name=\"c_dropped\"}[10m]))","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
+      ],
+      "fieldConfig": {"defaults":{"unit":"pps","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Suricata IDS · alerts",
+      "gridPos": {"x":6,"y":5,"w":6,"h":4},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Host sensor alerts. A signature match does not imply a block.",
+      "targets": [
+        {"refId":"A","expr":"sum(count_over_time({job=\"suricata\"} | json event=\"event_type\" | event=\"alert\" | __error__=\"\" [$__range]))","datasource":{"type":"loki","uid":"loki"},"queryType":"instant"}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "Inline IPS · blocked alerts",
+      "gridPos": {"x":12,"y":5,"w":6,"h":4},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Optional Tailscale relay. Count alert records carrying a blocked action.",
+      "targets": [
+        {"refId":"A","expr":"sum(count_over_time({job=\"suricata-ips\"} | json event=\"event_type\", action=\"alert.action\" | event=\"alert\" | action=\"blocked\" | __error__=\"\" [$__range]))","datasource":{"type":"loki","uid":"loki"},"queryType":"instant"}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Cilium · policy denials",
+      "gridPos": {"x":18,"y":5,"w":6,"h":4},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Exported observations, not unique requests.",
+      "targets": [
+        {"refId":"A","expr":"sum(count_over_time({job=\"hubble-drops\"} [$__range]))","datasource":{"type":"loki","uid":"loki"},"queryType":"instant"}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Hubble · flows per second by verdict",
+      "gridPos": {"x":0,"y":9,"w":12,"h":7},
+      "description": "Scraped counters include traffic outside the retained TCP sample.",
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "targets": [
+        {"refId":"A","expr":"sum by (verdict) (rate(hubble_flows_processed_total[10m]))","legendFormat":"{{verdict}}","datasource":{"type":"prometheus","uid":"prometheus"},"range":true}
+      ],
+      "options": {"legend":{"displayMode":"list","showLegend":true,"placement":"bottom"},"tooltip":{"mode":"multi","sort":"desc"}},
+      "fieldConfig": {"defaults":{"unit":"ops","color":{"mode":"palette-classic"},"custom":{"lineWidth":2,"fillOpacity":9,"showPoints":"never"}},"overrides":[]}
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Envoy · requests/s by response class",
+      "gridPos": {"x":12,"y":9,"w":12,"h":7},
+      "description": "No paths, client identifiers or raw lines.",
+      "datasource": {"type":"loki","uid":"loki"},
+      "targets": [
+        {"refId":"A","expr":"sum by (class) (rate({namespace=\"envoy-gateway-system\"} | json code=\"response_code\" | code=~\"[1-5][0-9][0-9]\" | label_format class=`{{ trunc 1 .code }}xx` | __error__=\"\" [5m]))","legendFormat":"{{class}}","datasource":{"type":"loki","uid":"loki"},"queryType":"range"}
+      ],
+      "options": {"legend":{"displayMode":"list","showLegend":true,"placement":"bottom"},"tooltip":{"mode":"multi","sort":"desc"}},
+      "fieldConfig": {"defaults":{"unit":"ops","color":{"mode":"palette-classic"},"custom":{"lineWidth":2,"fillOpacity":9,"showPoints":"never"}},"overrides":[]}
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "02    Operating system, access and apps",
+      "gridPos": {"x":0,"y":16,"w":24,"h":1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Ubuntu · SSH failures",
+      "gridPos": {"x":0,"y":17,"w":6,"h":4},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "OpenSSH categories only. Other access paths are independent.",
+      "targets": [
+        {"refId":"A","expr":"sum(count_over_time({job=\"linux-auth\",auth_source=\"openssh\"} |~ \"^(failed|invalid user)$\" [$__range]))","datasource":{"type":"loki","uid":"loki"},"queryType":"instant"}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "Dex · OIDC discovery",
+      "gridPos": {"x":6,"y":17,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "description": "1 = discovery endpoint reachable through the internal gateway probe. This does not test login.",
+      "targets": [
+        {"refId":"A","expr":"min(probe_success{probe_group=\"gateway-public\",instance=~\"https://dex[.].*\"})","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Homepage · HTTPS probe",
+      "gridPos": {"x":12,"y":17,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "description": "1 = gateway probe succeeded from inside K3s.",
+      "targets": [
+        {"refId":"A","expr":"min(probe_success{probe_group=\"gateway-public\",instance=~\"https://homepage[.].*\"})","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 24,
+      "type": "stat",
+      "title": "Gateway · nearest TLS expiry",
+      "gridPos": {"x":18,"y":17,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "description": "Days remaining across observed gateway certificates.",
+      "targets": [
+        {"refId":"A","expr":"(min(probe_ssl_earliest_cert_expiry{probe_group=\"gateway-public\"}) - time()) / 86400","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
+      ],
+      "fieldConfig": {"defaults":{"unit":"d","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 30,
+      "type": "row",
+      "title": "03    Kubernetes, admission and workload security",
+      "gridPos": {"x":0,"y":21,"w":24,"h":1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 31,
+      "type": "stat",
+      "title": "Trivy · high-risk config",
+      "gridPos": {"x":0,"y":22,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "description": "High and critical misconfiguration findings.",
+      "targets": [
+        {"refId":"A","expr":"sum(trivy_resource_configaudits{severity=~\"Critical|High\"})","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 32,
+      "type": "stat",
+      "title": "Trivy · high-risk RBAC",
+      "gridPos": {"x":6,"y":22,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "description": "High and critical role findings.",
+      "targets": [
+        {"refId":"A","expr":"sum(trivy_role_rbacassessments{severity=~\"Critical|High\"})","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "K3s · API writes denied",
+      "gridPos": {"x":12,"y":22,"w":6,"h":4},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Authorization or admission failures. Check individual audit records privately.",
+      "targets": [
+        {"refId":"A","expr":"sum(count_over_time({job=\"kubernetes-audit\"} | json op=\"verb\", code=\"responseStatus.code\" | op=~\"create|update|patch|delete|deletecollection\" | code=~\"401|403\" | __error__=\"\" [$__range]))","datasource":{"type":"loki","uid":"loki"},"queryType":"instant"}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 34,
+      "type": "stat",
+      "title": "Falco · warning or higher",
+      "gridPos": {"x":18,"y":22,"w":6,"h":4},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Includes runtime detections from Falcosidekick.",
+      "targets": [
+        {"refId":"A","expr":"sum(count_over_time({rule=~\".+\",priority=~\"Warning|Error|Critical|Alert|Emergency\"} [$__range]))","datasource":{"type":"loki","uid":"loki"},"queryType":"instant"}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 40,
+      "type": "row",
+      "title": "04    Detection and response",
+      "gridPos": {"x":0,"y":26,"w":24,"h":1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 41,
+      "type": "stat",
+      "title": "CrowdSec · scrape",
+      "gridPos": {"x":0,"y":27,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "description": "1 = engine scrape reachable. Does not prove bouncer enforcement.",
+      "targets": [
+        {"refId":"A","expr":"max(up{job=\"crowdsec\"})","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 42,
+      "type": "stat",
+      "title": "Honeypot · connections",
+      "gridPos": {"x":6,"y":27,"w":6,"h":4},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Optional lab receiver, subject to loss.",
+      "targets": [
+        {"refId":"A","expr":"sum(count_over_time({job=\"cowrie-lab\"} |= \"cowrie.session.connect\" [$__range]))","datasource":{"type":"loki","uid":"loki"},"queryType":"instant"}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 43,
+      "type": "stat",
+      "title": "Honeypot · command events",
+      "gridPos": {"x":12,"y":27,"w":6,"h":4},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Counts command categories. Inputs stay on the decoy.",
+      "targets": [
+        {"refId":"A","expr":"sum(count_over_time({job=\"cowrie-lab\"} |= \"cowrie.command.input\" [$__range]))","datasource":{"type":"loki","uid":"loki"},"queryType":"instant"}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 44,
+      "type": "stat",
+      "title": "Prometheus · firing alerts",
+      "gridPos": {"x":18,"y":27,"w":6,"h":4},
+      "datasource": {"type":"prometheus","uid":"prometheus"},
+      "description": "All firing Prometheus alerts except Watchdog. No notification delivery guarantee.",
+      "targets": [
+        {"refId":"A","expr":"count(ALERTS{alertstate=\"firing\",alertname!=\"Watchdog\"}) or (0 * max(up == 1))","datasource":{"type":"prometheus","uid":"prometheus"},"instant":true,"range":false}
+      ],
+      "fieldConfig": {"defaults":{"unit":"short","noValue":"Unknown","color":{"mode":"fixed","fixedColor":"blue"}},"overrides":[]},
+      "options": {"colorMode":"value","graphMode":"none","reduceOptions":{"calcs":["lastNotNull"],"fields":"","values":false}}
+    },
+    {
+      "id": 50,
+      "type": "row",
+      "title": "05    Host audit and SIEM   /   latest summaries",
+      "gridPos": {"x":0,"y":31,"w":24,"h":1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 51,
+      "type": "logs",
+      "title": "Lynis · daily",
+      "gridPos": {"x":0,"y":32,"w":12,"h":5},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Hardening index, not a compliance percentage.",
+      "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
+      "targets": [
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-evidence\",collector=\"lynis\"} | json | __error__=\"\" | line_format `{{.status}}  ·  Index {{.index}}  ·  Warnings {{.warnings}}  ·  Suggestions {{.suggestions}}` | keep job","maxLines":1}
+      ]
+    },
+    {
+      "id": 52,
+      "type": "logs",
+      "title": "Wazuh · on demand",
+      "gridPos": {"x":12,"y":32,"w":12,"h":5},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Snapshot of findings, not a heartbeat. Check agent health in Wazuh.",
+      "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
+      "targets": [
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-import\",collector=\"wazuh\"} | json | __error__=\"\" | line_format `{{.findings_1h}} findings in the hour before import` | keep job","maxLines":1}
+      ]
+    },
+    {
+      "id": 60,
+      "type": "row",
+      "title": "06    Delivery and application security",
+      "gridPos": {"x":0,"y":37,"w":24,"h":1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 61,
+      "type": "logs",
+      "title": "Latest dev push · hourly refresh",
+      "gridPos": {"x":0,"y":38,"w":24,"h":5},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Skipped means out of scope. A successful advisory job can contain findings.",
+      "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
+      "targets": [
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-evidence\",collector=\"delivery\"} | json | __error__=\"\" | line_format `{{.status}}   ·   Gate {{.checks_gate}}   ·   SAST {{.checks_bandit}}   ·   SCA {{.checks_sca}}   ·   IaC {{.checks_checkov}} / {{.checks_trivy}}   ·   Kubesec {{.checks_kubesec}}   ·   Gitleaks {{.gitleaks}}   ·   Image scans   Homepage {{.checks_homepage}}   Dex {{.checks_dex}}` | keep job","maxLines":1}
+      ]
+    },
+    {
+      "id": 62,
+      "type": "logs",
+      "title": "OWASP ZAP · Homepage passive scan",
+      "gridPos": {"x":0,"y":43,"w":8,"h":6},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Imported alert types. Does not measure crawl coverage.",
+      "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
+      "targets": [
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-import\",collector=\"zap\"} | json | __error__=\"\" | line_format `High {{.high}}  ·  Medium {{.medium}}  ·  Low {{.low}}  ·  Info {{.info}}` | keep job","maxLines":1}
+      ]
+    },
+    {
+      "id": 63,
+      "type": "logs",
+      "title": "Trivy and CycloneDX · homepage",
+      "gridPos": {"x":8,"y":43,"w":8,"h":6},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Manually imported image snapshot. Digest and runtime match require operator verification.",
+      "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
+      "targets": [
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-import\",collector=\"image\"} | json | app=\"homepage\" | __error__=\"\" | line_format `Critical {{.critical}}  ·  High {{.high}}  ·  SBOM {{.components}} entries` | keep job","maxLines":1}
+      ]
+    },
+    {
+      "id": 64,
+      "type": "logs",
+      "title": "Trivy and CycloneDX · dex",
+      "gridPos": {"x":16,"y":43,"w":8,"h":6},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Manually imported image snapshot. Digest and runtime match require operator verification.",
+      "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
+      "targets": [
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"security-import\",collector=\"image\"} | json | app=\"dex\" | __error__=\"\" | line_format `Critical {{.critical}}  ·  High {{.high}}  ·  SBOM {{.components}} entries` | keep job","maxLines":1}
+      ]
+    },
+    {
+      "id": 400,
+      "type": "row",
+      "title": "Policy reports and node operations",
+      "gridPos": {"x":0,"y":49,"w":24,"h":1},
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 401,
+      "type": "logs",
+      "title": "Kyverno · report results and exception objects",
+      "gridPos": {"x":0,"y":50,"w":12,"h":6},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "Point-in-time report outcomes for existing resources. Check admission failures separately in the API log. An empty result set is inconclusive.",
+      "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
+      "targets": [
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{namespace=\"security-posture\",container=\"collector\"} |= \"kyverno-summary\" | json | __error__=\"\" | source=\"kyverno-summary\" | line_format `{{.status}}  ·  Reports {{.reports}}  ·  Fail {{.fail}}  ·  Warn {{.warn}}  ·  Error {{.error}}  ·  Exceptions {{.exceptions}}` | keep namespace","maxLines":1}
+      ]
+    },
+    {
+      "id": 402,
+      "type": "logs",
+      "title": "Ubuntu · pending updates and backup unit",
+      "gridPos": {"x":12,"y":50,"w":12,"h":6},
+      "datasource": {"type":"loki","uid":"loki"},
+      "description": "APT cache snapshot and local systemd evidence. A successful backup command does not prove recovery.",
+      "options": {"showTime":true,"showLabels":false,"showCommonLabels":false,"wrapLogMessage":true,"enableLogDetails":false,"sortOrder":"Descending","dedupStrategy":"none","prettifyLogMessage":false},
+      "targets": [
+        {"datasource":{"type":"loki","uid":"loki"},"refId":"A","queryType":"range","expr":"{job=\"node-maintenance\"} | json | __error__=\"\" | line_format `Updates {{.updates}}  ·  Security {{.security}}  ·  Reboot {{.reboot}}  ·  Restic unit {{.backup}}  ·  Last successful exit (UTC) {{.last_backup}}` | keep job","maxLines":1}
+      ]
+    }
+  ]
+}
