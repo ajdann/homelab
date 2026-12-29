@@ -229,6 +229,148 @@ spec:
     ingress:
       enabled: false
 
+    alerting:
+      homelab-security.yaml:
+        apiVersion: 1
+        groups:
+          - orgId: 1
+            name: Homelab detections
+            folder: Security signals
+            interval: 1m
+            rules:
+              - uid: lab-policy-feed
+                title: Policy summary missing
+                condition: B
+                data:
+                  - refId: A
+                    datasourceUid: loki
+                    relativeTimeRange: {from: 2400, to: 0}
+                    model:
+                      refId: A
+                      queryType: instant
+                      datasource: {type: loki, uid: loki}
+                      expr: 'sum(count_over_time({namespace="security-posture",container="collector"} |= "kyverno-summary" | json | status="observed" | __error__="" [40m])) or vector(0)'
+                      intervalMs: 1000
+                      maxDataPoints: 43200
+                  - refId: B
+                    datasourceUid: __expr__
+                    model:
+                      refId: B
+                      datasource: {type: __expr__, uid: __expr__}
+                      type: threshold
+                      expression: A
+                      conditions:
+                        - evaluator: {type: lt, params: [1]}
+                          operator: {type: and}
+                          query: {params: [B]}
+                          reducer: {type: last, params: []}
+                          type: query
+                noDataState: NoData
+                execErrState: Error
+                for: 5m
+                labels: {severity: warning, scope: private-lab}
+                annotations:
+                  summary: No nonempty policy snapshot reached Loki. Check the CronJob, report API and Alloy.
+              - uid: lab-falco
+                title: Falco critical runtime detection
+                condition: B
+                data:
+                  - refId: A
+                    datasourceUid: loki
+                    relativeTimeRange: {from: 300, to: 0}
+                    model:
+                      refId: A
+                      queryType: instant
+                      datasource: {type: loki, uid: loki}
+                      expr: 'sum(count_over_time({rule=~".+",priority=~"Critical|Alert|Emergency"} [5m])) or vector(0)'
+                      intervalMs: 1000
+                      maxDataPoints: 43200
+                  - refId: B
+                    datasourceUid: __expr__
+                    model:
+                      refId: B
+                      datasource: {type: __expr__, uid: __expr__}
+                      type: threshold
+                      expression: A
+                      conditions:
+                        - evaluator: {type: gt, params: [0]}
+                          operator: {type: and}
+                          query: {params: [B]}
+                          reducer: {type: last, params: []}
+                          type: query
+                noDataState: NoData
+                execErrState: Error
+                for: 0s
+                labels: {severity: critical, scope: private-lab}
+                annotations:
+                  summary: Check Falco rules, affected pods and API identities in the private timeline.
+              - uid: lab-ips
+                title: Inline IPS blocked alert
+                condition: B
+                data:
+                  - refId: A
+                    datasourceUid: loki
+                    relativeTimeRange: {from: 300, to: 0}
+                    model:
+                      refId: A
+                      queryType: instant
+                      datasource: {type: loki, uid: loki}
+                      expr: 'sum(count_over_time({job="suricata-ips"} | json kind="event_type", action="alert.action" | kind="alert" | action="blocked" | __error__="" [5m])) or vector(0)'
+                      intervalMs: 1000
+                      maxDataPoints: 43200
+                  - refId: B
+                    datasourceUid: __expr__
+                    model:
+                      refId: B
+                      datasource: {type: __expr__, uid: __expr__}
+                      type: threshold
+                      expression: A
+                      conditions:
+                        - evaluator: {type: gt, params: [0]}
+                          operator: {type: and}
+                          query: {params: [B]}
+                          reducer: {type: last, params: []}
+                          type: query
+                noDataState: NoData
+                execErrState: Error
+                for: 0s
+                labels: {severity: warning, scope: private-lab}
+                annotations:
+                  summary: Check the inline sensor verdict and proxy boundary before attributing traffic.
+              - uid: lab-decoy
+                title: Cowrie lab connection
+                condition: B
+                data:
+                  - refId: A
+                    datasourceUid: loki
+                    relativeTimeRange: {from: 300, to: 0}
+                    model:
+                      refId: A
+                      queryType: instant
+                      datasource: {type: loki, uid: loki}
+                      expr: 'sum(count_over_time({job="cowrie-lab"} |= "cowrie.session.connect" [5m])) or vector(0)'
+                      intervalMs: 1000
+                      maxDataPoints: 43200
+                  - refId: B
+                    datasourceUid: __expr__
+                    model:
+                      refId: B
+                      datasource: {type: __expr__, uid: __expr__}
+                      type: threshold
+                      expression: A
+                      conditions:
+                        - evaluator: {type: gt, params: [0]}
+                          operator: {type: and}
+                          query: {params: [B]}
+                          reducer: {type: last, params: []}
+                          type: query
+                noDataState: NoData
+                execErrState: Error
+                for: 0s
+                labels: {severity: warning, scope: private-lab}
+                annotations:
+                  summary: Verify that a private exercise was authorized and compare the session with the decoy log.
+
     # Grafana.ini configuration
     grafana.ini:
       # Served at grafana.${DOMAIN} (root) via Envoy Gateway subdomain routing.
