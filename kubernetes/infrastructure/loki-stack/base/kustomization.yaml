@@ -31,6 +31,7 @@ configMapGenerator:
     files:
       # Living Canvas flow map (edge->pod pipeline, colored by health). Phase A; see security-observability.md.
       - security-flow-map.json=dashboards/security-flow-map.json
+      - security-overview.json=dashboards/security-overview.json
       # Unified single-pane cockpit (all layers along the request path). See docs/security-architecture.md.
       - security-cockpit.json=dashboards/security-cockpit.json
       - security-investigation.json=dashboards/security-investigation.json

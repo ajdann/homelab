@@ -82,7 +82,25 @@ Roadmap and open hardening items (audit→enforce runbook, detection layer, goin
 
 ## Ubuntu host audit
 
-Run `sudo lynis audit system` on the Ubuntu guest after provisioning. Keep the raw report on the host.
+The Ubuntu host audit role schedules Lynis daily, first about 15 minutes after boot.
+Alloy sends only the audit summary or a failure status to Loki. On failure, read
+the diagnostic output on the host with `sudo journalctl -u homelab-lynis.service -n 100`.
+The root-only `/var/log/homelab-lynis/report.dat` holds the last successful report.
+The index depends on the Lynis version and profile. It is not a CIS compliance percentage.
+
+An unprivileged hourly timer reads public GitHub Actions metadata for the latest
+dev push. The run ID, revision, job outcomes and unexpired image bundle names
+distinguish skipped checks from successful scans. Bundles belong to the run and
+can include earlier attempts. Verify their digest and advisory findings in Actions.
+No token or artifact download is needed. Rate limits and API failures produce an
+unavailable event. The request discloses the node's egress IP to GitHub.
+
+During the final exercise compare `journalctl -u homelab-lynis -u homelab-delivery`
+with `{job="security-evidence"}` in Loki. Expect one daily audit and hourly workflow
+snapshots per master. Disable both homelab timers with `systemctl disable --now
+homelab-lynis.timer homelab-delivery.timer` and revert the role and Alloy changes
+to stop collection. A Git revert alone cannot remove installed units.
+
 auditd records changes to SSH, sudo and local account files. Use `sudo ausearch -k homelab_ssh_config -i`
 to inspect SSH configuration events. Track findings and retest in [#62](https://github.com/ajdann/homelab/issues/62).
 
