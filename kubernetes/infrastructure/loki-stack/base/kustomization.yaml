@@ -34,6 +34,7 @@ configMapGenerator:
       - security-overview.json=dashboards/security-overview.json
       # Unified single-pane cockpit (all layers along the request path). See docs/security-architecture.md.
       - security-cockpit.json=dashboards/security-cockpit.json
+      - security-investigation.json=dashboards/security-investigation.json
       # Attacker-focused: banned IPs, top source IPs, 4xx probing, scan pressure + world map (geoip-ready).
       - threats-origins.json=dashboards/threats-origins.json
       # "Rules in place": actual enforced NetworkPolicy/HostFW/PSA/nftables rules to verify minimal ingress/egress.
