@@ -10,6 +10,19 @@ Checkov reports passed, failed and skipped policies. Trivy reports evaluations a
 
 Reproduce on Linux with the workflow tool versions, jq and kustomize. Set GITHUB_STEP_SUMMARY to a temporary file and run each script under scripts/ci with bash. The scripts only render and inspect configuration.
 
+## Kubesec coverage
+
+The [Kubesec workflow](../.github/workflows/kubesec.yml) scans workloads and
+RBAC bindings twice, once in tracked Kubernetes YAML and once in the dev
+Kustomize output. Report counts overlap. The source pass also covers inactive
+components. Chart internals, custom resources and other unsupported kinds do
+not receive Kubesec scores. Inspect those separately.
+
+Scores remain advisory. Download failures, invalid schemas, empty input or a
+mismatch between selected objects and valid reports fail CI. Update the Linux
+binary checksum with the release and review the pinned Kubernetes 1.34 schema
+snapshot when changing the target API baseline.
+
 ## PR report
 
 On PRs from this repository, the Security checks workflow calls three independently configured workflows (checkov.yml, trivy.yml and ansible-sca.yml). It updates one comment after the three jobs finish. Each row shows the job result, a short findings preview when available and the report links to the full Actions run. The three scan jobs run with read-only permissions. A separate job can write the comment and does not check out the branch. Fork PRs retain the job summaries in Actions.

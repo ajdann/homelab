@@ -37,16 +37,24 @@ and readiness. Check that an unrelated monitoring pod cannot reach port 3100 and
 each writer is denied query access. Reverting the policy changes restores the previous
 broader ingress.
 
-### Hubble denied flows
+### Hubble connection history
 
-Cilium exports policy-denied flows to a node-local file with 10 MB rotation and two backups.
-Alloy ships the active file once under `{job="hubble-drops"}`. The field mask keeps
-timestamp, verdict, drop reason, source and destination workload names, direction and L4
-metadata. Port information remains in the event body, not in Loki labels.
+Cilium exports policy denials and forwarded TCP SYN observations in the original
+direction. Alloy tails one file and routes the latter to `{job="hubble-forwarded"}`
+with a per-node token bucket (2 records/s, burst 20). The existing
+`{job="hubble-drops"}` stream bypasses that limit. Both share the exporter
+file (10 MB plus two rotations), so disk pressure or a slow reader can still
+lose either type. First startup skips old events.
 
-First startup starts at the end of an existing file. Confirm the exporter path, file
-permissions, rotation and delivery on the VM. The configured Loki claim is 5 GiB, so
-measure event volume before broadening the filter or retention.
+Use the flow time, direction, endpoint IPs, workloads and ports to investigate a
+time window privately. SYNs may repeat across observation points or retransmissions.
+A forwarded SYN cannot establish that a handshake or request succeeded. Check the
+Envoy response separately. NAT and proxies change the addresses visible to Hubble.
+
+At 1 KiB per forwarded record the sustained budget adds about 506 MiB per node
+over 72 hours before compression. Measure actual bytes against the shared 5 GiB
+Loki claim, compare both streams with Hubble and check rotations and rate drops.
+Revert both Cilium value files and the Alloy change together to restore denial-only export.
 
 ### Linux authentication
 
