@@ -94,6 +94,41 @@ spec:
             }
           }
 
+          discovery.relabel "evidence" {
+            targets = []
+
+            rule {
+              source_labels = ["__journal__systemd_unit", "__journal__transport"]
+              regex         = "homelab-(lynis|delivery)[.]service;stdout"
+              action        = "keep"
+            }
+
+            rule {
+              source_labels = ["__journal__systemd_unit"]
+              regex         = "homelab-(lynis|delivery)[.]service"
+              target_label  = "collector"
+              replacement   = "$1"
+            }
+          }
+
+          loki.source.journal "evidence" {
+            path          = "/var/log/host/journal"
+            max_age       = "26h"
+            labels        = { job = "security-evidence" }
+            relabel_rules = discovery.relabel.evidence.rules
+            forward_to    = [loki.process.evidence.receiver]
+          }
+
+          loki.process "evidence" {
+            forward_to = [loki.write.homelab.receiver]
+
+            // stdout and stderr share a journal transport. Ship only the Lynis summary.
+            stage.match {
+              selector = `{collector="lynis"} !~ "^\\x7b\\x22source\\x22:\\x22lynis\\x22,\\x22status\\x22:(\\x22(failed|invalid_report)\\x22|\\x22complete\\x22,\\x22index\\x22:[0-9]+,\\x22warnings\\x22:[0-9]+,\\x22suggestions\\x22:[0-9]+)\\x7d$"`
+              action   = "drop"
+            }
+          }
+
           discovery.relabel "host_auth" {
             targets = []
 
@@ -182,11 +217,30 @@ spec:
 
           loki.source.file "hubble_drops" {
             targets = [{ job = "hubble-drops", __path__ = "/var/log/hubble/events.log" }]
-            forward_to = [loki.write.homelab.receiver]
+            forward_to = [loki.process.hubble.receiver]
             tail_from_end = true
 
             file_match {
               enabled = true
+            }
+          }
+
+          loki.process "hubble" {
+            forward_to = [loki.write.homelab.receiver]
+
+            // Keep the denial stream independent of the new connection budget.
+            stage.match {
+              selector = `{job="hubble-drops"} |= "FORWARDED"`
+
+              stage.static_labels {
+                values = { job = "hubble-forwarded" }
+              }
+
+              stage.limit {
+                rate  = 2
+                burst = 20
+                drop  = true
+              }
             }
           }
 

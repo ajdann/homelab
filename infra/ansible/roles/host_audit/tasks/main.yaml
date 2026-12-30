@@ -54,3 +54,47 @@
           or 'homelab_sudo_config' not in host_audit_active_rules.stdout
           or 'homelab_local_identity' not in host_audit_active_rules.stdout
       changed_when: true
+
+    - name: Install HTTPS and JSON tools for public workflow metadata
+      ansible.builtin.apt:
+        name: [ca-certificates, curl, jq]
+        state: present
+
+    - name: Create the local executable directory
+      ansible.builtin.file:
+        path: /usr/local/libexec
+        state: directory
+        owner: root
+        group: root
+        mode: '0755'
+
+    - name: Install evidence collectors
+      ansible.builtin.copy:
+        src: "{{ item }}-summary.sh"
+        dest: "/usr/local/libexec/homelab-{{ item }}"
+        owner: root
+        group: root
+        mode: '0755'
+      loop: [lynis, delivery]
+
+    - name: Install audit and delivery units
+      ansible.builtin.copy:
+        src: "{{ item }}"
+        dest: "/etc/systemd/system/{{ item }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - homelab-lynis.service
+        - homelab-lynis.timer
+        - homelab-delivery.service
+        - homelab-delivery.timer
+      register: evidence_units
+
+    - name: Schedule evidence refresh
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        enabled: true
+        daemon_reload: "{{ evidence_units.changed }}"
+        state: "{{ 'restarted' if evidence_units.changed else 'started' }}"
+      loop: [homelab-lynis.timer, homelab-delivery.timer]
