@@ -17,6 +17,30 @@ At 12:00 UTC a suspended CronJob reads Suspended even if its last successful run
 
 Run `python tests/cockpit.py --promql` with promtool installed. The test evaluates the dashboard query over four synthetic time series scenarios. Revert the dashboard change through Git if the panel or links regress.
 
+## Grafana detections
+
+Open **Alerting → Alert rules → Security signals**. The private Grafana
+evaluator queries Loki once a minute. These rules use one alert instance
+per category. No notification channel or automatic blocking is added.
+Check existing Grafana routes before activation. Prometheus Alertmanager
+and its firing count are separate.
+
+| Signal | First decision |
+| --- | --- |
+| No populated policy summary for 40 minutes plus 5 minutes pending | Check the report API and collector Job before investigating Alloy. Resume only after a new nonempty snapshot. |
+| Critical or higher Falco event | Identify the workload and preserve the matching audit IDs before containment. |
+| Inline IPS blocked alert | Confirm the sensor and action, then check the upstream service for impact. Never ban the relay as a client. |
+| Cowrie connection | Match the session to a scheduled private exercise. Stop the guest and receiver if contact was unexpected. |
+
+The three event rules look back five minutes. Several events can keep one
+alert open. Quiet sources give no assurance of ingestion. Treat query errors
+as loss of visibility. Use [incident response](incident-response.md) for
+containment. During the final exercise check firing, grouping and recovery
+against original timestamps. For rollback, provision `deleteRules` entries
+for the four UIDs in the same Grafana alerting file instead of the group.
+Confirm removal before reverting the file. Removing a file alone can leave
+persisted rules behind.
+
 ## Alertmanager
 
 The internal Alertmanager shows SecurityPostureCollectorStale after the last success has been older than 35 minutes for another five minutes. It shows SecurityPostureCollectorUnknown after 35 minutes without a usable success timestamp. A reported suspension suppresses both. After recovery verify a new success timestamp and a new Loki snapshot. Alert delivery uses the existing internal view and receiver configuration.
