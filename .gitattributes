@@ -4,3 +4,6 @@
 *.yaml text eol=lf
 *.yml text eol=lf
 infra/ansible/roles/k3s_backup/files/* text eol=lf
+infra/ansible/roles/unattended_upgrades/files/* text eol=lf
+infra/ansible/roles/host_audit/files/*.service text eol=lf
+infra/ansible/roles/host_audit/files/*.timer text eol=lf

@@ -32,3 +32,11 @@ jobs:
       reportTitle: Homepage baseline
     sites:
       - https://homepage.home.lab
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: /zap/reports
+      reportFile: homepage-baseline.json
+      reportTitle: Homepage baseline
+    sites:
+      - https://homepage.home.lab

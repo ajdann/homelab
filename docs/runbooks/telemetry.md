@@ -20,3 +20,21 @@ Run `python tests/cockpit.py --promql` with promtool installed. The test evaluat
 ## Alertmanager
 
 The internal Alertmanager shows SecurityPostureCollectorStale after the last success has been older than 35 minutes for another five minutes. It shows SecurityPostureCollectorUnknown after 35 minutes without a usable success timestamp. A reported suspension suppresses both. After recovery verify a new success timestamp and a new Loki snapshot. Alert delivery uses the existing internal view and receiver configuration.
+
+## Missing Ubuntu maintenance status
+
+When Ubuntu automatic updates are enabled, expect an hourly
+`{job="node-maintenance"}` record. Alloy may skip the first entry if it
+starts after the timer. After two hours without a sample, check
+`systemctl status homelab-maintenance.timer homelab-maintenance.service`
+and the last line of `/var/log/homelab-maintenance/status.log` before checking
+Alloy. An absent timer is expected if the Ubuntu update role was disabled
+at install. The update counts reflect local APT metadata. Verify list freshness
+and the last unattended upgrade before drawing conclusions.
+
+Compare reboot and time synchronization fields with `/run/reboot-required`
+and `timedatectl`. The backup fields show the optional timer state and last
+local Restic success marker. Verify the remote snapshot separately and
+rehearse a restore before relying on it. To roll back reporting, disable
+`homelab-maintenance.timer` with `systemctl disable --now` and revert the
+role and Alloy target. Leave scheduled updates and backups intact.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh lynis evidence
+
+[Timer]
+OnBootSec=15min
+OnUnitActiveSec=1d
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh host maintenance status hourly
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=1h
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

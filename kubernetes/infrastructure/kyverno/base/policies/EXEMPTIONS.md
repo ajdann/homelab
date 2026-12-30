@@ -11,6 +11,20 @@ Two mechanisms:
 
 ---
 
+## Report coverage
+
+The 15-minute posture job lists [policy reports](https://kyverno.io/docs/guides/reports/)
+and PolicyException objects across namespaces. Its service account can read full
+objects. Only counts go to the `kyverno-summary` event in Loki. Totals include
+all producers using the report API. An exception can cover many resources.
+Inline exclusions are outside that count.
+
+Compare the last snapshot with Policy Reporter and the exception list during
+the final exercise. An empty list is inconclusive. A failed read emits
+`unavailable` and fails the job. Review denied requests separately in K3s
+audit logs because rejected objects may never appear in reports. To stop
+collection revert the collector and its extra list permissions together.
+
 ## Global policy excludes (every policy)
 
 These namespaces are excluded on most workload policies:
