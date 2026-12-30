@@ -1,6 +1,6 @@
 ---
 # The collector renders "the rules in place" from the live cluster into a single readable report on
-# stdout. Promtail scrapes the pod's stdout into Loki (job/namespace labels), and the "Security Posture"
+# stdout. Alloy scrapes the pod's stdout into Loki (job/namespace labels), and the "Security Posture"
 # Grafana dashboard shows the latest report per section. See docs/research/security-observability.md.
 apiVersion: v1
 kind: ConfigMap
@@ -41,7 +41,7 @@ data:
     echo
 
     echo "########## 1. CILIUM HOST FIREWALL (CiliumClusterwideNetworkPolicy) ##########"
-    echo "# Enforced on the node host endpoint. Should allow only SSH / Tailscale / health + deny the rest."
+    echo "# Inspect enableDefaultDeny and verify enforcement separately on the node."
     kubectl get ciliumclusterwidenetworkpolicies.cilium.io -o json 2>/dev/null | jq -r "$JQ_POL" || echo "(none / not readable)"
     echo
 
@@ -62,3 +62,24 @@ data:
       | jq -r '.items[] | "- [" + .metadata.name + "] PSA enforce=" + (.metadata.labels["pod-security.kubernetes.io/enforce"] // "-") + " warn=" + (.metadata.labels["pod-security.kubernetes.io/warn"] // "-") + " audit=" + (.metadata.labels["pod-security.kubernetes.io/audit"] // "-")'
     echo
     echo "================ END POSTURE ($ts) ================"
+
+    # Only summary counts leave this process. Do not print policy messages or object names.
+    report_totals() {
+      kubectl get "$1" -A --request-timeout=15s --chunk-size=50 \
+        -o 'go-template={{range .items}}{{if .summary}}{{or .summary.fail 0}} {{or .summary.warn 0}} {{or .summary.error 0}}{{else}}invalid{{end}}{{"\n"}}{{end}}' |
+        awk 'NF!=3 || /[^0-9 ]/ {bad=1} {f+=$1; w+=$2; e+=$3}
+          END {if (bad) exit 1; printf "[%d,%d,%d,%d]",NR,f,w,e}'
+    }
+    # Preserve the earlier network report if Kyverno is not ready yet.
+    set -o pipefail
+    if ns=$(report_totals policyreports.wgpolicyk8s.io) &&
+       cluster=$(report_totals clusterpolicyreports.wgpolicyk8s.io) &&
+       exceptions=$(kubectl get policyexceptions.kyverno.io -A --request-timeout=15s -o name | wc -l); then
+      jq -cn --argjson a "$ns" --argjson b "$cluster" --argjson ex "$exceptions" '
+        {source:"kyverno-summary",reports:($a[0]+$b[0]),fail:($a[1]+$b[1]),
+         warn:($a[2]+$b[2]),error:($a[3]+$b[3]),exceptions:$ex} |
+        .status=(if .reports==0 then "empty" else "observed" end)'
+    else
+      echo '{"source":"kyverno-summary","status":"unavailable"}'
+      exit 1
+    fi
