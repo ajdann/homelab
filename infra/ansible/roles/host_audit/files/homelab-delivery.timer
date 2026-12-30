@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh delivery evidence
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1h
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

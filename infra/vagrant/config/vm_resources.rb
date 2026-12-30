@@ -31,6 +31,7 @@ VM_RESOURCES = {
   "honeypot" => {
     enabled: false,
     build_image: false,
+    serial_events: false,
     cpus: 1,
     memory: 1024,
     ip: "192.168.225.10",

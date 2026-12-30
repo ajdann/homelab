@@ -8,7 +8,7 @@ hardening tracker in [../research/security-hardening.md](../research/security-ha
 
 | Signal | Where |
 |--------|-------|
-| Runtime anomaly (shell in container, sensitive file read, unexpected exec) | **Falco** → Loki (`{job=~".*falco.*"}`) + Falco dashboard |
+| Runtime anomaly (shell in container, sensitive file read, unexpected exec) | **Falco** → Loki (`{rule=~".+"}`) + Falco dashboard |
 | Malicious IP / brute force on the host | **CrowdSec** decisions → Loki (`{job="crowdsec"}`) + metrics dashboard |
 | Public scan / port exposure | nftables backstop drop-rate alert + **External Port Scan** GitHub Action |
 | API abuse / privilege change / secret access | **K8s audit log** → Loki (`{job="kubernetes-audit"} | json`) |
@@ -17,6 +17,28 @@ hardening tracker in [../research/security-hardening.md](../research/security-ha
 | Availability / cert expiry / firewall integrity | **PrometheusRule** `homelab-security-alerts` → Alertmanager UI |
 | "Is anything broken right now" | `scripts/security-smoke-test.sh` (positive + guardrail checks) |
 
+## Investigate a signal
+
+Open **Security investigation** in private Grafana. Limit the UTC window to
+a few minutes and filter by a pod name, IP, request ID or decoy session.
+The filter searches the displayed fields only. Clear it between pivots.
+
+- Start at the sensor. Match Suricata flow IDs within one sensor and period.
+  Check the IPS action separately. A forwarded SYN, HTTP response and blocked
+  packet describe different observations. Confirm the address at the trust
+  boundary before considering a ban. A relay can hide the client.
+- Use Envoy's upstream address to locate a Hubble endpoint at that time.
+  Check the namespace and pod against Falco, then use the audit ID to inspect
+  the API caller and response. IPs are reusable. Record unresolved links.
+- A Cowrie session belongs to the isolated lab. Correlate only within that
+  exercise. Stop the receiver on unexpected data and preserve the local log
+  privately. Never copy credentials or commands into an issue.
+
+Record UTC time, source, scoped identifiers and the decision before containment.
+The dashboard limits lines per source. For missing data check the reader and
+original source before declaring a quiet window. Confirm the timeline with
+controlled events in the final exercise before relying on it.
+
 ## Incident response (NIST-style: detect → contain → eradicate → recover)
 
 1. **Triage / scope.** Confirm the signal (Falco/CrowdSec/audit). Identify the workload, namespace, source IP,
@@ -24,11 +46,11 @@ hardening tracker in [../research/security-hardening.md](../research/security-ha
    `{job="kubernetes-audit"} | json | user_username=~".*" | verb=~"create|delete|patch"`.
 2. **Contain.**
    - Compromised **pod/workload**: `kubectl scale deploy/<x> --replicas=0` (or `cordon`+`delete pod`). Its
-     egress is already default-deny (no C2) and it can't reach other namespaces (default-deny ingress).
+     effective ingress and egress must be checked against live policy and observed traffic.
    - Malicious **external IP**: CrowdSec auto-bans via the nftables bouncer; add a manual decision with
      `cscli decisions add --ip <ip> --duration 24h` on the node.
-   - Compromised **namespace**: it is already egress/ingress default-denied; tighten further by scaling it to
-     zero. A stolen SA token is limited by minimal RBAC + `automountServiceAccountToken: false` where set.
+   - Compromised **namespace**: verify isolation, constrain affected workloads and review
+     actual service account permissions and token mounts before restoring access.
    - **Node / host** compromise: isolate via the provider console; the nftables backstop already blocks all
      non-SSH/Tailscale public ingress.
 3. **Eradicate.** Remove the malicious workload (GitOps: revert the offending commit; Flux re-reconciles the

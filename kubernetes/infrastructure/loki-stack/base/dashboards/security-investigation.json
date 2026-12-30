@@ -1,0 +1,449 @@
+{
+  "annotations": {
+    "list": []
+  },
+  "description": "Follow observed addresses, Envoy requests, workload activity and lab sessions in a shared UTC window.",
+  "editable": false,
+  "graphTooltip": 1,
+  "links": [
+    {
+      "title": "Security cockpit",
+      "url": "/d/homelab-security-cockpit",
+      "type": "link",
+      "includeVars": false,
+      "keepTime": true,
+      "targetBlank": false
+    }
+  ],
+  "liveNow": false,
+  "refresh": "1m",
+  "schemaVersion": 39,
+  "tags": [
+    "security",
+    "homelab"
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "textbox",
+        "name": "focus",
+        "label": "Contains",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [],
+        "hide": 0,
+        "skipUrlSync": true
+      }
+    ]
+  },
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "timezone": "utc",
+  "title": "Security investigation · private",
+  "uid": "homelab-investigation",
+  "version": 1,
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Start with a narrow time range",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 5
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Enter an observed IP, pod, namespace, route, request ID or lab session above. Clear the filter to see neighbouring activity. Each panel searches its **displayed line**. Times are UTC and can include shipping delay.\n\nA proxy can replace an address. Compare Envoy’s upstream with the pod IP at that time. A matching timestamp alone cannot identify a user. Inspect originals only in private Explore."
+      }
+    },
+    {
+      "id": 2,
+      "type": "logs",
+      "title": "Activity timeline · newest first · up to 40 lines per source",
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 24,
+        "h": 12
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Independent observations interleaved by Loki timestamp. Rows may describe unrelated activities. Narrow the time range before interpreting gaps.",
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{job=~\"suricata|suricata-ips\"} | json | __error__=\"\" | event_type=~\"alert|drop|flow|dns|tls|http\" | line_format `{{.job}}  {{.event_type}}  {{.src_ip}}:{{.src_port}} → {{.dest_ip}}:{{.dest_port}}  {{.proto}}  {{.alert_signature}} {{.alert_action}} {{.verdict_action}}  flow={{.flow_id}}` |= \"$focus\"",
+          "maxLines": 40
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "B",
+          "queryType": "range",
+          "expr": "{namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code!=\"\" | line_format `Envoy  peer={{.downstream_remote_address}} → {{.upstream_host}}  {{.method}} {{._authority}}{{regexReplaceAll \"[?].*\" .x_envoy_origin_path \"\"}}  {{.response_code}}  {{.route_name}}  request={{.x_request_id}}` |= \"$focus\" | keep namespace, job, pod",
+          "maxLines": 40
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "C",
+          "queryType": "range",
+          "expr": "{job=~\"hubble-drops|hubble-forwarded\"} | json | __error__=\"\" | flow_verdict!=\"\" | line_format `Hubble  {{.flow_verdict}} {{.flow_drop_reason_desc}} {{.flow_traffic_direction}}  {{.flow_source_namespace}}/{{.flow_source_pod_name}} {{.flow_IP_source}} → {{.flow_destination_namespace}}/{{.flow_destination_pod_name}} {{.flow_IP_destination}} {{if .flow_l4_TCP_destination_port}}TCP/{{.flow_l4_TCP_destination_port}}{{else if .flow_l4_UDP_destination_port}}UDP/{{.flow_l4_UDP_destination_port}}{{end}}  {{.flow_time}}` |= \"$focus\"",
+          "maxLines": 40
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "D",
+          "queryType": "range",
+          "expr": "{job=\"kubernetes-audit\"} | json | __error__=\"\" | verb=~\"create|update|patch|delete|deletecollection|impersonate|connect\" | line_format `K3s  {{.user_username}}  {{.verb}} {{.objectRef_namespace}}/{{.objectRef_resource}}/{{.objectRef_name}} {{.objectRef_subresource}}  {{.responseStatus_code}}  audit={{.auditID}}` |= \"$focus\" | keep namespace, job, pod",
+          "maxLines": 40
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "E",
+          "queryType": "range",
+          "expr": "{rule=~\".+\"} | line_format `Falco  {{.priority}}  {{.rule}}  {{.k8s_ns_name}}/{{.k8s_pod_name}}` |= \"$focus\"",
+          "maxLines": 40
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "F",
+          "queryType": "range",
+          "expr": "{job=\"linux-auth\"} | line_format `Ubuntu  {{.auth_source}}  {{ __line__ }}` |= \"$focus\"",
+          "maxLines": 40
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "G",
+          "queryType": "range",
+          "expr": "{job=\"cowrie-lab\"} | json | __error__=\"\" | line_format `Cowrie  {{.session}}  {{.event}}` |= \"$focus\"",
+          "maxLines": 40
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "H",
+          "queryType": "range",
+          "expr": "{namespace=\"dex\"} |~ \"(?i)login successful|login failed|invalid credentials|failed to authenticate\" | line_format `Dex  {{if contains \"login successful\" (lower (__line__))}}login successful{{else}}authentication error{{end}}` |= \"$focus\"",
+          "maxLines": 40
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "row",
+      "title": "Network path",
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 4,
+      "type": "logs",
+      "title": "Suricata · sensor, action and flow ID",
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "An alert is not proof of a block. Check the IPS verdict. Host IDS and loopback IPS cover different paths.",
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{job=~\"suricata|suricata-ips\"} | json | __error__=\"\" | event_type=~\"alert|drop|flow|dns|tls|http\" | line_format `{{.job}}  {{.event_type}}  {{.src_ip}}:{{.src_port}} → {{.dest_ip}}:{{.dest_port}}  {{.proto}}  {{.alert_signature}} {{.alert_action}} {{.verdict_action}}  flow={{.flow_id}}` |= \"$focus\"",
+          "maxLines": 80
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "logs",
+      "title": "Envoy · peer, upstream, route and request ID",
+      "gridPos": {
+        "x": 12,
+        "y": 18,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Query strings omitted. A peer can be the Tailscale relay. Never base a ban on an unverified forwarded header.",
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{namespace=\"envoy-gateway-system\"} | json | __error__=\"\" | response_code!=\"\" | line_format `Envoy  peer={{.downstream_remote_address}} → {{.upstream_host}}  {{.method}} {{._authority}}{{regexReplaceAll \"[?].*\" .x_envoy_origin_path \"\"}}  {{.response_code}}  {{.route_name}}  request={{.x_request_id}}` |= \"$focus\" | keep namespace, job, pod",
+          "maxLines": 80
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "logs",
+      "title": "Hubble · forwarded TCP starts and policy drops",
+      "gridPos": {
+        "x": 0,
+        "y": 27,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Sampled SYN observations may repeat. Endpoint IPs are valid only at observation time.",
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{job=~\"hubble-drops|hubble-forwarded\"} | json | __error__=\"\" | flow_verdict!=\"\" | line_format `Hubble  {{.flow_verdict}} {{.flow_drop_reason_desc}} {{.flow_traffic_direction}}  {{.flow_source_namespace}}/{{.flow_source_pod_name}} {{.flow_IP_source}} → {{.flow_destination_namespace}}/{{.flow_destination_pod_name}} {{.flow_IP_destination}} {{if .flow_l4_TCP_destination_port}}TCP/{{.flow_l4_TCP_destination_port}}{{else if .flow_l4_UDP_destination_port}}UDP/{{.flow_l4_UDP_destination_port}}{{end}}  {{.flow_time}}` |= \"$focus\"",
+          "maxLines": 80
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Identity and workloads",
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 8,
+      "type": "logs",
+      "title": "Ubuntu authentication and Dex login signals",
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Dex text matches are best effort. An SSH category has no account identity.",
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{job=\"linux-auth\"} | line_format `Ubuntu  {{.auth_source}}  {{ __line__ }}` |= \"$focus\"",
+          "maxLines": 80
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "B",
+          "queryType": "range",
+          "expr": "{namespace=\"dex\"} |~ \"(?i)login successful|login failed|invalid credentials|failed to authenticate\" | line_format `Dex  {{if contains \"login successful\" (lower (__line__))}}login successful{{else}}authentication error{{end}}` |= \"$focus\"",
+          "maxLines": 80
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "logs",
+      "title": "K3s writes and Falco runtime rules",
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "API metadata identifies the calling principal. A service account is not necessarily the end user.",
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{job=\"kubernetes-audit\"} | json | __error__=\"\" | verb=~\"create|update|patch|delete|deletecollection|impersonate|connect\" | line_format `K3s  {{.user_username}}  {{.verb}} {{.objectRef_namespace}}/{{.objectRef_resource}}/{{.objectRef_name}} {{.objectRef_subresource}}  {{.responseStatus_code}}  audit={{.auditID}}` |= \"$focus\" | keep namespace, job, pod",
+          "maxLines": 80
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "B",
+          "queryType": "range",
+          "expr": "{rule=~\".+\"} | line_format `Falco  {{.priority}}  {{.rule}}  {{.k8s_ns_name}}/{{.k8s_pod_name}}` |= \"$focus\"",
+          "maxLines": 80
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "logs",
+      "title": "Isolated Cowrie · compare events with the same session",
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 7
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "description": "Optional Windows receiver. Categories only. Treat the guest as untrusted. No shared identity with the real cluster.",
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "enableLogDetails": true,
+        "sortOrder": "Descending",
+        "dedupStrategy": "none",
+        "prettifyLogMessage": false
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{job=\"cowrie-lab\"} | json | __error__=\"\" | line_format `Cowrie  {{.session}}  {{.event}}` |= \"$focus\"",
+          "maxLines": 80
+        }
+      ]
+    }
+  ]
+}

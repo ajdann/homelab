@@ -56,9 +56,28 @@ see [identity.md](identity.md).
 
 ## Dashboards
 
-Curated dashboards ship as ConfigMaps and are auto-loaded by Grafana (sidecar). Folders include
-**Security** (Falco, Kubescape, Trivy) and infra/health boards. Details:
-[../kubernetes/infrastructure/loki-stack/base/README.md](../kubernetes/infrastructure/loki-stack/base/README.md).
+From Homelab Overview choose **Security** for the operator view. **Presentation**
+opens aggregate panels for a supervised walkthrough. Grafana loads these
+[dashboard files](../kubernetes/infrastructure/loki-stack/base/dashboards/) through
+the Helm file provider. Keep the whole instance private. Hiding fields or
+providing a Viewer role does not isolate the underlying data sources.
+Use reviewed, cropped screenshots for a public portfolio.
+
+| Evidence | What to check before presenting |
+| --- | --- |
+| Firewall, CrowdSec, Suricata and Hubble | Distinguish exporter availability, observed packet decisions, signature matches and inline blocks. The relay can hide source IPs. |
+| Dex, Envoy and Ubuntu | Separate discovery reachability, request status and actual access events. The probes originate inside K3s. |
+| K3s, Kyverno, Trivy Operator and Falco | Compare the policy snapshot, pod readiness, failed controls and runtime detections. Check actual admission results in Policy Reporter. |
+| Lynis | Read the timestamp and warning count of the last successful audit together. A blank panel means no success was observed in Loki. Inspect the host journal for errors. |
+| CI and supply chain | Compare the hourly snapshot against the dev SHA. A skipped or advisory job says nothing about the absence of findings. Confirm the imported SBOM digest. |
+| Wazuh | Open [Wazuh](../infra/vagrant/wazuh/README.md) on the VM host. In Threat Hunting, trace a Suricata finding to its agent, rule and source event. |
+| ZAP and Cowrie | Import a fresh ZAP summary for the approved baseline. Cowrie contributes categories and pseudonymous session IDs during a private exercise. |
+
+An empty panel is inconclusive. Check the selected window, source and last
+ingestion time. Open **Investigate this window** in Security Cockpit to view the event timeline for the selected period. Use **Security Flow Map** to review traffic. See [incident response](runbooks/incident-response.md).
+Before using the dashboards, compare a known event with each source, check
+behavior with missing input and review the visible fields. Revert the dashboard
+files, home links and ConfigMap registration together to restore the old view.
 
 ## Storage & retention
 
