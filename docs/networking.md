@@ -156,16 +156,34 @@ Host administration → VirtualBox console only in lab mode
   power off the VM. Save only redacted evidence. Recreate from a clean box
   before connecting the VM to NAT again. Do not reuse the test credentials.
 
-### Planned telemetry boundary
+### Optional live session metadata (Windows host)
 
-Use a second internal segment with only the decoy and a dedicated receiver.
-Allow one TCP destination and port for logs, with the receiver accepting
-connections only from the decoy, no IP forwarding and no route to the LAN,
-K3s or tailnet. Rate-limit accepted events and enforce a bounded retention
-policy on the receiver. Allow only event type, timestamp and synthetic
-session ID. Drop usernames, passwords, commands, payloads and packet captures
-from exports. Transfer sanitized events to the dashboard from outside the
-decoy segment after testing the boundary. The first draft has local logs only.
+The private lab can use COM2 instead of a network receiver. See [ADR 0003](decisions/0003-isolate-cowrie.md).
+Keep `serial_events: false` outside the exercise. With the VM off and build mode
+disabled, set it to true. Start the receiver in PowerShell 7.2+ as the same local
+user that runs VirtualBox **before** boot. The VM needs the named pipe at startup.
+
+```powershell
+./infra/vagrant/honeypot/Receive-Cowrie.ps1
+```
+
+Preview prints only a synthetic session ID and an allowlisted event name.
+For a separate delivery exercise, first verify the Kubernetes context and bind
+`kubectl -n monitoring port-forward --address 127.0.0.1 service/loki 13100:3100`
+on a trusted, single-user workstation. Launch the receiver with `-Send` before
+boot. This temporary admin tunnel gives local processes full Loki access.
+Close it immediately after the exercise. Keep Grafana private.
+
+After the isolation checks above and starting Cowrie, run
+`sudo systemctl start cowrie-events.service` from the console before connecting
+the test client. Compare new connect, login, command and close categories with
+`{job="cowrie-lab"}`. Loki uses receiver time. Up to five events per second pass.
+Loss, delay and forged events are possible. Disconnect stops delivery and there
+is no replay. Compare counts with the local log and verify that no command,
+username, password or source address leaves the decoy. The synthetic client
+is the only allowed network peer. Stop the export service, shut down and
+disable serial events before the next boot. Revert and rebuild to remove it.
+This profile must stay off the public Internet.
 
 ## Reference
 

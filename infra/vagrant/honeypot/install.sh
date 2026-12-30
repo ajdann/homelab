@@ -17,7 +17,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends python3-venv nftables
+apt-get install -y --no-install-recommends python3-venv nftables jq
 if ! id cowrie >/dev/null 2>&1; then
     useradd --system --home-dir /var/lib/cowrie --shell /usr/sbin/nologin --user-group cowrie
 fi
@@ -104,5 +104,42 @@ ReadWritePaths=/var/lib/cowrie
 ReadOnlyPaths=/var/lib/cowrie/etc
 MemoryMax=512M
 EOF
+
+# Lab-only event projection. The operator starts this unit manually after isolation checks.
+cat > /etc/systemd/system/cowrie-events.service <<'EOF'
+[Unit]
+Description=Export selected Cowrie session events to COM2
+BindsTo=cowrie-honeypot.service
+After=cowrie-honeypot.service
+ConditionPathExists=/etc/homelab-honeypot/activated
+ConditionPathExists=/dev/ttyS1
+
+[Service]
+User=cowrie
+Group=cowrie
+ExecStart=/usr/local/bin/cowrie-events
+StandardOutput=tty
+TTYPath=/dev/ttyS1
+StandardError=null
+MemoryMax=64M
+CPUQuota=10%
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+EOF
+cat > /usr/local/bin/cowrie-events <<'EOF'
+#!/bin/bash
+set -euo pipefail
+tail -n0 -F /var/lib/cowrie/var/log/cowrie/cowrie.json |
+    jq --unbuffered -Rr '
+        fromjson? | objects |
+        select((.session|type)=="string" and (.eventid|type)=="string") |
+        select(.session | test("\\A[0-9a-f]{12,32}\\z")) |
+        select(.eventid | test("\\Acowrie\\.(session\\.(connect|closed|file_download|file_upload)|login\\.(failed|success)|command\\.(input|failed))\\z")) |
+        .session + " " + .eventid'
+EOF
+chmod 0755 /usr/local/bin/cowrie-events
 systemctl daemon-reload
 echo "Cowrie is installed and inactive. Shut down before entering isolated lab mode."
