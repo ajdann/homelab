@@ -34,7 +34,7 @@ an existing partial installation.
 ## Investigate Suricata events in Wazuh
 
 After enrollment, enable the built-in Suricata integration in **Ruleset
-management**. In **Threat intelligence â†’ Threat Hunting â†’ Findings**, filter for
+management**. In **Threat intelligence → Threat Hunting → Findings**, filter for
 `wazuh.integration.name: suricata` and open a finding to inspect the agent,
 matched rule and observed addresses. Check **Discover** for ingested events if
 the filter returns no findings.
