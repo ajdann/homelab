@@ -37,9 +37,25 @@ After enrollment, enable the built-in Suricata integration in **Ruleset
 management**. In **Threat intelligence → Threat Hunting → Findings**, filter for
 `wazuh.integration.name: suricata` and open a finding to inspect the agent,
 matched rule and observed addresses. Check **Discover** for ingested events if
-the filter returns no findings. The playbook reads the host IDS EVE file.
-The separate Tailscale relay IPS file needs its own integration before its
-blocked traffic can be investigated here.
+the filter returns no findings.
+
+On a host running the Tailscale relay IPS, run the same agent playbook with
+`-e wazuh_collect_ingress_ips=true`. The agent forwards only EVE alert records
+with a blocked action from the inline file. Other inline telemetry remains
+available through Alloy. To stop forwarding IPS alerts, rerun the playbook
+with `-e wazuh_collect_ingress_ips=false`. Both settings preserve host IDS collection.
+
+In **Discover**, use the integration filter above and add the source filter:
+
+| Investigation | Source filter | Evidence |
+| --- | --- | --- |
+| Host IDS detection | `wazuh.protocol.location: "/var/log/suricata/eve.json"` | Inspect an alert's signature and observed endpoints. The passive sensor reports a match. |
+| Inline IPS block | `wazuh.protocol.location: "/var/log/suricata-ips/eve.json"` | The agent selects blocked alerts at collection. For the relay verification rule, correlate signature ID `1000099` and timestamp with the failed client request. |
+
+During the first VM exercise, confirm both source paths appear on events for the
+K3s agent. Check the original inline EVE record for `event_type: alert` and
+`alert.action: blocked`. Several signatures can match one packet, so use the
+client result to verify the end-to-end effect.
 
 Use the same Wazuh dashboard for Ubuntu Configuration Assessment and File
 Integrity Monitoring. See the [Wazuh Suricata integration guide](https://documentation.wazuh.com/current/proof-of-concept-guide/network-ids-integration.html).

@@ -4,6 +4,7 @@
   become: true
   vars:
     wazuh_enrollment_token_file: /root/wazuh-enrollment-token
+    wazuh_collect_ingress_ips: false
     wazuh_agent_expected_version: '5.0.0-1'
   tasks:
     - name: Check whether Wazuh agent is already installed
@@ -126,6 +127,22 @@
             <localfile>
               <log_format>json</log_format>
               <location>/var/log/suricata/eve.json</location>
+            </localfile>
+          </ossec_config>
+      notify: Restart Wazuh agent
+
+    - name: Collect blocked alerts from the inline Suricata sensor
+      ansible.builtin.blockinfile:
+        path: /var/ossec/etc/ossec.conf
+        marker: "<!-- {mark} HOMELAB SURICATA IPS -->"
+        state: "{{ 'present' if wazuh_collect_ingress_ips | bool else 'absent' }}"
+        block: |
+          <ossec_config>
+            <localfile>
+              <log_format>json</log_format>
+              <location>/var/log/suricata-ips/eve.json</location>
+              <restrict type="PCRE2">"event_type"\s*:\s*"alert"</restrict>
+              <restrict type="PCRE2">"action"\s*:\s*"blocked"</restrict>
             </localfile>
           </ossec_config>
       notify: Restart Wazuh agent
