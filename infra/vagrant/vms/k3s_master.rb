@@ -92,6 +92,7 @@ def configure_k3s_master(config)
         }
         ansible.extra_vars = {
           vagrant_run: true,
+          k8s_bootstrap_fast: false,
           kubernetes_vip: VM_RESOURCES["k3s-master"][:ips][0],
           kubernetes_tls_sans: tls_sans.join(","),
           kubeconfig_server: kube_server,

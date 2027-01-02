@@ -100,8 +100,9 @@
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true
 
-- name: Flux GitRepository credentials (private GitHub repo)
+- name: Prepare credentials for a private Flux source
   ansible.builtin.import_tasks: flux-github-auth.yaml
+  when: flux_github_auth_enabled | bool
 
 - name: SOPS Age secret for Flux decryption (before homelab Kustomization applies encrypted secrets)
   ansible.builtin.import_tasks: sops-age.yaml
@@ -115,6 +116,53 @@
   when: "'fluxInstance.yaml' not in item.path"
   register: flux_resources_apply_result
   failed_when: flux_resources_apply_result.failed
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Read the current Flux source authentication settings
+  kubernetes.core.k8s_info:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: source.toolkit.fluxcd.io/v1
+    kind: GitRepository
+    name: homelab-repo
+    namespace: flux-system
+  register: flux_source_auth
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Remove stale credentials from a public Flux source
+  kubernetes.core.k8s_json_patch:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    api_version: source.toolkit.fluxcd.io/v1
+    kind: GitRepository
+    name: homelab-repo
+    namespace: flux-system
+    patch:
+      - op: remove
+        path: /spec/secretRef
+  when:
+    - not (flux_github_auth_enabled | bool)
+    - flux_source_auth.resources[0].spec.secretRef is defined
+  vars:
+    ansible_python_interpreter: /opt/pyenv/bin/python3
+  become: true
+
+- name: Configure authentication for a private Flux source
+  kubernetes.core.k8s:
+    kubeconfig: '{{ bootstrap_kubeconfig_path }}'
+    state: patched
+    definition:
+      apiVersion: source.toolkit.fluxcd.io/v1
+      kind: GitRepository
+      metadata:
+        name: homelab-repo
+        namespace: flux-system
+      spec:
+        secretRef:
+          name: homelab-repo-auth
+  when: flux_github_auth_enabled | bool
   vars:
     ansible_python_interpreter: /opt/pyenv/bin/python3
   become: true

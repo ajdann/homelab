@@ -19,3 +19,4 @@ suricata_eve_path: /var/log/suricata/eve.json
 
 # Pull the ET Open ruleset with suricata-update on deploy (needs egress to rules.emergingthreats.net).
 suricata_update_on_deploy: true
+suricata_rules_dir: /var/lib/suricata/rules

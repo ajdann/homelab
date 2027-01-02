@@ -37,12 +37,13 @@ k8s_bootstrap_tailscale_oidc_precheck_delay: 10
 
 # Cilium (aligned with kubernetes/infrastructure/cilium/base/helm-release.yaml)
 k3s_cilium_enable: true
-k3s_cilium_chart_version: '1.19.5'
+k3s_cilium_chart_version: '1.20.6'
 k3s_cilium_helm_wait_timeout: 600s
 # Gateway API CRDs (standard channel). Installed before the Cilium Helm release (gatewayAPI.enabled).
 # v1.5.x ships a ValidatingAdmissionPolicy (safe-upgrades.gateway.networking.k8s.io) that BLOCKS
 # installing CRDs older than v1.5.0 — so this pin must not be downgraded below what the cluster has
 # (the install task also skips when the CRDs already exist). Compatible with Cilium 1.19 + Envoy Gateway 1.8.
+flux_github_auth_enabled: false
 k3s_gateway_api_crds_url: 'https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.1/standard-install.yaml'
 
 # Prometheus-operator CRDs (PodMonitor/ServiceMonitor/Prometheus/Alertmanager/...). Installed at

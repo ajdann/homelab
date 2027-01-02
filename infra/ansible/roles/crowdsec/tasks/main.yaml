@@ -80,10 +80,23 @@
 
     # Install the nftables firewall bouncer now that the engine + config exist. Its own
     # nftables table (crowdsec) is separate from the host_firewall backstop table.
+    - name: Wait for the CrowdSec local API before configuring the bouncer
+      ansible.builtin.command: cscli lapi status
+      register: crowdsec_lapi_status
+      changed_when: false
+      no_log: true
+      until: crowdsec_lapi_status.rc == 0
+      retries: 12
+      delay: 5
+
     - name: Install CrowdSec nftables firewall bouncer
       ansible.builtin.apt:
         name: crowdsec-firewall-bouncer-nftables
         state: present
+      register: crowdsec_bouncer_install
+      until: crowdsec_bouncer_install is succeeded
+      retries: 3
+      delay: 10
 
     - name: List registered CrowdSec bouncers
       ansible.builtin.command: cscli bouncers list -o json
@@ -93,18 +106,22 @@
     # Self-heal: if the bouncer never registered (packaging ordering bug), add it to the LAPI
     # and write the returned API key into its config so the service can start.
     - name: Register firewall bouncer and write its API key when missing
-      when: "'crowdsec-firewall-bouncer' not in cs_bouncers_list.stdout"
+      when:
+        - "'crowdsec-firewall-bouncer' not in cs_bouncers_list.stdout"
+        - "'cs-firewall-bouncer-' not in cs_bouncers_list.stdout"
       block:
         - name: Add firewall bouncer to the local API
           ansible.builtin.command: cscli bouncers add crowdsec-firewall-bouncer -o raw
           register: cs_bouncer_add
           changed_when: true
+          no_log: true
 
         - name: Write bouncer API key into its config
           ansible.builtin.lineinfile:
             path: /etc/crowdsec/bouncers/crowdsec-firewall-bouncer.yaml
             regexp: '^api_key:.*'
             line: "api_key: {{ cs_bouncer_add.stdout_lines | last | trim }}"
+          no_log: true
           notify: Restart crowdsec firewall bouncer
 
     - name: Enable and start the CrowdSec firewall bouncer

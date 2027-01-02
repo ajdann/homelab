@@ -46,16 +46,12 @@ else
   VAGRANT_CWD := infra
 endif
 
-# Before a cold cluster bring-up, remove stale tag:k8s-operator / tag:k8s devices so MagicDNS names are free.
-# Vagrant: skipped when the target VM is already running.
-# Remote: skipped when K3s is already installed (scripts/tailscale-prune-cold-remote.sh).
-# Override tags: make vagrant-cluster TAILSCALE_PRUNE_TAGS="tag:foo tag:bar"
+# Remote cold-start cleanup runs only when K3s is absent. Vagrant handles cleanup in Ansible.
 TAILSCALE_PRUNE_TAGS ?= tag:k8s-operator tag:k8s
 ifeq ($(OS),Windows_NT)
   HOMELAB_WSL_ROOT ?= /mnt/d/work/homelab
   RUN_TAILSCALE_PRUNE_REMOTE = wsl -e bash -lc 'mkdir -p ~/.ssh && cp -f "$(HOMELAB_WSL_ROOT)/secrets/vm_ssh_private_key" ~/.ssh/homelab_vm_key && chmod 600 ~/.ssh/homelab_vm_key && HOMELAB_SSH_KEY=$$HOME/.ssh/homelab_vm_key HOMELAB_INVENTORY=$(INVENTORY) cd "$(HOMELAB_WSL_ROOT)" && bash scripts/tailscale-prune-cold-remote.sh $(foreach t,$(TAILSCALE_PRUNE_TAGS),--all-with-tag $(t) ) --execute --yes'
 else
-  RUN_TAILSCALE_PRUNE = bash "$(CURDIR)/scripts/tailscale-prune-devices.sh" $(foreach t,$(TAILSCALE_PRUNE_TAGS),--all-with-tag $(t) ) --execute --yes || true
   RUN_TAILSCALE_PRUNE_REMOTE = HOMELAB_INVENTORY=$(INVENTORY) bash "$(CURDIR)/scripts/tailscale-prune-cold-remote.sh" $(foreach t,$(TAILSCALE_PRUNE_TAGS),--all-with-tag $(t) ) --execute --yes
 endif
 
@@ -65,36 +61,17 @@ endif
 
 sync:                                                      ## (WSL) Sync project to /mnt/d/work/homelab
 ifdef WSL_DISTRO_NAME
-	@rsync $(RSYNC_FLAGS) . /mnt/d/work/homelab/
+	@if [ "$$(pwd -P)" != "$$(realpath /mnt/d/work/homelab)" ]; then rsync $(RSYNC_FLAGS) . /mnt/d/work/homelab/; fi
 else
 	@echo "Not running in WSL — nothing to sync."
 endif
 
 # ── Vagrant (local VirtualBox demo) ───────────────────
 
-.PHONY: vagrant-cluster vagrant-vm up prune-tailscale-before-vagrant
+.PHONY: vagrant-cluster vagrant-vm up
 
-vagrant-cluster: sync prune-tailscale-before-vagrant              ## Local: Vagrant up k3s-master-1 + in-VM provisioning (K3s, Flux, …)
-	cd $(VAGRANT_CWD) && $(VAGRANT) up k3s-master-1
-
-# Not listed in help — runs automatically from vagrant-cluster when the VM is not running.
-ifeq ($(OS),Windows_NT)
-prune-tailscale-before-vagrant:
-	@wsl -e bash -lc 'VM="$(or $(VM),k3s-master-1)"; HOMELAB="$(HOMELAB_WSL_ROOT)"; PRUNE_TAGS="$(TAILSCALE_PRUNE_TAGS)"; \
-	if cd "$$HOMELAB/infra" && vagrant.exe status "$$VM" 2>/dev/null | grep "$$VM" | grep -q running; then echo "Tailscale tailnet prune skipped ($$VM already running)."; exit 0; fi; \
-	echo "Tailscale tailnet prune (stale k8s operator/proxy tags) before bring-up..."; \
-	set --; for t in $$PRUNE_TAGS; do set -- "$$@" --all-with-tag "$$t"; done; \
-	cd "$$HOMELAB" && bash scripts/tailscale-prune-devices.sh "$$@" --execute --yes || true'
-else
-prune-tailscale-before-vagrant:
-	@VM='$(or $(VM),k3s-master-1)'; \
-	if cd $(VAGRANT_CWD) && $(VAGRANT) status "$$VM" 2>/dev/null | grep "$$VM" | grep -q running; then \
-	  echo "Tailscale tailnet prune skipped ($$VM already running)."; \
-	else \
-	  echo "Tailscale tailnet prune (stale k8s operator/proxy tags) before bring-up..."; \
-	  $(RUN_TAILSCALE_PRUNE); \
-	fi
-endif
+vagrant-cluster: sync              ## Local: Vagrant up k3s-master-1 + in-VM provisioning (K3s, Flux, …)
+	cd $(VAGRANT_CWD) && $(VAGRANT) up k3s-master-1 --provision
 
 vagrant-vm: sync                                                 ## Local: Vagrant up k3s-master-1 only (skip provisioners)
 	cd $(VAGRANT_CWD) && $(VAGRANT) up k3s-master-1 --no-provision

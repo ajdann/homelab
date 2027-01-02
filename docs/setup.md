@@ -4,17 +4,19 @@
 
 **Remote (primary):** SSH to the cluster node, [Ansible](https://www.ansible.com/), [Make](https://www.gnu.org/software/make/) (or `scripts/*.ps1` on Windows).
 
-**Local demo:** [Vagrant](https://www.vagrantup.com/) + [VirtualBox](https://www.virtualbox.org/).
+**Local demo:** [Make](https://www.gnu.org/software/make/), [Vagrant](https://www.vagrantup.com/), [VirtualBox](https://www.virtualbox.org/) and the Vagrant `vagrant-disksize` plugin.
 
 ## Secrets
 
 ```bash
-cp .env.example .env
-# TAILSCALE_CLIENT_ID, TAILSCALE_CLIENT_SECRET, TAILSCALE_DOMAIN
-# GITHUB_PERSONAL_ACCESS_TOKEN — fine-grained PAT, homelab repo, Contents read-only (Flux clone)
+mkdir -p secrets
+cp .env.example secrets/.env
+# Set TAILSCALE_CLIENT_ID, TAILSCALE_CLIENT_SECRET and TAILSCALE_DOMAIN.
 ```
 
-Populate `secrets/` (gitignored): `vm_user`, `vm_ssh_private_key`; for Proxmox also `proxmox_api_password`.
+Place the SOPS age key in `secrets/age.key`. Remote targets use `secrets/vm_user` and `secrets/vm_ssh_private_key`. Proxmox also needs `secrets/proxmox_api_password`.
+
+Flux clones the public repository anonymously. For a private repository, set `flux_github_auth_enabled: true` in Ansible and set a repository-scoped, read-only `GITHUB_PERSONAL_ACCESS_TOKEN` in `secrets/.env`.
 
 **Remote target:** pick an inventory under `infra/ansible/inventory/` (`home-lan`, `contabo`, …). See `make list-inventories`. Example:
 
@@ -33,13 +35,15 @@ make proxmox-cluster                  # Terraform VM + remote-cluster
 make vagrant-cluster                  # Local VirtualBox demo
 ```
 
+Run `make vagrant-cluster` from the `dev` checkout. It creates and provisions the K3s VM. Ansible handles Tailscale cleanup and registration inside the VM. On Windows, the target runs through Vagrant without requiring WSL. The optional VM profiles are configured separately.
+
 ### Contabo one-command redeploy
 
 Prerequisites (once per machine, not part of the deploy run):
 
 1. Fresh Ubuntu on the VPS, SSH as `root` with `secrets/vm_ssh_private_key` authorized.
 2. `secrets/.env` — `TAILSCALE_CLIENT_ID`, `TAILSCALE_CLIENT_SECRET`, `TAILSCALE_DOMAIN`, and `HOMELAB_INVENTORY=contabo`.
-3. **Private Git repo:** `GITHUB_PERSONAL_ACCESS_TOKEN` in `secrets/.env` — fine-grained PAT with **homelab** only, **Contents: Read-only**.
+3. **Private Git repo only:** Enable Flux authentication as described above.
 4. Tailscale OAuth client allows **device deletion** (for cold-start MagicDNS prune).
 5. `infra/ansible/inventory/contabo.yaml` — correct `ansible_host` / `kubernetes_vip` if the IP changed.
 
