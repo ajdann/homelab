@@ -55,6 +55,9 @@
         {% for tag in tailscale_prune_script_tags | default(['tag:k8s-operator', 'tag:k8s']) %}
         cmd+=(--all-with-tag "{{ tag }}")
         {% endfor %}
+        {% if vagrant_run | default(false) | bool %}
+        cmd+=(--stale-minutes 15)
+        {% endif %}
         cmd+=(--execute --yes)
         "${cmd[@]}"
       args:

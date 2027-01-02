@@ -1,6 +1,5 @@
 ---
-# homelab.git is private; source-controller needs HTTPS credentials before GitRepository can sync.
-# Token must be GITHUB_PERSONAL_ACCESS_TOKEN in secrets/.env (fine-grained PAT, read-only, single repo).
+# Private repository opt-in. Use a fine-grained read-only PAT scoped to the repository.
 
 - name: Resolve GitHub token for Flux GitRepository from secrets/.env
   ansible.builtin.set_fact:

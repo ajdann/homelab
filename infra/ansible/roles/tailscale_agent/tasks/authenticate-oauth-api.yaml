@@ -105,57 +105,28 @@
       when: tailscale_auth_key | default('') | length == 0
 
     # ── 3. Authenticate with Tailscale ───────────────────────────────
-    - name: Run tailscale up (reset stale local state)
-      ansible.builtin.command: >-
-        tailscale up
-        --authkey={{ tailscale_auth_key }}
-        --hostname={{ tailscale_hostname }}
-        --reset
-        {{ tailscale_up_options }}
-      register: tailscale_auth_result
-      changed_when: tailscale_auth_result.rc == 0
-      no_log: true
-      when: tailscale_up_force_reset | default(false) | bool
-
     - name: Run tailscale up
       ansible.builtin.command: >-
         tailscale up
         --authkey={{ tailscale_auth_key }}
         --hostname={{ tailscale_hostname }}
+        {{ '--reset' if tailscale_up_force_reset | default(false) | bool else '' }}
         {{ tailscale_up_options }}
       register: tailscale_auth_result
       changed_when: tailscale_auth_result.rc == 0
+      failed_when: tailscale_auth_result.rc != 0 and tailscale_key_source | default('') != 'file'
       no_log: true
-      when: not (tailscale_up_force_reset | default(false) | bool)
 
-    - name: Wait for Tailscale to establish connection
-      pause:
-        seconds: 3
-      when: tailscale_auth_result is defined and tailscale_auth_result is changed
-
-    - name: Verify Tailscale is registered after authentication
-      ansible.builtin.include_tasks: assert-host-registered.yaml
-
-    - name: Remove invalid saved auth key when file key did not bring node online
+    - name: Remove a rejected saved auth key
       ansible.builtin.file:
         path: '{{ tailscale_auth_key_file }}'
         state: absent
       delegate_to: localhost
       become: false
-      when:
-        - tailscale_key_source | default('') == 'file'
-        - not (
-            (tailscale_registration_assert.stdout | from_json).Self.Online | default(false)
-            or (tailscale_registration_assert.stdout | from_json).Self.InNetworkMap | default(false)
-          )
+      when: tailscale_auth_result.rc != 0
 
-    - name: Retry Tailscale authentication via API when saved auth key was invalid
-      when:
-        - tailscale_key_source | default('') == 'file'
-        - not (
-            (tailscale_registration_assert.stdout | from_json).Self.Online | default(false)
-            or (tailscale_registration_assert.stdout | from_json).Self.InNetworkMap | default(false)
-          )
+    - name: Retry Tailscale authentication via API when a saved key is rejected
+      when: tailscale_auth_result.rc != 0
       block:
         - name: Clear invalid saved auth key fact
           ansible.builtin.set_fact:
@@ -187,8 +158,8 @@
           no_log: true
           when: not (tailscale_up_force_reset | default(false) | bool)
 
-        - name: Verify Tailscale is registered after API retry
-          ansible.builtin.include_tasks: assert-host-registered.yaml
+    - name: Verify Tailscale is registered after authentication
+      ansible.builtin.include_tasks: assert-host-registered.yaml
 
     - name: Authentication succeeded
       debug:

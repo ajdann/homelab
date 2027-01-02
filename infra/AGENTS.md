@@ -156,7 +156,9 @@ The Vagrant provisioners pass `vagrant_run: true` via `extra_vars`. Ansible role
 
 Recreating the VM leaves **offline** operator devices on your tailnet; the next operator registers as `tailscale-operator-1`, etc.
 
-**Automatic (host):** Before `vagrant up`, **`make vagrant-cluster`** runs `scripts/tailscale-prune-devices.sh` with tags `tag:k8s-operator` and `tag:k8s` **only when the target VM is not already running** (so live cluster devices are not deleted). Before **`make remote-cluster`**, **`scripts/tailscale-prune-cold-remote.sh`** runs the same prune **only when K3s is not yet installed** on the SSH target (skipped on re-runs). Requires `secrets/.env` with OAuth that can **remove devices**; remote path fails the play if prune fails (`tailscale_prune_fail_on_error`). On Windows hosts, the Makefile invokes scripts via **WSL** (`/mnt/d/work/homelab`); override tags with `make vagrant-cluster TAILSCALE_PRUNE_TAGS="tag:a tag:b"` if needed.
+**Automatic (Vagrant):** Ansible performs cold-start cleanup inside the guest. It limits tagged operator and proxy cleanup to devices whose last-seen timestamp is older than 15 minutes. Native Windows runs through Vagrant without a host-side WSL cleanup step.
+
+**Automatic (remote):** Before `make remote-cluster`, `scripts/tailscale-prune-cold-remote.sh` runs only when K3s is absent. The remote Make target retains its own cleanup and tag settings.
 
 **Automatic (in-cluster):** The `k3s_server` role runs the Tailscale API prune when **`/etc/rancher/k3s/k3s.yaml` is not present yet** (first K3s install). `k8s_bootstrap` runs the same prune **before** Tailscale manifests when the **`tailscale` namespace does not exist yet** (typical cold start / VM recreate). That clears stale operator/proxy devices so MagicDNS names are free. **Immediately after that prune**, bootstrap re-runs **`ensure-online`** on the host (host uses `tag:k8s-operator` and is deleted by the same prune that ran after `k8s-server` registered it). Skips on later bootstrap when the namespace exists. Set `tailscale_prune_enabled: false` to disable. OAuth must allow **device removal**; otherwise the playbook logs and continues.
 

@@ -32,8 +32,17 @@
         replace: '\1community-id: true'
       notify: Restart suricata
 
+    - name: Point Suricata to the generated rules directory
+      ansible.builtin.lineinfile:
+        path: "{{ suricata_config }}"
+        regexp: '^default-rule-path:'
+        line: 'default-rule-path: {{ suricata_rules_dir }}'
+      when: suricata_update_on_deploy | bool
+      notify: Restart suricata
+
     - name: Update ruleset (ET Open) via suricata-update
-      ansible.builtin.command: "suricata-update --no-test --suricata-conf {{ suricata_config }}"
+      ansible.builtin.command:
+        argv: [suricata-update, --no-test, --suricata-conf, "{{ suricata_config }}", --output, "{{ suricata_rules_dir }}"]
       register: suricata_update_result
       changed_when: "'Writing rules' in suricata_update_result.stdout"
       when: suricata_update_on_deploy | bool
@@ -59,6 +68,9 @@
         group: root
         mode: '0644'
       notify: Restart suricata
+
+    - name: Apply pending Suricata service changes
+      ansible.builtin.meta: flush_handlers
 
     - name: Enable and start suricata
       ansible.builtin.systemd:

@@ -33,6 +33,7 @@ SKIP_CONFIRM=0
 K8S_OPERATOR_DUPES=0
 FILTER_TAG="tag:k8s-operator"
 STALE_MINUTES=15
+FILTER_TAGS_BY_AGE=0
 # If non-empty, delete every device that has any of these tags (mutually exclusive with --k8s-operator-duplicates).
 ALL_WITH_TAGS=()
 
@@ -53,7 +54,7 @@ Usage: scripts/tailscale-prune-devices.sh [options]
                              (filters by tag:k8s-operator, keeps newest per base name, deletes older stale devices)
   --tag <tag:...>         when using --k8s-operator-duplicates, only consider devices with this tag
                           (default: tag:k8s-operator)
-  --stale-minutes <n>     when using --k8s-operator-duplicates, only delete devices whose lastSeen is older than n minutes
+  --stale-minutes <n>     only delete devices whose lastSeen is older than n minutes
                           (default: 15)
   --execute               DELETE each match (otherwise list only)
   --yes                   non-interactive (use with make CONFIRM=1)
@@ -87,7 +88,12 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --stale-minutes)
+      if [[ $# -lt 2 || ! "$2" =~ ^(0|[1-9][0-9]*)$ ]]; then
+        echo "error: --stale-minutes requires a non-negative integer" >&2
+        exit 1
+      fi
       STALE_MINUTES="$2"
+      FILTER_TAGS_BY_AGE=1
       shift 2
       ;;
     --execute)
@@ -164,9 +170,15 @@ devices_json=$(curl -sf -H "Authorization: Bearer $API_TOKEN" "$TS_API/tailnet/-
 
 if [[ ${#ALL_WITH_TAGS[@]} -gt 0 ]]; then
   want_tags_json=$(printf '%s\n' "${ALL_WITH_TAGS[@]}" | jq -R . | jq -s -c 'unique | map(select(length > 0))')
-  matches=$(echo "$devices_json" | jq -c --argjson want "$want_tags_json" '
-    .devices[]
+  matches=$(echo "$devices_json" | jq -c --argjson want "$want_tags_json" \
+    --argjson filterByAge "$FILTER_TAGS_BY_AGE" --argjson staleMinutes "$STALE_MINUTES" '
+    (now - ($staleMinutes * 60)) as $cutoff
+    | .devices[]
     | select(any((.tags // [])[]?; . as $t | ($want | index($t)) != null))
+    | select($filterByAge == 0 or (
+        (try (.lastSeen | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch null) as $lastSeen
+        | $lastSeen != null and $lastSeen < $cutoff
+      ))
     | {id, hostname, lastSeen, tags}
   ')
 elif [[ "$K8S_OPERATOR_DUPES" -eq 1 ]]; then
